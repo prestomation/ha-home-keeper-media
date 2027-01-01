@@ -5,7 +5,7 @@ implements:
   - custom_components/home_keeper_media/core/wishlist.py
   - custom_components/home_keeper_media/wishlist_sync.py
 related: [store-and-services, entities]
-source_hash: 11d244a4a00a
+source_hash: ca8360efbfb4
 ---
 
 # Wishlist and to-do lists
@@ -33,7 +33,8 @@ and after a change of a list in use. It also runs every 10 minutes, because some
 state.
 
 `local.todo` has the link of each item: the list, the id of the to-do item and the mark `bought`.
-The service that adds a to-do item gives no id, so the next pass finds the to-do item by its text.
+The service that adds a to-do item gives no id. So the list is read again at once, and the to-do
+item is found by its text.
 
 | What happens | Result |
 |---|---|
@@ -63,7 +64,9 @@ Our own list "Up next" cannot be the list of the wishlist, because each change w
 
 ## Trade-offs
 
-- **A to-do item can stay** if the item leaves the wishlist in the second before its id is known.
+- **Some lists show a new to-do item only after some minutes**, and its id is not known before. If
+  the user completes it in that time, the wishlist does not show `bought`. If the item leaves the
+  wishlist in that time, the to-do item stays.
 - **The time of a missing to-do item is only in memory.** A restart starts it again.
 - **The text is from the day it was added.** A new title of the item leaves the to-do item as it is.
 

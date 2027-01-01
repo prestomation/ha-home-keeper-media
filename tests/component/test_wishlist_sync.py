@@ -231,6 +231,16 @@ async def test_a_reload_right_after_an_item_leaves(
     assert media_entry.runtime_data.store.state["local"]["todo_remove"] == {}
 
 
+async def test_an_item_that_is_bought_at_once(hass, shop, home, alex, call) -> None:
+    await call("set_person_settings", alex, wishlist_todo=LIST)
+    await call("add_to_wishlist", item_id=home["item"], person_id="alex", buy=True)
+    await settle(hass, 1)
+    await change(hass, "update_item", item="Night Ferry", status="completed")
+    await settle(hass)
+    item = (await call("get_item", item_id=home["item"]))["item"]
+    assert item["wishlist"]["bought"] is True
+
+
 async def test_an_old_done_item_is_not_bought(hass, shop, home, alex, call) -> None:
     await change(hass, "add_item", item="Night Ferry")
     await change(hass, "update_item", item="Night Ferry", status="completed")

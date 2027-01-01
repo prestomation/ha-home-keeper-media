@@ -141,6 +141,7 @@ class WishlistSync:
             for step in steps
             if step.do == "keep"
         }
+        added = False
         for step in steps:
             if (
                 step.do == "keep"
@@ -150,9 +151,13 @@ class WishlistSync:
                 continue
             try:
                 await self._async_do(step)
+                added = added or step.do == "add"
             except (MediaError, *_FAILURES) as err:
                 # The list is the one of the user, and the next pass tries again.
                 _LOGGER.debug("Cannot change %s: %r", step.entity_id, err)
+        if added:
+            # Read the ids of the new to-do items, before the user completes one.
+            await self._async_pass()
 
     @callback
     def _async_check_lists(self) -> None:
