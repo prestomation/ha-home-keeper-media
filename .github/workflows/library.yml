@@ -1,0 +1,79 @@
+name: Home Keeper Library
+
+# This integration beside the real Home Keeper Library: its newest main commit and its
+# newest stable release. The 2 integrations share the rooms and shelves of a home, so a
+# change in one can break the other.
+#
+# contract: the merge of the rooms and shelves against the real import code of the
+# library (tests/contract).
+# component: the component tier with the library on the path, and a check that both load
+# in each order (tests/component/with_library).
+#
+# The next PR adds the store and the services. Its tests then read the shared places
+# through a running library, and check the count of the items on a shelf.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main, 'release/**']
+  schedule:
+    - cron: "47 5 * * *"
+  workflow_dispatch:
+
+# A new push to a PR stops the run of the old commit. Each other run has its own group,
+# so it is never cancelled.
+concurrency:
+  group: library-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  contract:
+    # The unit environment: no Home Assistant. The script fails when a test skips.
+    name: contract (library ${{ matrix.library }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        library: [main, release]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - name: Install the test dependencies
+        run: pip install -r requirements-test.txt
+      - name: Contract tests
+        env:
+          LIBRARY: ${{ matrix.library }}
+        run: bash ci/test-contract.sh "$LIBRARY"
+
+  component:
+    name: component (library ${{ matrix.library }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        library: [main, release]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+      # The library needs the frontend package, because it serves its own card.
+      - name: Install the test harness, Home Assistant and its frontend
+        run: |
+          pip install -r requirements-test.txt -r requirements-ha-test.txt \
+            home-assistant-frontend
+      - name: Component tests beside the library
+        env:
+          LIBRARY: ${{ matrix.library }}
+        run: |
+          set -o pipefail
+          bash ci/test-with-library.sh "$LIBRARY" | tee /tmp/library.log
+          grep -q "with_library/test_together.py.* PASSED" /tmp/library.log

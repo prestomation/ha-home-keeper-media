@@ -1,0 +1,9 @@
+# Allowlist for ci/check_ha_log.py
+#
+# Each entry is a regular expression on its own line. The line before it must be a comment
+# that gives the reason. An entry matches a whole log record and hides it from every rule
+# of the gate, so fix the cause when you can. Keep each entry narrow: the logger name and
+# the full message, never a short word like "timeout".
+#
+# An entry that hid nothing in a run of its lane is stale and fails the gate. A comment
+# '# lane: a, b' before an entry names its lanes (default: integration).

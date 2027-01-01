@@ -1,0 +1,100 @@
+name: Test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main, 'release/**']
+
+# A new push to a PR stops the run of the old commit. Each other run has its own group,
+# so it is never cancelled.
+concurrency:
+  group: test-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  unit:
+    # The pure unit tier on the oldest and the newest Python of a supported Home
+    # Assistant. It installs no Home Assistant, so a hidden import of it fails here.
+    name: unit (Python ${{ matrix.python }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.13", "3.14"]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Install the test dependencies
+        run: pip install -r requirements-test.txt
+      - name: Run the unit tests
+        run: bash ci/test-python-unit.sh
+
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - name: HACS validation
+        uses: hacs/action@1ebf01c408f29afcb6406bd431bc98fd8cbb15aa # main
+        with:
+          category: integration
+      - name: Run hassfest
+        uses: home-assistant/actions/hassfest@edeabbe599813c3fe3fedaca2291cb63968e4311 # master
+
+  component:
+    # The component tier: the integration in Home Assistant's test harness, with the
+    # autouse loop-step budget, log check and blocking-call check.
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      # At or above the Python floor of Home Assistant.
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+      - name: Install the test harness and Home Assistant
+        run: pip install -r requirements-test.txt -r requirements-ha-test.txt
+      - name: Report the Home Assistant version
+        # requirements-ha-test.txt pins it. After a release it is behind until the
+        # Dependabot PR merges, so ci/check-ha-version.py would fail here.
+        run: python -c "from homeassistant.const import __version__; print('HA', __version__)"
+      - name: Component tests
+        # The greps stop a tier that skips, or that fails and reports green.
+        run: |
+          set -o pipefail
+          bash ci/test-python-component.sh -v | tee /tmp/component.log
+          grep -qE "[0-9]+ passed" /tmp/component.log
+          if grep -qE "[0-9]+ skipped" /tmp/component.log; then
+            echo "::error::a component test skipped instead of running"; exit 1
+          fi
+
+  component-oldest:
+    # ci/oldest-ha.env names the oldest supported Home Assistant. A change that breaks it
+    # fails here, so to drop an old version is always a choice.
+    name: component (HA oldest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - name: Read the oldest version
+        run: grep -E "^[A-Z_]+=" ci/oldest-ha.env >> "$GITHUB_ENV"
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ env.OLDEST_PYTHON }}
+      # The community harness pins 1 Home Assistant version for each of its releases. The
+      # official one has no release for this version. An old aiodns breaks on pycares 5.
+      - name: Install the old harness
+        run: |
+          pip install "pytest-homeassistant-custom-component==$OLDEST_PHCC" \
+            "pycares<5" "blockbuster>=1.5.29"
+      - name: Check the Home Assistant version
+        run: python ci/check-ha-version.py --expect "$OLDEST_HA"
+      - name: Component tests
+        run: bash ci/test-python-component.sh -v

@@ -1,0 +1,114 @@
+name: pytest and coverage
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+  workflow_dispatch:
+
+# A new push to a PR stops the run of the old commit. Each other run has its own group,
+# so it is never cancelled.
+concurrency:
+  group: pytest-coverage-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# Read-only by default. The `tests` job runs PR code, so it never gets
+# `contents: write`. Only `coverage-data` gets it, and only on a push to main or a
+# dispatch, where the code is not from a PR.
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    name: pytest and coverage report
+    if: ${{ !(github.event_name == 'pull_request' && ( contains(github.event.pull_request.labels.*.name, 'dependencies') || github.event.pull_request.user.type == 'Bot' )) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      pull-requests: write  # the coverage comment on a same-repo PR
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+          cache: 'pip'
+
+      - name: Install test dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-test.txt
+          pip install -r requirements-ha-test.txt
+
+      - name: Run the unit and component tests with coverage
+        run: |
+          python -m pytest tests/unit -p no:pytest_homeassistant \
+            --cov=custom_components/home_keeper_media --cov-report=
+          bash ci/test-python-component.sh \
+            --cov=custom_components/home_keeper_media --cov-append --cov-report=term-missing
+
+      - name: "Generate coverage Comment (and possibly Post to PR)"
+        if: github.event_name == 'pull_request'
+        id: coverage_comment
+        uses: py-cov-action/python-coverage-comment-action@50d15ff8768f6d897b04e5a0805bd1a98f7096c4 # v3
+        with:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          MINIMUM_GREEN: 90
+          MINIMUM_ORANGE: 70
+
+      - name: Store PR Comment to be Posted
+        if: steps.coverage_comment.outputs.COMMENT_FILE_WRITTEN == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: python-coverage-comment-action
+          path: python-coverage-comment-action.txt
+          retention-days: 1
+
+      - name: Store the coverage data for the coverage-data job
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v7
+        with:
+          name: coverage-data
+          path: .coverage
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 1
+
+  # On a push to main (or a dispatch), the coverage action writes the coverage data
+  # and badge to its data branch. That needs `contents: write`, so it runs here and
+  # not in `tests`. It runs no test code: it reads the `.coverage` file only.
+  coverage-data:
+    name: Store coverage data
+    needs: tests
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # 2 pushes to the data branch at the same time make the second one fail, so these jobs
+    # wait for each other. `queue: max` keeps each waiting job. The default keeps 1 and
+    # cancels the older one.
+    concurrency:
+      group: coverage-data
+      cancel-in-progress: false
+      queue: max
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v7
+
+      - name: Download the coverage data
+        uses: actions/download-artifact@v8
+        with:
+          name: coverage-data
+
+      - name: Update the coverage data branch
+        uses: py-cov-action/python-coverage-comment-action@50d15ff8768f6d897b04e5a0805bd1a98f7096c4 # v3
+        with:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          MINIMUM_GREEN: 90
+          MINIMUM_ORANGE: 70

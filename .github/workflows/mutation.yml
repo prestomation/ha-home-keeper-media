@@ -1,0 +1,65 @@
+name: Mutation
+
+# Mutation testing on the code a pull request actually changed.
+#
+# Line coverage proves a line ran. It does not say that a test fails when that line is
+# wrong. This job mutates the changed functions of the pure core with mutmut, and fails
+# when the tests catch too few of those mutants. The TypeScript job comes with the
+# first frontend code.
+#
+# The scope is `only_mutate` in pyproject.toml. ci/mutation_scope.py maps the diff to
+# the functions it touched, so a pull request answers only for its own change.
+#
+# Label a pull request `skip-mutation` to skip the job.
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      scope:
+        description: "changed = diff-scoped, all = the whole configured surface"
+        type: choice
+        default: changed
+        options: [changed, all]
+
+concurrency:
+  group: mutation-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  # `--all` on a manual run, diff-scoped everywhere else.
+  MUTATION_MODE: ${{ inputs.scope == 'all' && '--all' || '--changed' }}
+
+jobs:
+  python:
+    name: Python
+    if: ${{ !contains(github.event.pull_request.labels.*.name, 'skip-mutation') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # ci/mutation_scope.py needs the base branch to diff against. The filter leaves
+          # out the old file contents. git gets the files that the diff reads, and the
+          # script stops if it cannot.
+          fetch-depth: 0
+          filter: blob:none
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - name: Install dependencies
+        # The pure unit tier is all mutmut runs, and it needs no Home Assistant
+        # harness, installing one would only slow every mutant down.
+        run: |
+          pip install -r requirements-test.txt
+          # mutmut 3.7.0 and 3.8.0 read item._nodeid, which pytest 9.2 removed.
+          pip install mutmut==3.10.0
+      - name: Mutation test
+        env:
+          MUTATION_BASE_REF: origin/${{ github.base_ref || github.event.repository.default_branch }}
+        run: bash ci/test-mutation-python.sh "$MUTATION_MODE"
