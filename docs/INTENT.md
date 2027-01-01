@@ -32,3 +32,8 @@ the kinds `game` and `music`.
    same rooms and shelves.
 4. **A lookup is a choice of the user.** The user gives their own token for an outside service.
    Each item can also be typed by hand.
+5. **Support about 1 year of Home Assistant.** The
+   [intent of Home Keeper](https://github.com/prestomation/ha-home-keeper/blob/main/docs/INTENT.md)
+   has this rule for each integration of the family. Use a newer feature when it is there, and work
+   without it when it is not. Ask for the feature, not for a version number. A new feature alone is
+   no reason to raise the minimum. Test both ways. `ci/oldest-ha.env` has the minimum.
