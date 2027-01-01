@@ -59,7 +59,7 @@ async def test_a_change_in_the_library_comes_here(hass, library, home, media) ->
     state = media.store.state
     assert state["rooms"][room["id"]]["name"] == "Attic"
     assert state["shelves"][home["shelf"]]["name"] == "First"
-    await ask(hass, "delete_shelf", shelf_id=home["shelf"])
+    await ask(hass, "delete_shelf", shelf_id=home["shelf"], force=True)
     await settle(hass)
     state = media.store.state
     assert home["shelf"] not in state["shelves"]

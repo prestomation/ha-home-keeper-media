@@ -411,7 +411,9 @@ async def _get_item(req: Request) -> Record:
 
 
 async def _list_places(req: Request) -> Record:
-    return req.view.places() | {"status": req.media.library.status}
+    return req.view.places(req.media.library.books) | {
+        "status": req.media.library.status
+    }
 
 
 async def _list_loans(req: Request) -> Record:

@@ -12,6 +12,7 @@ section is a field with the name of the kind.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from typing import Any
 
 from . import rules, transfer
@@ -213,8 +214,12 @@ class View:
         ]
         return sorted(rows, key=lambda row: (row["started"], row["id"]))
 
-    def places(self) -> Record:
-        """The rooms with their bookcases and shelves, and the copies on each shelf."""
+    def places(self, books: Mapping[str, int]) -> Record:
+        """The rooms with their bookcases and shelves, and the copies on each shelf.
+
+        *books* has the number of books on each shelf, from the library. A shelf that it
+        does not name has no ``library_books``.
+        """
         counts = rules.shelf_counts(self._state)
         rooms, cases, shelves = (
             sorted(self._state[name].values(), key=_by_order) for name in PLACE_SECTIONS
@@ -227,7 +232,13 @@ class View:
                         case
                         | {
                             "shelves": [
-                                shelf | {"copies": counts.get(shelf["id"], 0)}
+                                shelf
+                                | {"copies": counts.get(shelf["id"], 0)}
+                                | (
+                                    {"library_books": books[shelf["id"]]}
+                                    if shelf["id"] in books
+                                    else {}
+                                )
                                 for shelf in shelves
                                 if shelf["bookcase_id"] == case["id"]
                             ]

@@ -20,6 +20,8 @@ STORAGE_VERSION = 1
 
 # The dispatcher signal after each change of the document, with the `Change`.
 SIGNAL_CHANGED = f"{DOMAIN}_changed"
+# The signal after a change of the number of books on a shelf. It has no data.
+SIGNAL_BOOKS = f"{DOMAIN}_library_books"
 
 # The integration that this integration requires.
 HOME_KEEPER_DOMAIN = "home_keeper"

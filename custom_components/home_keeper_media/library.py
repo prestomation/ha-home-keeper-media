@@ -1,7 +1,9 @@
 """The link to Home Keeper Library, which owns the rooms and shelves when it is ready.
 
 ``core/places.py`` decides what to do. This module sees the state of the library, reads
-its places with ``list_locations`` and sends own places with ``import_data``.
+its places with ``list_locations`` and sends own places with ``import_data``. The same
+reply has the number of books on each shelf. ``shelf_items.py`` gives the library the
+number of items.
 
 **Loop guard.** An import into the library fires events of the library, and each one
 asks for a refresh. That refresh is a mirror, and a mirror writes only to the document
@@ -24,25 +26,35 @@ from homeassistant.config_entries import (
 )
 from homeassistant.core import Context, Event, HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
-from homeassistant.helpers.dispatcher import async_dispatcher_connect
+from homeassistant.helpers.dispatcher import (
+    async_dispatcher_connect,
+    async_dispatcher_send,
+)
 from homeassistant.loader import IntegrationNotFound, async_get_integration
 
-from .const import LIBRARY_DOMAIN, SIGNAL_CHANGED
+from .const import LIBRARY_DOMAIN, SIGNAL_BOOKS, SIGNAL_CHANGED
 from .core import places
 from .core.models import PLACE_SECTIONS, Record, State
 from .core.transitions import NOUNS, Change
 from .runner import Runner
+from .shelf_items import ShelfItems
 from .store import MediaStore
 
 _LOGGER = logging.getLogger(__name__)
 
-#: The events of the library after which its places can be different.
+#: The events of the library after which its places, or the number of books on a shelf,
+#: can be different.
 EVENTS = (
     *(
         f"{LIBRARY_DOMAIN}_{NOUNS[section]}_{verb}"
         for section in PLACE_SECTIONS
         for verb in ("added", "updated", "removed")
     ),
+    *(
+        f"{LIBRARY_DOMAIN}_copy_{verb}"
+        for verb in ("added", "updated", "moved", "removed")
+    ),
+    f"{LIBRARY_DOMAIN}_book_removed",
     f"{LIBRARY_DOMAIN}_import_completed",
     f"{LIBRARY_DOMAIN}_data_imported",
 )
@@ -67,6 +79,17 @@ def _places(reply: Any) -> places.Places:
             for shelf in bookcase["shelves"]:
                 out["shelves"][shelf["id"]] = shelf
     return places.clean(out)
+
+
+def _books(reply: Any) -> dict[str, int]:
+    """The books on each shelf. An older library does not count them."""
+    return {
+        shelf["id"]: shelf["books"]
+        for room in reply["rooms"]
+        for bookcase in room["bookcases"]
+        for shelf in bookcase["shelves"]
+        if isinstance(shelf.get("books"), int)
+    }
 
 
 def _share(
@@ -99,6 +122,9 @@ class LibraryLink:
         self._entry = entry
         self._store = store
         self._failed = False
+        #: The number of books on each shelf. It is never in the document.
+        self.books: dict[str, int] = {}
+        self._items = ShelfItems(hass, entry, store)
         self._runner = Runner(hass, entry, self._async_refresh)
 
     @callback
@@ -172,10 +198,13 @@ class LibraryLink:
         if library.status == "loading" and not await self._async_installed():
             library = places.Library("absent")
         step = places.next_step(self._store.state, library)
+        if library.status not in ("ready", "loading"):
+            self._async_set_books({})
         try:
             if step == "release":
                 await self._store.async_apply(lambda state, _: places.release(state))
             elif library.entry_id and step in ("merge", "mirror"):
+                await self._items.async_register()
                 await self._async_share(library.entry_id)
         except _FAILURES as err:
             self._async_try_later(err)
@@ -205,17 +234,26 @@ class LibraryLink:
 
     async def _async_share(self, owner: str) -> None:
         for _ in range(MERGE_ROUNDS):
-            library = _places(await self._async_call("list_locations", {}))
+            locations = await self._async_call("list_locations", {})
+            library = _places(locations)
             missing: dict[str, list[Record]] = {}
 
             await self._store.async_apply(partial(_share, library, owner, missing))
             if not missing:
+                self._async_set_books(_books(locations))
                 return
             document = {"format": 1, **missing}
             reply = await self._async_call("import_data", {"document": document})
             if not reply["ok"]:
                 raise LookupError(f"the import has problems: {reply['problems']}")
         raise LookupError("the library still lacks places after the import")
+
+    @callback
+    def _async_set_books(self, books: dict[str, int]) -> None:
+        """Keep the new numbers, and let the open tabs read again."""
+        if books != self.books:
+            self.books = books
+            async_dispatcher_send(self._hass, SIGNAL_BOOKS)
 
     async def _async_call(self, service: str, data: dict[str, Any]) -> Any:
         async with asyncio.timeout(CALL_TIMEOUT):

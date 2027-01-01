@@ -123,6 +123,14 @@ def shelf_counts(state: State) -> dict[str, int]:
     )
 
 
+def items_on_shelves(state: State) -> dict[str, int]:
+    """The number of different items on each shelf that has one."""
+    pairs = {
+        (c["shelf_id"], c["item_id"]) for c in state["copies"].values() if c["shelf_id"]
+    }
+    return dict(Counter(shelf_id for shelf_id, _ in pairs))
+
+
 def place_path(state: State, shelf_id: str | None) -> tuple[str, ...]:
     """The names of the room, the bookcase and the shelf, or an empty tuple."""
     shelf = state["shelves"].get(shelf_id)

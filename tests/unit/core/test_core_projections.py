@@ -59,7 +59,7 @@ def everything(shown, home):
         shown.items({}),
         [shown.item_detail(key) for key in home["items"]],
         shown.loans(),
-        shown.places(),
+        shown.places({}),
         [shown.settings(person) for person in ("alex", "sam")],
     ]
 
@@ -236,7 +236,7 @@ def test_places(home):
     ctx = context("p")
     state = tr.add_place(home, "rooms", {"name": "attic", "order": 0}, ctx).state
     state = tr.add_copy(state, "n7", {}, ctx).state
-    places = view(state).places()
+    places = view(state).places({})
     assert [room["name"] for room in places["rooms"]] == ["attic", "Den"]
     (case,) = places["rooms"][1]["bookcases"]
     assert [(s["name"], s["copies"]) for s in case["shelves"]] == [
@@ -309,3 +309,22 @@ def test_people_counts(home):
     assert [i["id"] for i in rules.with_status(state, "alex", "want")] == ["n7", "n8"]
     state = tr.set_status(state, "n5", "alex", {"finished": None}, context()).state
     assert rules.done_in_year(state, "alex", 2026) == 0
+
+
+def test_the_books_on_a_shelf(home):
+    def books(given):
+        ((case,),) = [r["bookcases"] for r in view(home).places(given)["rooms"]]
+        return {s["id"]: s.get("library_books") for s in case["shelves"]}
+
+    assert books({"n3": 7, "gone": 1}) == {"n3": 7, "n4": None}
+    assert books({"n3": 0}) == {"n3": 0, "n4": None}
+    assert "library_books" not in json.dumps(view(home).places({}))
+
+
+def test_items_on_shelves(home):
+    ctx = context("s")
+    state = tr.add_copy(home, "n5", {"shelf_id": "n3"}, ctx).state
+    assert rules.items_on_shelves(state) == {"n3": 1}
+    state = tr.add_copy(state, "n7", {"shelf_id": "n3"}, ctx).state
+    state = tr.add_copy(state, "n7", {"shelf_id": "n4"}, ctx).state
+    assert rules.items_on_shelves(state) == {"n3": 2, "n4": 1}

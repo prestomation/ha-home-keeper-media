@@ -20,7 +20,7 @@ from homeassistant.helpers.dispatcher import async_dispatcher_connect
 
 from . import people
 from .api_surface import SERVICES, Call
-from .const import DOMAIN, SIGNAL_CHANGED
+from .const import DOMAIN, SIGNAL_BOOKS, SIGNAL_CHANGED
 from .core.projections import View
 from .runtime import loaded
 from .services import FIELDS, async_run, people_rows, todo_lists
@@ -96,12 +96,12 @@ async def ws_get_state(
         _send_error(connection, msg["id"], err)
         return
     caller = await people.async_caller(hass, connection.user.id)
-    state, day = media.store.state, today()
+    state, day, books = media.store.state, today(), media.library.books
 
     def read() -> tuple[View, dict[str, Any]]:
         view = View(state, caller.person_id, is_admin=caller.is_admin, today=day)
         lists = {"items": view.items({}), "loans": view.loans()}
-        return view, lists | {"places": view.places()}
+        return view, lists | {"places": view.places(books)}
 
     view, reply = await hass.async_add_executor_job(read)
     me = {"person_id": caller.person_id, "is_admin": caller.is_admin}
@@ -117,16 +117,24 @@ def ws_subscribe(
     connection: websocket_api.ActiveConnection,
     msg: dict[str, Any],
 ) -> None:
-    """Tell the client about each change of the document."""
+    """Tell the client to read again after a change of the document or of the books."""
 
     @callback
-    def changed(_change: Any) -> None:
+    def changed(_change: Any = None) -> None:
         message = websocket_api.event_message(msg["id"], {"type": "changed"})
         connection.send_message(message)
 
-    connection.subscriptions[msg["id"]] = async_dispatcher_connect(
-        hass, SIGNAL_CHANGED, changed
+    stops = (
+        async_dispatcher_connect(hass, SIGNAL_CHANGED, changed),
+        async_dispatcher_connect(hass, SIGNAL_BOOKS, changed),
     )
+
+    @callback
+    def stop() -> None:
+        for stop_one in stops:
+            stop_one()
+
+    connection.subscriptions[msg["id"]] = stop
     connection.send_result(msg["id"])
 
 

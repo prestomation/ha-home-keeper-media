@@ -29,11 +29,16 @@ from homeassistant.config_entries import (
 )
 from homeassistant.core import SupportsResponse
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
+from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.loader import IntegrationNotFound
 from homeassistant.util import dt as dt_util
 
 from custom_components.home_keeper_media import library as link_module
-from custom_components.home_keeper_media.const import DOMAIN, LIBRARY_DOMAIN
+from custom_components.home_keeper_media.const import (
+    DOMAIN,
+    LIBRARY_DOMAIN,
+    SIGNAL_BOOKS,
+)
 
 WARNING = "Cannot use the rooms and shelves"
 
@@ -350,3 +355,35 @@ async def test_an_import_that_adds_nothing_ends(hass, library, home, media) -> N
     await settle(hass)
     assert library.calls.count("import_data") == link_module.MERGE_ROUNDS
     assert media.library.status == "own"
+
+
+async def test_the_books_on_a_shelf(hass, shared, home, media, call) -> None:
+    told = []
+    async_dispatcher_connect(hass, SIGNAL_BOOKS, lambda: told.append(1))
+    shelf = shared.rooms[0]["bookcases"][0]["shelves"][0]
+    assert "library_books" not in str(await call("list_places"))
+    shelf["books"] = 4
+    for name in ("copy_added", "copy_moved", "copy_updated", "copy_removed"):
+        shared.fire(name)
+    await settle(hass)
+    assert media.library.books == {home["shelf"]: 4}
+    assert (shared.calls, told) == (["list_locations"], [1])
+    # The same number tells nobody, and the document does not have it.
+    before = media.store.state
+    shared.fire("copy_updated")
+    await settle(hass)
+    assert told == [1]
+    assert media.store.state is before
+    for name in ("book_removed", "import_completed", "data_imported"):
+        shelf["books"] += 1
+        shared.fire(name)
+        await settle(hass)
+    assert media.library.books == {home["shelf"]: 7}
+
+
+@pytest.mark.parametrize("books", [None, "4", [1]])
+async def test_a_wrong_number_of_books_is_no_number(hass, shared, media, books) -> None:
+    shared.rooms[0]["bookcases"][0]["shelves"][0]["books"] = books
+    shared.fire("copy_added")
+    await settle(hass)
+    assert media.library.books == {}
