@@ -10,7 +10,7 @@ implements:
   - custom_components/home_keeper_media/texts.py
   - custom_components/home_keeper_media/core/projections.py
 related: [core, architecture, shared-places]
-source_hash: dbe3d99d183c
+source_hash: d63add09b7d1
 ---
 
 # Store and services
@@ -42,13 +42,20 @@ automations and for other integrations. The tables of the services and the event
 document and a `Context`, and gives a `Change` of the core. It does the steps 1 at a time. For each
 one it saves the new document, keeps it, fires the events and sends `SIGNAL_CHANGED`. With the same
 sections as before, it saves nothing. The entities, the links and the open tabs listen to the
-signal.
+signal. These steps are 1 task that goes on when the caller is cancelled.
 
 Home Assistant logs a failed write, and `Store.async_save` then returns as usual. So the store has
 its own subclass that sees the failure. The call then fails with `save_failed`.
 
-**Setup and removal.** `document.load` checks the file. Damage or a newer version gives a setup
-error with a translated reason. The removal of the config entry deletes the file and the loan tasks.
+**Setup.** `document.load` checks the file. Damage or a newer version gives a setup error with a
+translated reason. The first setup saves an empty document and then sets `has_document` in the data
+of the config entry. If the file is missing after that, the setup stops with `document_missing`.
+Home Assistant moves a file away when it is not JSON, so that case ends here too.
+
+**Unload and removal.** The unload closes the store: it waits for the change that runs, and a later
+one fails with `not_loaded`. The removal of the config entry deletes the file and the loan tasks. A
+file that cannot be read gets the end `.kept.<time>` in its name, and the log has its path. The loan
+tasks then stay for a later restore.
 
 **Services.** `api_surface.SERVICES` is the table. `services.py` has the fields and the handler for
 each name, and `websocket_api.py` makes the twin from the same row. `services.async_run` does each
@@ -61,7 +68,7 @@ can send a number as text, and each wrong value gives a translated error with th
 
 **Caller.** `people.py` finds the person of the user. A call with no user comes from an automation,
 and Home Assistant trusts it. A call for a person without `person_id` is for the person of the
-caller.
+caller. An admin can clear the status of a person who is not in Home Assistant now.
 
 **Replies.** `projections.View` has the document, the viewer and the date. Each reply goes through
 it, also the reply of a change. The view makes an index of the copies and the loans 1 time. The list
@@ -71,7 +78,9 @@ runs in the executor.
 `changed`, so an event never has data that the user must not read.
 
 **Import.** The plan of an import runs in the executor, and other changes wait for it. `dry_run`
-gives the same counts and problems, and changes nothing.
+gives the same counts and problems, and changes nothing. The list `problems` in the reply also names
+each setting that stays as it is: a to-do list that is not there, and the status of a person who
+does not share it.
 
 ## Trade-offs
 
@@ -84,5 +93,6 @@ gives the same counts and problems, and changes nothing.
 ## One-way doors
 
 - The storage key `home_keeper_media`, its version 1, and the removal of the file with the entry.
+- `has_document` in the data of the config entry, and the name of a file that is kept.
 - The names, the fields and the replies of the services and of the websocket commands.
 - The list of the services that a user who is not an admin can call.

@@ -5,7 +5,7 @@ implements:
   - custom_components/home_keeper_media/core/loan_tasks.py
   - custom_components/home_keeper_media/loan_sync.py
 related: [store-and-services, architecture]
-source_hash: 6d3439fdc33d
+source_hash: a185f0a4ba6d
 ---
 
 # Loan tasks
@@ -29,21 +29,34 @@ other work of the home.
 
 `loan_tasks.plan` compares the loans with all tasks of Home Keeper and gives the next steps.
 `loan_sync.py` does them with the services of Home Keeper. A pass runs after the start, after a
-change of a loan, and after Home Keeper loads, completes or deletes a task of ours. So a change
-during a stop of Home Assistant is found later.
+change of a loan, and after Home Keeper loads, or completes, deletes or gives a new due date to a
+task of ours. So a change during a stop of Home Assistant is found later.
 
 The source of the task has the id of the loan: `{"home_keeper_media": {"loan_id": "…"}}`. So a task
-finds its loan with no other data. The document has the link in `local.tasks`. The value
-`{"task_id": null}` says that the user deleted the task.
+finds its loan with no other data. The document has the link in `local.tasks`, with the id of the
+task and the due date that both had last. The value `{"task_id": null}` says that the user deleted
+the task.
+
+Each user can add a task with such a source. So only the task in the link can end its loan.
 
 | Loan | Task | Step |
 |---|---|---|
-| Open, with a due date | None, and the user deleted none | Add |
-| Open, another due date | Open | Change the due date of the task |
+| Open, with a due date | None, and no link | Add |
+| Open, with a due date | The linked one is gone | Keep that the user deleted it |
+| Open, with a due date | Home Keeper has no task at all | Add |
+| Open, a new due date | Open | Change the due date of the task |
+| Open | Open, a new due date | Change the due date of the loan |
 | Open, no due date now | Open | Delete the task |
-| Open | Completed | Return the loan |
+| Open | The linked one is completed | Return the loan |
 | Returned | Open, with a link | Complete the task |
-| Deleted | Any | Delete the task |
+| Deleted | Any that this config entry made | Delete the task |
+
+If both due dates changed, the date of the loan goes to the task. A due date before the start of the
+loan does not fit the loan, so the task gets the date of the loan back. A loan that opens again gets
+a new task.
+
+A step that fails leaves the other steps as they are. The next pass comes 60 seconds later, with 1
+warning in the log until all steps work.
 
 A step causes an event of Home Keeper, and that event causes 1 more pass. The plan is then empty, so
 the loop ends.
@@ -55,6 +68,12 @@ task.
 
 - **The name of the task is from the day it was made.** It has the language of Home Assistant and
   the title of that day.
+- **The due date of the task stays open for a change.** Home Keeper can lock a field, but the lock
+  also stops our own changes. So the new date goes to the loan.
+- **The only task of Home Keeper comes back** if the user deletes it while this integration is off.
+  This looks the same as a new Home Keeper.
+- **A task of a config entry from before stays** when its loan is deleted. It can belong to a
+  document that the user restores later.
 - **A pass reads all tasks of Home Keeper.** In return, there is no list of our own that can be
   wrong.
 

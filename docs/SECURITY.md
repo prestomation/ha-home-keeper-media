@@ -49,11 +49,14 @@ A user without the access gets `Unauthorized`.
 |---|---|
 | Copy | `price`, `value`, `acquired_from` |
 | Loan | `party` |
-| Settings of another person | `wishlist_todo` |
+| Settings of another person | `wishlist_todo`, and `yearly_goal` if that person does not share their status |
 | Status of another person | All of it, if that person does not share their status |
 
 **`private_notes` go only to their person.** An admin does not get them either, also not in an
 export. The notes of an item and of a copy are for all users.
+
+An import does not start to share the status of a person who is here. Only that person or an admin
+can do this, with `set_person_settings`.
 
 ## Entities
 
@@ -71,9 +74,16 @@ Home Assistant shows each entity to each user, and each user can call the `todo`
 The events have only ids, the kind of an item and the names of the changed fields. Home Assistant
 lets only an admin subscribe to them over the websocket API.
 
+Home Assistant itself fires the event `call_service` for each service call, with all data of the
+call. An admin who listens to that event can read the private notes that a person sends with
+`home_keeper_media.set_status`. The websocket command `home_keeper_media/set_status` causes no such
+event, and the tab uses that command.
+
 ## Other programs
 
 - The loan tasks in Home Keeper have the title of the item and the name of the other person. Each
   user who can see the tasks of Home Keeper can read them.
+- A user who can complete such a task in Home Keeper ends the loan. A new due date of the task is
+  the new due date of the loan.
 - Home Keeper Library gets the number of items on each shelf, and no title.
 - The diagnostics file has numbers only.

@@ -6,7 +6,7 @@ implements:
   - custom_components/home_keeper_media/library.py
   - custom_components/home_keeper_media/shelf_items.py
 related: [architecture, core]
-source_hash: 041510d957ed
+source_hash: 27f3954dab38
 ---
 
 # Shared places
@@ -37,7 +37,7 @@ from, or nothing. `places.next_step` gives the next step:
 |---|---|---|
 | Not installed, disabled or too old | `own` | `release` |
 | Installed, and not loaded yet | `own` | `wait` |
-| Loaded, the same config entry | `merge` | `mirror` |
+| Loaded, the same config entry | `merge` | `mirror`, or `merge` if the library lost its data |
 | Loaded, another config entry | `merge` | `merge` |
 
 - **Merge.** `places.plan_merge` finds each own place in the library, by its id and then by its name
@@ -46,6 +46,9 @@ from, or nothing. `places.next_step` gives the next step:
   `places.adopt` then moves the copies to the shelves of the library.
 - **Mirror.** `places.mirror` renews the copy after an event of the library. A shelf that an admin
   deleted in the library is gone here too, and its copies have no shelf then.
+- **A library that lost its data.** Home Assistant starts the library with no data if its file is
+  damaged. `places.is_lost` sees an empty library beside a copy with places. If no event of the
+  library told of a removed place, the step is a merge, which gives the places back with their ids.
 - **Release.** `places.release` makes the copy the own places.
 - **Import of a file.** While the library owns the places, `transfer.plan_import` changes none of
   them. When the file has a place that is not here, the import adds it and clears `shelf_owner`. The
@@ -96,6 +99,8 @@ empty, and a mirror of it would take each shelf away. The merge sends the shelve
   when the library is back.
 - **A shelf that the user deletes on 1 side only** comes back with the next merge, because the merge
   cannot see if it is new or deleted.
+- **The last room comes back** if an admin deletes it in the library while this integration is off.
+  This looks the same as a library that lost its data.
 - **A backup of the library from an earlier day** has the same config entry, so its shelves replace
   the copy. A copy on a shelf that the backup does not have has no shelf then.
 

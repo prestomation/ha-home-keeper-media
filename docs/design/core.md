@@ -11,7 +11,7 @@ implements:
   - custom_components/home_keeper_media/core/transfer.py
   - custom_components/home_keeper_media/core/lookup.py
 related: [architecture, shared-places, store-and-services]
-source_hash: 32da1102b3c8
+source_hash: 486051066327
 ---
 
 # Pure core
@@ -48,9 +48,10 @@ each unknown section and field. A missing field gets its default value, so a lat
 a field with no new `format`. An id is 32 hexadecimal digits, which
 [shared places](shared-places.md) needs.
 
-`local` has what only this installation knows, in 1 map for each purpose: `tasks`, `todo` and
-`lookup`. When a change removes such a row, it is in `transitions.Change.dropped`. The caller then
-removes the task or the to-do item itself. `transitions.remember` writes a row, with no event.
+`local` has what only this installation knows, in 1 map for each purpose: `tasks`, `todo`,
+`todo_remove` and `lookup`. When a change removes such a row, it is in `transitions.Change.dropped`.
+A change that takes an item off the wishlist writes its to-do item to `todo_remove`, so the work is
+saved with the change. `transitions.remember` writes a row, with no event.
 
 **Item.** The general fields are the title, the creators, the year, the barcode, the description,
 the genres, the tags, the notes and `refs`. `refs` has the id of the item at each source of titles.
@@ -61,7 +62,10 @@ in a list, with the label in a loose form, so "vinyl" and "Vinyl" are 1 group.
 
 **Copy and loan.** A copy on loan keeps its `shelf_id`. `rules.where_is` looks for an open loan
 first, then for the shelf. A return thus gives the place from before the loan. A digital copy has
-no shelf and stays at home.
+no shelf and stays at home. `update_loan` can end a loan and open it again, and a copy has at most 1
+open loan.
+
+**Status.** The status of a person can be null. The row then has only a rating, a date or notes.
 
 **Transition.** Each function in `transitions.py` takes the document and returns a
 `transitions.Change`: a new document, the record and the events. The new document shares each
@@ -85,6 +89,10 @@ A row with a new id can also match an item by its title, its kind, its year and 
 place by its name. The import uses this match only if 1 row and 1 free record fit. A record that
 another row finds by its id is not free. In each other case the row is a new record. After such a
 match, the import only fills the empty fields of the record, its `refs` and its statuses.
+
+An import leaves 2 settings of a person as they are, and `transfer.ImportPlan.kept` names them. It
+does not turn `share_status` on for a person who is here, and it does not set a to-do list that the
+caller does not know.
 
 A copy can need its loan first, and a loan its copy. The import thus reads the rows of both
 sections again, until no more rows fit.

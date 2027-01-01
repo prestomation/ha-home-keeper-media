@@ -6,7 +6,7 @@ implements:
   - custom_components/home_keeper_media/sensor.py
   - custom_components/home_keeper_media/todo.py
 related: [store-and-services, wishlist]
-source_hash: 60f64a9561f7
+source_hash: b8251ea17e54
 ---
 
 # Entities
@@ -32,6 +32,10 @@ The entities show the library on a dashboard and in automations. The list for us
 `entity.MediaEntity` reads the document through the store. All entities are on 1 service device. The
 unique id of an entity of a person has the id of the person, so a new name keeps the entity.
 
+`entity.async_add_for_people` follows the `person` entities. The name of an entity has the name of
+the person, and Home Assistant reads it only when the entity is added. So after a new name, it
+removes the entities of that person and adds them again. A name that the user gave stays.
+
 | Entity | Unique id | State |
 |---|---|---|
 | `sensor` | `items` | The items with 1 copy or more |
@@ -42,8 +46,10 @@ unique id of an entity of a person has the id of the person, so a new name keeps
 | `todo` | `<person>_up_next` | The items with the status `want` |
 
 **Up next.** A done to-do item sets the status `done`. A new to-do item finds the item by its title,
-or adds the item. A deleted to-do item removes the status. An item that the person finished before
-gets the status `done` again, with the date and the count from before.
+or adds the item. `wishlist.Titles` is the index for that search, and after a change it reads only
+the changed items. A deleted to-do item removes the status `want`, and the rating, the dates and the
+private notes stay. An item that the person finished before gets the status `done` again. 1 call can
+delete many to-do items, and they are 1 change of the document.
 
 Each user can call the `todo` services on each list. So `todo.py` takes a change only from the
 person or from an admin. A call with no user is an automation, and it can change each list.
@@ -52,6 +58,7 @@ person or from an admin. A call with no user is an automation, and it can change
 
 - A user who is not an admin can add an item to the library with their own to-do list. The to-do
   list would be of no use to them without it.
+- After a new name of a person, their entities are unavailable for a moment.
 - A new text for a to-do item does nothing, because the title belongs to the item.
 - The list of titles in `in_progress` ends after 10, because it is in each state change.
 
