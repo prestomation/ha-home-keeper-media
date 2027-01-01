@@ -3,12 +3,20 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 from collections.abc import Awaitable, Callable
 from datetime import datetime
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
 from homeassistant.helpers.event import async_call_later
+
+from .core.fields import MediaError
+
+_LOGGER = logging.getLogger(__name__)
+
+# The time to the next try after an error of the other integration.
+RETRY_DELAY = 60.0
 
 # 1 action can cause many changes. 1 run after this many seconds sees them all.
 DELAY = 1.0
@@ -35,6 +43,7 @@ class Runner:
         self._due = 0.0
         #: A run waits for the lock. It will see each change up to now.
         self._waiting = False
+        self._failed = False
         entry.async_on_unload(self._async_cancel)
 
     @callback
@@ -52,7 +61,27 @@ class Runner:
         """Run the job now, after the run that is in progress."""
         async with self._lock:
             self._waiting = False
-            await self._job()
+            try:
+                await self._job()
+            except MediaError as err:
+                # The document changed during the run, and that change asks for the next
+                # run. Or the store is closed, and no run comes after this one.
+                _LOGGER.debug("%s stopped: %r", self._job.__qualname__, err)
+
+    @callback
+    def async_try_later(self, what: str, err: Exception) -> None:
+        """Log an error 1 time as a warning, and run the job again later."""
+        level = logging.DEBUG if self._failed else logging.WARNING
+        self._failed = True
+        _LOGGER.log(
+            level, "%s. The next try is in %d seconds: %r", what, RETRY_DELAY, err
+        )
+        self.async_request(RETRY_DELAY)
+
+    @callback
+    def async_worked(self) -> None:
+        """Let the next error be a warning again."""
+        self._failed = False
 
     @callback
     def _async_start(self, _now: datetime) -> None:

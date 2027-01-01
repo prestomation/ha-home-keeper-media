@@ -125,6 +125,20 @@ async def test_off_and_on_again(hass, library, home, media, call) -> None:
     assert set(await tree(hass)) == {"Den", "Attic"}
 
 
+async def test_the_library_lost_its_file(hass, hass_storage, library, home, media):
+    assert await hass.config_entries.async_unload(library.entry_id)
+    del hass_storage[LIBRARY_DOMAIN]
+    assert await hass.config_entries.async_setup(library.entry_id)
+    await settle(hass)
+    assert await tree(hass) == {"Den": {"Case": ["Top", "Low"]}}
+    assert media.store.state["copies"][home["copy"]]["shelf_id"] == home["shelf"]
+    # A delete in the library still comes here.
+    await ask(hass, "delete_room", room_id=home["room"], force=True)
+    await settle(hass)
+    assert media.store.state["rooms"] == {}
+    assert await tree(hass) == {}
+
+
 async def test_a_new_install_of_the_library(hass, library, home, media) -> None:
     assert await hass.config_entries.async_remove(library.entry_id)
     await settle(hass)

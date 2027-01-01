@@ -13,7 +13,6 @@ here. With equal places it changes nothing, so the loop ends after 1 refresh.
 from __future__ import annotations
 
 import asyncio
-import logging
 from functools import partial
 from typing import Any
 
@@ -40,8 +39,6 @@ from .runner import Runner
 from .shelf_items import ShelfItems
 from .store import MediaStore
 
-_LOGGER = logging.getLogger(__name__)
-
 #: The events of the library after which its places, or the number of books on a shelf,
 #: can be different.
 EVENTS = (
@@ -58,10 +55,12 @@ EVENTS = (
     f"{LIBRARY_DOMAIN}_import_completed",
     f"{LIBRARY_DOMAIN}_data_imported",
 )
+REMOVED_EVENTS = {
+    f"{LIBRARY_DOMAIN}_{NOUNS[section]}_removed" for section in PLACE_SECTIONS
+}
 SERVICES = ("list_locations", "import_data")
-# The library has this many seconds for an answer. Then the next try starts later.
+# The library has this many seconds for an answer.
 CALL_TIMEOUT = 60.0
-RETRY_DELAY = 60.0
 # A place that the user adds during a merge needs 1 more round.
 MERGE_ROUNDS = 3
 
@@ -96,14 +95,17 @@ def _share(
     library: places.Places,
     owner: str,
     missing: dict[str, list[Record]],
+    was_emptied: bool,
     state: State,
     _ctx: Any,
 ) -> Change:
     """Use the places of the library, or put what it lacks in *missing*.
 
     It runs inside the store, so no change comes between the plan and the new document.
+    Without *was_emptied*, an empty library lost its data, and it gets the places back.
     """
-    if state["shelf_owner"] == owner:
+    is_lost = places.is_lost(state, library) and not was_emptied
+    if state["shelf_owner"] == owner and not is_lost:
         return places.mirror(state, library)
     plan = places.plan_merge(state, library)
     if plan.complete:
@@ -121,7 +123,8 @@ class LibraryLink:
         self._hass = hass
         self._entry = entry
         self._store = store
-        self._failed = False
+        #: The library told that a place is gone, and no read came after that.
+        self._removed = False
         #: The number of books on each shelf. It is never in the document.
         self.books: dict[str, int] = {}
         self._items = ShelfItems(hass, entry, store)
@@ -164,7 +167,9 @@ class LibraryLink:
             self._runner.async_request()
 
     @callback
-    def _async_library_event(self, _event: Event[Any]) -> None:
+    def _async_library_event(self, event: Event[Any]) -> None:
+        if event.event_type in REMOVED_EVENTS:
+            self._removed = True
         self._runner.async_request()
 
     # ── The state of the library ─────────────────────────────────────────────
@@ -207,9 +212,11 @@ class LibraryLink:
                 await self._items.async_register()
                 await self._async_share(library.entry_id)
         except _FAILURES as err:
-            self._async_try_later(err)
+            self._runner.async_try_later(
+                "Cannot use the rooms and shelves of Home Keeper Library", err
+            )
         else:
-            self._failed = False
+            self._runner.async_worked()
 
     async def _async_installed(self) -> bool:
         """Whether the files of the library are there. Its entry can outlive them."""
@@ -219,26 +226,24 @@ class LibraryLink:
             return False
         return True
 
-    @callback
-    def _async_try_later(self, err: Exception) -> None:
-        level = logging.DEBUG if self._failed else logging.WARNING
-        self._failed = True
-        _LOGGER.log(
-            level,
-            "Cannot use the rooms and shelves of Home Keeper Library. "
-            "The next try is in %d seconds: %r",
-            RETRY_DELAY,
-            err,
-        )
-        self._runner.async_request(RETRY_DELAY)
-
     async def _async_share(self, owner: str) -> None:
+        was_emptied, self._removed = self._removed, False
+        try:
+            await self._async_merge_or_mirror(owner, was_emptied)
+        except BaseException:
+            # The next try needs to know it too.
+            self._removed = self._removed or was_emptied
+            raise
+
+    async def _async_merge_or_mirror(self, owner: str, was_emptied: bool) -> None:
         for _ in range(MERGE_ROUNDS):
             locations = await self._async_call("list_locations", {})
             library = _places(locations)
             missing: dict[str, list[Record]] = {}
 
-            await self._store.async_apply(partial(_share, library, owner, missing))
+            await self._store.async_apply(
+                partial(_share, library, owner, missing, was_emptied)
+            )
             if not missing:
                 self._async_set_books(_books(locations))
                 return
