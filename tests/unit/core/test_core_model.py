@@ -1,0 +1,399 @@
+"""A stateful model test: random changes, and the rules after each one.
+
+The machine has a fake Home Keeper Library with the same rules for an import as the
+real one: a record with a known id is updated, a record with the name of a place beside
+it joins that place, and each other record is added with its id.
+"""
+
+from __future__ import annotations
+
+import copy
+import itertools
+import json
+
+import hypothesis.strategies as st
+from core_support import (
+    copy_fields,
+    item_fields,
+    loan_fields,
+    names,
+    status_fields,
+    words,
+)
+from hypothesis import settings
+from hypothesis.stateful import (
+    RuleBasedStateMachine,
+    initialize,
+    invariant,
+    precondition,
+    rule,
+)
+
+from custom_components.home_keeper_media.core import (
+    document,
+    models,
+    places,
+    rules,
+    transfer,
+)
+from custom_components.home_keeper_media.core import transitions as tr
+from custom_components.home_keeper_media.core.fields import MediaError, fold
+
+PEOPLE = st.sampled_from(["alex", "sam"])
+PICK = st.integers(0, 50)
+
+
+class FakeLibrary:
+    """The places of Home Keeper Library."""
+
+    def __init__(self, entry_id: str) -> None:
+        self.entry_id = entry_id
+        self.places = {name: {} for name in models.PLACE_SECTIONS}
+
+    def add(self, section: str, key: str, **values) -> None:
+        self.places[section][key] = models.blank_place(section) | values | {"id": key}
+
+    def import_data(self, missing) -> None:
+        maps = {name: {} for name in models.PLACE_SECTIONS}
+        for section in models.PLACE_SECTIONS:
+            field, parent = models.PARENTS.get(section, (None, ""))
+            for row in missing[section]:
+                new = models.blank_place(section) | row
+                if field:
+                    above = row[field]
+                    new[field] = maps[parent].get(above, above)
+                key = row["id"]
+                if key not in self.places[section]:
+                    for other, old in self.places[section].items():
+                        beside = field is None or old[field] == new[field]
+                        if beside and fold(old["name"]) == fold(new["name"]):
+                            key = other
+                            break
+                maps[section][row["id"]] = key
+                self.places[section][key] = new | {"id": key}
+
+
+class MediaMachine(RuleBasedStateMachine):
+    """Random use of the integration in a home."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        numbers = itertools.count(1)
+        self.ctx = tr.Context(
+            "2026-10-04T10:00:00+00:00", "2026-10-04", lambda: f"id{next(numbers)}"
+        )
+        self.entries = itertools.count(1)
+        self.state = models.empty_state()
+        self.library: FakeLibrary | None = None
+        self.status = "absent"
+
+    def apply(self, call, *args, **kwargs):
+        """Do a transition. A refusal must leave the document as it was."""
+        before = copy.deepcopy(self.state)
+        try:
+            change = call(self.state, *args, **kwargs)
+        except MediaError:
+            assert self.state == before
+            return None
+        assert self.state == before
+        assert bool(change.events) or change.state == before
+        self.state = change.state
+        return change
+
+    def pick(self, section: str, number: int) -> str:
+        keys = list(self.state[section])
+        return keys[number % len(keys)] if keys else "none"
+
+    @initialize(
+        shelves=st.lists(names, min_size=1, max_size=4),
+        formats=st.lists(st.sampled_from(models.FORMATS), min_size=1, max_size=4),
+    )
+    def furnish(self, shelves, formats):
+        """Start with a home that has shelves and copies, so that few steps are lost."""
+        self.add_place("rooms", "A", 0)
+        self.add_place("bookcases", "A", 0)
+        for name in shelves:
+            self.add_place("shelves", name, 0)
+        for n, form in enumerate(formats):
+            if n % 2 == 0:
+                self.add_item({}, f"Film {n}", "movie")
+            shelf = None if form == models.FORMAT_DIGITAL else n
+            self.add_copy({"format": form}, n // 2, shelf)
+
+    # ── Places ───────────────────────────────────────────────────────────────
+
+    @rule(section=st.sampled_from(models.PLACE_SECTIONS), name=names, n=PICK)
+    def add_place(self, section, name, n):
+        data = {"name": name}
+        if section in models.PARENTS:
+            field, parent = models.PARENTS[section]
+            data[field] = self.pick(parent, n)
+        self.apply(tr.add_place, section, data, self.ctx)
+
+    @rule(section=st.sampled_from(models.PLACE_SECTIONS), name=names, n=PICK)
+    def rename_place(self, section, name, n):
+        self.apply(tr.update_place, section, self.pick(section, n), {"name": name})
+
+    @rule(section=st.sampled_from(models.PLACE_SECTIONS), n=PICK, force=st.booleans())
+    def delete_place(self, section, n, force):
+        self.apply(tr.delete_place, section, self.pick(section, n), force=force)
+
+    # ── Items, copies, loans and status ──────────────────────────────────────
+
+    @rule(data=item_fields, title=words, kind=st.sampled_from([*models.KINDS, "game"]))
+    def add_item(self, data, title, kind):
+        self.apply(tr.add_item, data | {"title": title, "kind": kind}, self.ctx)
+
+    @rule(data=item_fields, n=PICK)
+    def update_item(self, data, n):
+        self.apply(tr.update_item, self.pick("items", n), data, self.ctx)
+
+    @rule(label=words, n=PICK)
+    def change_kind_and_back(self, label, n):
+        key = self.pick("items", n)
+        if key == "none":
+            return
+        old = self.state["items"][key]
+        other = next(kind for kind in models.KINDS if kind != old["kind"])
+        data = {"kind": other}
+        if other == models.KIND_OTHER and not old["kinds"].get("other"):
+            data["other"] = {"label": label}
+        changed = self.apply(tr.update_item, key, data, self.ctx).record
+        for name, section in old["kinds"].items():
+            assert changed["kinds"][name] == section
+        back = self.apply(tr.update_item, key, {"kind": old["kind"]}, self.ctx).record
+        assert {k: v for k, v in back.items() if k not in ("kinds", "updated_at")} == {
+            k: v for k, v in old.items() if k not in ("kinds", "updated_at")
+        }
+
+    @rule(n=PICK)
+    def delete_item(self, n):
+        self.apply(tr.delete_item, self.pick("items", n))
+
+    @rule(data=copy_fields, n=PICK, shelf=st.none() | PICK)
+    def add_copy(self, data, n, shelf):
+        if shelf is not None:
+            data = data | {"shelf_id": self.pick("shelves", shelf)}
+        self.apply(tr.add_copy, self.pick("items", n), data, self.ctx)
+
+    @rule(data=copy_fields, n=PICK)
+    def update_copy(self, data, n):
+        self.apply(tr.update_copy, self.pick("copies", n), data)
+
+    @rule(n=PICK, shelf=PICK)
+    def move_copy(self, n, shelf):
+        data = {"shelf_id": self.pick("shelves", shelf)}
+        self.apply(tr.update_copy, self.pick("copies", n), data)
+
+    @rule(n=PICK)
+    def delete_copy(self, n):
+        self.apply(tr.delete_copy, self.pick("copies", n))
+
+    @rule(data=loan_fields, n=PICK)
+    def lend(self, data, n):
+        self.apply(tr.lend, self.pick("copies", n), data, self.ctx)
+
+    @rule(data=loan_fields, n=PICK)
+    def lend_and_return(self, data, n):
+        key = self.pick("copies", n)
+        before = self.state
+        lent = self.apply(tr.lend, key, data, self.ctx)
+        if lent is None:
+            return
+        record = self.state["copies"][key]
+        assert rules.where_is(self.state, record) == ("loan", lent.record["id"])
+        self.apply(tr.return_loan, lent.record["id"], self.ctx)
+        assert rules.where_is(self.state, record) == rules.where_is(before, record)
+        assert self.state["copies"] == before["copies"]
+
+    @rule(data=loan_fields, n=PICK, person=PEOPLE)
+    def borrow(self, data, n, person):
+        self.apply(tr.borrow, self.pick("items", n), person, data, self.ctx)
+
+    @rule(n=PICK)
+    def return_loan(self, n):
+        self.apply(tr.return_loan, self.pick("loans", n), self.ctx)
+
+    @rule(n=PICK)
+    def delete_loan(self, n):
+        self.apply(tr.delete_loan, self.pick("loans", n))
+
+    @rule(data=status_fields, n=PICK, person=PEOPLE)
+    def set_status(self, data, n, person):
+        self.apply(tr.set_status, self.pick("items", n), person, data, self.ctx)
+
+    @rule(n=PICK, person=PEOPLE)
+    def clear_status(self, n, person):
+        self.apply(tr.clear_status, self.pick("items", n), person)
+
+    @rule(n=PICK, person=PEOPLE, buy=st.booleans())
+    def wish(self, n, person, buy):
+        self.apply(tr.wish, self.pick("items", n), person, self.ctx, buy=buy)
+
+    @rule(n=PICK)
+    def unwish(self, n):
+        self.apply(tr.unwish, self.pick("items", n))
+
+    @rule(goal=st.none() | st.integers(1, 99), person=PEOPLE)
+    def set_person(self, goal, person):
+        self.apply(tr.set_person, person, {"yearly_goal": goal})
+
+    # ── Reload, export and import ────────────────────────────────────────────
+
+    @rule()
+    def reload(self):
+        loaded = document.load(json.loads(json.dumps(self.state)))
+        assert loaded == self.state
+        self.state = loaded
+
+    @rule()
+    def export_and_import(self):
+        data = json.loads(json.dumps(transfer.build_export(self.state)))
+        new = transfer.plan_import(models.empty_state(), data, self.ctx)
+        assert new.problems == []
+        want = self.state | {"shelf_owner": None, "local": {}}
+        assert new.state == want
+        again = transfer.plan_import(self.state, data, self.ctx)
+        assert again.problems == []
+        assert again.state == self.state
+
+    # ── Home Keeper Library comes and goes ───────────────────────────────────
+
+    def homes(self) -> dict[str, tuple[str, ...] | None]:
+        """The path of names of the shelf of each copy, with no numbers on a name."""
+        return {
+            key: row["shelf_id"] and rules.place_path(self.state, row["shelf_id"])
+            for key, row in self.state["copies"].items()
+        }
+
+    def refresh(self) -> None:
+        """What the integration does after each change of the library."""
+        entry = self.library.entry_id if self.library else None
+        seen = places.Library(self.status, entry)
+        step = places.next_step(self.state, seen)
+        if step == "merge":
+            self.merge()
+        elif step == "mirror":
+            self.state = places.mirror(self.state, self.library.places).state
+        elif step == "release":
+            before = self.homes()
+            self.state = places.release(self.state).state
+            assert self.homes() == before
+
+    def merge(self) -> None:
+        shelves = len(self.state["shelves"])
+        together = self.groups()
+        known = set(self.library.places["shelves"])
+        plan = places.plan_merge(self.state, self.library.places)
+        if not plan.complete:
+            self.library.import_data(plan.missing)
+            plan = places.plan_merge(self.state, self.library.places)
+        assert plan.complete
+        # Each own shelf has its own shelf in the library, and none is there 2 times.
+        targets = set(plan.ids["shelves"].values())
+        assert len(targets) == shelves
+        assert len(self.library.places["shelves"]) == len(known | targets)
+        self.state = places.adopt(
+            self.state, self.library.places, self.library.entry_id, plan
+        ).state
+        # Copies that were on 1 shelf are on 1 shelf, and none lost its shelf.
+        assert self.groups() == together
+        assert places.next_step(
+            self.state, places.Library("ready", self.library.entry_id)
+        ) == ("mirror")
+
+    def groups(self) -> set[frozenset[str]]:
+        out: dict[str, set[str]] = {}
+        for key, row in self.state["copies"].items():
+            if row["shelf_id"]:
+                out.setdefault(row["shelf_id"], set()).add(key)
+        return {frozenset(keys) for keys in out.values()}
+
+    @precondition(lambda self: self.library is None)
+    @rule(rooms=st.lists(names, max_size=2), shelves=st.lists(names, max_size=2))
+    def install_library(self, rooms, shelves):
+        """Each room of the library has 1 bookcase with the same shelves."""
+        self.library = FakeLibrary(f"entry{next(self.entries)}")
+        for n, name in enumerate(rooms):
+            key = f"{self.library.entry_id}-{n}"
+            self.library.add("rooms", key, name=name)
+            self.library.add("bookcases", key, name=name, room_id=key)
+            for m, shelf in enumerate(shelves):
+                self.library.add("shelves", f"{key}-{m}", name=shelf, bookcase_id=key)
+        self.status = "ready"
+        self.refresh()
+
+    @precondition(lambda self: self.library is not None)
+    @rule(status=st.sampled_from(["loading", "absent", "too_old", "ready"]))
+    def library_changes_its_status(self, status):
+        """A reload, a disabled entry, an older version, and the way back."""
+        before = self.homes()
+        shared = self.state["shelf_owner"]
+        self.status = status
+        if status != "ready":
+            self.refresh()
+            assert self.homes() == before
+            waits = status == "loading" and shared
+            assert self.state["shelf_owner"] == (shared if waits else None)
+        else:
+            self.refresh()
+            assert all(path for key, path in self.homes().items() if before[key])
+
+    @precondition(lambda self: self.library is not None)
+    @rule()
+    def remove_library(self):
+        before = self.homes()
+        self.library, self.status = None, "absent"
+        self.refresh()
+        assert self.homes() == before
+
+    @precondition(lambda self: self.library is not None)
+    @rule()
+    def replace_library_while_this_integration_is_off(self):
+        """A new empty library must not take the shelves away."""
+        shelves = len(self.state["shelves"])
+        self.library = FakeLibrary(f"entry{next(self.entries)}")
+        self.status = "ready"
+        self.refresh()
+        assert len(self.state["shelves"]) == shelves
+
+    @precondition(lambda self: self.status == "ready")
+    @rule(name=names, n=PICK)
+    def rename_in_the_library(self, name, n):
+        shelves = self.library.places["shelves"]
+        if shelves:
+            key = list(shelves)[n % len(shelves)]
+            shelves[key] = shelves[key] | {"name": name}
+        before = {k: v["shelf_id"] for k, v in self.state["copies"].items()}
+        self.refresh()
+        assert {k: v["shelf_id"] for k, v in self.state["copies"].items()} == before
+
+    # ── The rules after each step ────────────────────────────────────────────
+
+    @invariant()
+    def the_document_obeys_the_rules(self):
+        assert rules.problems(self.state) == []
+
+    @invariant()
+    def a_copy_is_in_1_place(self):
+        for record in self.state["copies"].values():
+            open_loans = [
+                loan
+                for loan in self.state["loans"].values()
+                if loan["copy_id"] == record["id"] and rules.is_open(loan)
+            ]
+            where, _ = rules.where_is(self.state, record)
+            assert len(open_loans) == (where == "loan")
+        counts = rules.shelf_counts(self.state)
+        assert set(counts) <= set(self.state["shelves"])
+
+    @invariant()
+    def shared_places_are_the_places_of_the_library(self):
+        if self.state["shelf_owner"] and self.status == "ready":
+            assert places.places_of(self.state) == places.clean(self.library.places)
+
+
+MediaMachine.TestCase.settings = settings(
+    max_examples=300, stateful_step_count=30, deadline=None
+)
+TestMedia = MediaMachine.TestCase
