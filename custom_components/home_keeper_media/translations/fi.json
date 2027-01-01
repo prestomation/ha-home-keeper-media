@@ -1,0 +1,24 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Home Keeper Media",
+        "description": "Lisää Home Keeper Media kotiisi."
+      }
+    },
+    "abort": {
+      "home_keeper_missing": "Home Keeper Media vaatii Home Keeperin. Asenna Home Keeper, käynnistä Home Assistant uudelleen ja lisää sitten Home Keeper Media uudelleen. Asennusohjeet: {url}",
+      "home_keeper_not_set_up": "Lisää ensin Home Keeper -integraatio."
+    }
+  },
+  "issues": {
+    "home_keeper_missing": {
+      "title": "Home Keeperia ei ole asennettu",
+      "description": "Home Keeper Media vaatii Home Keeperin. Asenna Home Keeper ja käynnistä Home Assistant uudelleen. Asennusohjeet: {url}"
+    },
+    "home_keeper_not_set_up": {
+      "title": "Home Keeperia ei ole määritetty",
+      "description": "Home Keeper Media vaatii ladatun Home Keeper -integraation. Lisää Home Keeper -integraatio tai ota se käyttöön."
+    }
+  }
+}

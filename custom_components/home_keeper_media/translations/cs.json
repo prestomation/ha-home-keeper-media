@@ -1,0 +1,24 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Home Keeper Media",
+        "description": "Přidejte Home Keeper Media do své domácnosti."
+      }
+    },
+    "abort": {
+      "home_keeper_missing": "Home Keeper Media vyžaduje Home Keeper. Nainstalujte Home Keeper, restartujte Home Assistant a potom znovu přidejte Home Keeper Media. Kroky instalace: {url}",
+      "home_keeper_not_set_up": "Nejdříve přidejte integraci Home Keeper."
+    }
+  },
+  "issues": {
+    "home_keeper_missing": {
+      "title": "Home Keeper není nainstalován",
+      "description": "Home Keeper Media vyžaduje Home Keeper. Nainstalujte Home Keeper a restartujte Home Assistant. Kroky instalace: {url}"
+    },
+    "home_keeper_not_set_up": {
+      "title": "Home Keeper není nastaven",
+      "description": "Home Keeper Media vyžaduje načtenou integraci Home Keeper. Přidejte nebo povolte integraci Home Keeper."
+    }
+  }
+}

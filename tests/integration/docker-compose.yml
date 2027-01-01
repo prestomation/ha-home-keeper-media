@@ -1,0 +1,18 @@
+# Start it with ci/ha.sh, which sets each variable.
+services:
+  homeassistant:
+    image: ghcr.io/home-assistant/home-assistant:${HA_TAG:-stable}
+    ports:
+      - "127.0.0.1:${HA_PORT:-8123}:8123"
+    volumes:
+      - ${HA_CONFIG:-./ha_config}:/config
+      - ../../custom_components/home_keeper_media:/config/custom_components/home_keeper_media:ro
+      - ${HOME_KEEPER_SRC:-../../.companions/home-keeper}/custom_components/home_keeper:/config/custom_components/home_keeper:ro
+    environment:
+      - TZ=America/New_York
+      # Home Assistant then logs a blocking call, a slow callback, a coroutine that
+      # nobody awaited and an unclosed resource. ci/check_ha_log.py reads them.
+      - PYTHONDEVMODE=1
+      - PYTHONASYNCIODEBUG=1
+    tmpfs:
+      - /tmp

@@ -1,0 +1,39 @@
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.hypothesis/
+.coverage
+.coverage.*
+htmlcov/
+*.egg-info/
+.venv/
+
+# Node
+node_modules/
+
+# Home Assistant state of a local Docker run. ci/ha.sh runs on a copy of the fixture, so
+# only a container that somebody starts by hand writes here.
+tests/integration/ha_config/**
+!tests/integration/ha_config/configuration.yaml
+!tests/integration/ha_config/.storage/
+!tests/integration/ha_config/.storage/core.config_entries
+
+# The other integrations that ci/fetch-companion.sh clones.
+.companions/
+
+# The vale packages that `vale sync` gets (.vale.ini). styles/Project/ is source.
+styles/*
+!styles/Project/
+
+# Mutation testing: mutmut copies the project into mutants/.
+mutants/
+.mutmut-cache
+reports/
+
+# Build artifacts and logs
+home_keeper_media.zip
+ha.log
+.setup-ci-deps.lock/

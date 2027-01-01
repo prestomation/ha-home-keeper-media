@@ -1,0 +1,51 @@
+{
+  "version": 1,
+  "minor_version": 1,
+  "key": "core.config_entries",
+  "data": {
+    "entries": [
+      {
+        "entry_id": "home_keeper_test_entry",
+        "version": 1,
+        "minor_version": 1,
+        "domain": "home_keeper",
+        "title": "Home Keeper",
+        "data": {},
+        "options": {},
+        "pref_disable_new_entities": false,
+        "pref_disable_polling": false,
+        "source": "user",
+        "unique_id": "home_keeper_local",
+        "disabled_by": null
+      },
+      {
+        "entry_id": "home_keeper_media_test_entry",
+        "version": 1,
+        "minor_version": 1,
+        "domain": "home_keeper_media",
+        "title": "Home Keeper Media",
+        "data": {},
+        "options": {},
+        "pref_disable_new_entities": false,
+        "pref_disable_polling": false,
+        "source": "user",
+        "unique_id": "home_keeper_media",
+        "disabled_by": null
+      },
+      {
+        "entry_id": "marketplace_off_in_the_tests",
+        "version": 1,
+        "minor_version": 1,
+        "domain": "marketplace",
+        "title": "Marketplace",
+        "data": {},
+        "options": {},
+        "pref_disable_new_entities": false,
+        "pref_disable_polling": false,
+        "source": "system",
+        "unique_id": null,
+        "disabled_by": "user"
+      }
+    ]
+  }
+}

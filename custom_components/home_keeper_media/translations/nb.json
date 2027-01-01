@@ -1,0 +1,24 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Home Keeper Media",
+        "description": "Legg til Home Keeper Media i hjemmet ditt."
+      }
+    },
+    "abort": {
+      "home_keeper_missing": "Home Keeper Media krever Home Keeper. Installer Home Keeper, start Home Assistant på nytt, og legg deretter til Home Keeper Media igjen. Installasjonstrinn: {url}",
+      "home_keeper_not_set_up": "Legg først til Home Keeper-integrasjonen."
+    }
+  },
+  "issues": {
+    "home_keeper_missing": {
+      "title": "Home Keeper er ikke installert",
+      "description": "Home Keeper Media krever Home Keeper. Installer Home Keeper, og start Home Assistant på nytt. Installasjonstrinn: {url}"
+    },
+    "home_keeper_not_set_up": {
+      "title": "Home Keeper er ikke satt opp",
+      "description": "Home Keeper Media krever en lastet Home Keeper-integrasjon. Legg til eller aktiver Home Keeper-integrasjonen."
+    }
+  }
+}

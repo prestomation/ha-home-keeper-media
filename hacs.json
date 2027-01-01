@@ -1,0 +1,7 @@
+{
+  "name": "Home Keeper Media",
+  "render_readme": true,
+  "homeassistant": "2026.1.0",
+  "zip_release": true,
+  "filename": "home_keeper_media.zip"
+}

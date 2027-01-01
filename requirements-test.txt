@@ -1,0 +1,18 @@
+# The pure unit tier and the tools. The component tier also needs
+# requirements-ha-test.txt.
+pytest
+pytest-cov
+pytest-timeout
+# The unit tests of ci/docs.py and of the workflows read YAML.
+PyYAML
+# The property-based tests of the pure core.
+hypothesis
+# ci/check-ha-version.py compares versions with it.
+packaging
+# Fails a test that blocks the event loop (tests/component/conftest.py).
+blockbuster>=1.5.29
+# The Docker tiers drive a real Home Assistant over HTTP and websocket.
+requests
+websockets
+# lint.yml installs this pin too.
+ruff==0.17.8

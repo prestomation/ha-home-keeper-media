@@ -1,0 +1,24 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Home Keeper Media",
+        "description": "Ajoutez Home Keeper Media à votre maison."
+      }
+    },
+    "abort": {
+      "home_keeper_missing": "Home Keeper Media a besoin de Home Keeper. Installez Home Keeper, redémarrez Home Assistant, puis ajoutez de nouveau Home Keeper Media. Étapes d'installation : {url}",
+      "home_keeper_not_set_up": "Ajoutez d'abord l'intégration Home Keeper."
+    }
+  },
+  "issues": {
+    "home_keeper_missing": {
+      "title": "Home Keeper n'est pas installé",
+      "description": "Home Keeper Media a besoin de Home Keeper. Installez Home Keeper et redémarrez Home Assistant. Étapes d'installation : {url}"
+    },
+    "home_keeper_not_set_up": {
+      "title": "Home Keeper n'est pas configuré",
+      "description": "Home Keeper Media a besoin d'une intégration Home Keeper chargée. Ajoutez ou activez l'intégration Home Keeper."
+    }
+  }
+}
