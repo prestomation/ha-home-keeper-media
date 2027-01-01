@@ -4,7 +4,7 @@ summary: How Home Keeper Media and Home Keeper Library use 1 set of rooms, bookc
 implements:
   - custom_components/home_keeper_media/core/places.py
 related: [architecture, core]
-source_hash: 000000000000
+source_hash: 51b1f509e356
 ---
 
 # Shared places

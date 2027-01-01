@@ -11,7 +11,7 @@ implements:
   - custom_components/home_keeper_media/core/transfer.py
   - custom_components/home_keeper_media/core/lookup.py
 related: [architecture, shared-places]
-source_hash: 000000000000
+source_hash: 857d92672898
 ---
 
 # Pure core
