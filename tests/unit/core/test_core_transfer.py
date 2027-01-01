@@ -4,13 +4,16 @@ from __future__ import annotations
 
 import copy
 import json
+import re
 
 import pytest
-from core_support import NOW, context, small
+from core_support import NOW, TODAY, context, hex_context, small
 
 from custom_components.home_keeper_media.core import models, rules, transfer
 from custom_components.home_keeper_media.core import transitions as tr
 from custom_components.home_keeper_media.core.fields import MediaError
+
+LATER = "2027-01-01T00:00:00+00:00"
 
 
 @pytest.fixture
@@ -25,7 +28,7 @@ def state():
 
 
 def plan(state, data):
-    later = context("z", now="2027-01-01T00:00:00+00:00", today="2027-01-01")
+    later = context("z", now=LATER, today="2027-01-01")
     before = copy.deepcopy((state, data))
     result = transfer.plan_import(state, data, later)
     assert (state, data) == before
@@ -39,12 +42,30 @@ def problems(result):
     ]
 
 
-def test_the_export_then_the_import_gives_equal_data(state):
+def test_the_export_then_the_import_gives_equal_data():
+    ctx = hex_context()
+    state = tr.add_place(models.empty_state(), "rooms", {"name": "Den"}, ctx)
+    room = state.record["id"]
+    data = {"name": "Case", "room_id": room}
+    state = tr.add_place(state.state, "bookcases", data, ctx)
+    case = state.record["id"]
+    for name in ("Top", "Low"):
+        data = {"name": name, "bookcase_id": case}
+        state = tr.add_place(state.state, "shelves", data, ctx)
+    shelf = state.record["id"]
+    state = tr.add_item(state.state, {"title": "Night Ferry"}, ctx)
+    item = state.record["id"]
+    state = tr.add_copy(state.state, item, {"shelf_id": shelf}, ctx)
+    state = tr.lend(state.state, state.record["id"], {"party": "P"}, ctx).state
+    state = tr.set_status(state, item, "alex", {"rating": 3}, ctx).state
+    state = tr.set_person(state, "alex", {"yearly_goal": 5}).state
+    state = tr.wish(state, item, "alex", ctx).state
+    other = {"title": "Green", "kind": "other", "other": {"label": "Vinyl"}}
+    state = tr.add_item(state, other, ctx).state
     data = json.loads(json.dumps(transfer.build_export(state)))
     result = plan(models.empty_state(), data)
     assert result.problems == []
     assert result.state == state
-    assert result.places_changed
     assert result.created == {
         "rooms": 1,
         "bookcases": 1,
@@ -57,7 +78,7 @@ def test_the_export_then_the_import_gives_equal_data(state):
     }
     again = plan(result.state, data)
     assert again.state == result.state
-    assert (again.created, again.updated, again.places_changed) == ({}, {}, False)
+    assert (again.created, again.updated) == ({}, {})
 
 
 def test_the_export_leaves_out_local_data(state):
@@ -116,19 +137,18 @@ def test_an_import_keeps_the_photos_of_an_item(state):
 def test_an_import_finds_a_place_by_its_name(state):
     data = {
         "format": 1,
-        "rooms": [{"id": "r", "name": "DEN"}, {"id": "r2", "name": "Den"}],
+        "rooms": [{"id": "r", "name": "DEN"}, {"id": "c" * 32, "name": "Den"}],
         "bookcases": [{"id": "b", "room_id": "r", "name": "Case", "note": "Oak"}],
         "shelves": [
             {"id": "s", "bookcase_id": "b", "name": "Top"},
-            {"id": "s2", "bookcase_id": "b", "name": "New"},
+            {"id": "d" * 32, "bookcase_id": "b", "name": "New"},
         ],
     }
     result = plan(state, data)
-    assert set(result.state["rooms"]) == {"n1", "r2"}
+    assert set(result.state["rooms"]) == {"n1", "c" * 32}
     assert result.state["bookcases"]["n2"]["note"] == "Oak"
-    assert set(result.state["shelves"]) == {"n3", "n4", "s2"}
-    assert result.state["shelves"]["s2"]["bookcase_id"] == "n2"
-    assert result.places_changed
+    assert set(result.state["shelves"]) == {"n3", "n4", "d" * 32}
+    assert result.state["shelves"]["d" * 32]["bookcase_id"] == "n2"
 
 
 def test_a_bad_record_leaves_the_rest():
@@ -250,6 +270,8 @@ def test_an_import_obeys_the_rules_of_the_document(state):
         (None, "import_damaged"),
         ({}, "import_damaged"),
         ({"format": "1"}, "import_damaged"),
+        ({"format": True}, "import_damaged"),
+        ({"format": 0}, "import_damaged"),
         ({"format": 1, "items": {}}, "import_damaged"),
         ({"format": 2}, "import_newer"),
     ],
@@ -297,12 +319,16 @@ def test_an_import_updates_only_the_fields_of_the_file(state):
     assert new["rooms"]["n1"] == old["rooms"]["n1"] | {"area_id": "den"}
     assert new["bookcases"]["n2"] == old["bookcases"]["n2"] | {"note": "Oak"}
     assert new["shelves"]["n4"] == old["shelves"]["n4"] | {"name": "Bottom"}
-    assert new["items"]["n5"] == old["items"]["n5"] | {"year": 2004}
+    assert new["items"]["n5"] == old["items"]["n5"] | {
+        "year": 2004,
+        "updated_at": LATER,
+    }
     assert new["items"]["n8"] == old["items"]["n8"] | {
+        "updated_at": LATER,
         "kinds": {
             "other": {"label": "LP"},
             "movie": vinyl.record["kinds"]["movie"] | {"runtime": 9},
-        }
+        },
     }
     assert new["copies"]["n6"] == old["copies"]["n6"] | {"edition": "Box"}
     assert new["loans"]["n7"] == old["loans"]["n7"] | {"note": "Soon"}
@@ -311,19 +337,180 @@ def test_an_import_updates_only_the_fields_of_the_file(state):
     assert new["people"]["alex"] == old["people"]["alex"] | {"share_status": False}
 
 
-def test_a_match_by_name_keeps_what_the_file_does_not_have(state):
-    data = {"movie": {"cast": ["Ana"]}, "other": {"label": "Tape"}}
+def rich(state):
+    """The state with a value in each field of 1 item, 1 room and 1 bookcase."""
+    data = {
+        "creators": ["Mira"],
+        "barcode": "4006381333931",
+        "description": "D",
+        "genres": ["G"],
+        "tags": ["T"],
+        "notes": "N",
+        "refs": {"s": "1"},
+        "movie": {"cast": ["Ana"], "directors": ["Mira"], "original_title": "O"},
+        "other": {"label": "Tape"},
+    }
     state = tr.update_item(state, "n5", data, context("p")).state
+    state = tr.update_place(state, "rooms", "n1", {"area_id": "den"}).state
+    return tr.update_place(state, "bookcases", "n2", {"note": "Oak", "order": 4}).state
+
+
+def test_a_match_by_name_keeps_what_the_file_does_not_have(state):
+    state = rich(state)
     data = {
         "format": 1,
         "rooms": [{"id": "r", "name": "Den", "order": 9}],
+        "bookcases": [{"id": "b", "room_id": "r", "name": "case"}],
         "items": [{"id": "x", "title": "Night Ferry", "movie": {"runtime": 90}}],
     }
-    new = plan(state, data).state
-    assert new["rooms"]["n1"]["order"] == 0
-    kinds = new["items"]["n5"]["kinds"]
-    assert kinds["other"] == {"label": "Tape"}
-    assert kinds["movie"]["runtime"] == 90
+    result = plan(state, data)
+    assert result.created == {}
+    old, new = state["items"]["n5"], result.state["items"]["n5"]
+    movie = old["kinds"]["movie"] | {"runtime": 90}
+    kinds = old["kinds"] | {"movie": movie}
+    assert new == old | {"kinds": kinds, "updated_at": LATER}
+    assert result.state["rooms"] == state["rooms"]
+    case = state["bookcases"]["n2"]
+    assert result.state["bookcases"]["n2"] == case | {"name": "case"}
+    again = plan(result.state, data)
+    assert (again.state, again.updated) == (result.state, {})
+
+
+def test_an_empty_value_clears_only_a_record_with_the_same_id(state):
+    """The export of another home has an empty text for each field without a value."""
+    state = rich(state)
+    blank = models.blank_item(NOW) | {"title": "Night Ferry", "kinds": None}
+    row = {k: v for k, v in blank.items() if k in transfer._ITEM_KEYS}
+    row |= {"movie": models.blank_kind("movie"), "id": "x"}
+    data = {
+        "format": 1,
+        "rooms": [{"id": "r", "name": "Den", "area_id": None}],
+        "items": [row],
+    }
+    result = plan(state, data)
+    assert result.state == state
+    result = plan(state, data | {"items": [row | {"id": "n5"}]})
+    new = result.state["items"]["n5"]
+    assert (new["notes"], new["creators"], new["wishlist"]) == ("", [], None)
+
+
+@pytest.mark.parametrize(
+    ("row", "same"),
+    [
+        ({"creators": ["ABBA"]}, False),
+        ({"creators": ["queen!", "Other"]}, True),
+        ({}, True),
+        ({"refs": {"s": "2"}}, False),
+        ({"refs": {"s": "1"}}, True),
+        ({"refs": {"t": "2"}}, True),
+        ({"year": 1999}, False),
+        ({"other": {"label": "CD"}}, False),
+    ],
+)
+def test_2_albums_with_the_same_title(row, same):
+    data = {"title": "Greatest Hits", "kind": "other", "other": {"label": "Vinyl"}}
+    more = {"creators": ["Queen"], "refs": {"s": "1"}}
+    state = tr.add_item(models.empty_state(), data | more, context()).state
+    result = plan(state, {"format": 1, "items": [data | {"id": "x"} | row]})
+    assert len(result.state["items"]) == (1 if same else 2)
+
+
+def test_a_backup_gives_back_1_of_2_twins():
+    ctx = hex_context()
+    change = tr.add_place(models.empty_state(), "rooms", {"name": "A"}, ctx)
+    room = change.record["id"]
+    change = tr.add_place(change.state, "rooms", {"name": "A"}, ctx)
+    change = tr.add_item(change.state, {"title": "Night Ferry"}, ctx)
+    film = change.record["id"]
+    state = tr.add_item(change.state, {"title": "Night Ferry"}, ctx).state
+    backup = transfer.build_export(state)
+    gone = tr.delete_item(tr.delete_place(state, "rooms", room).state, film).state
+    result = plan(gone, backup)
+    assert result.created == {"rooms": 1, "items": 1}
+    assert result.updated == {}
+    assert result.state == state
+
+
+def test_rows_without_a_good_id_get_the_same_id_again(state):
+    copies = [{"item_id": "n5"}, {"item_id": "n5"}, {"id": "c 1", "item_id": "n5"}]
+    loan = {"direction": "in", "item_id": "n5", "person_id": "a", "party": "P"}
+    data = {
+        "format": 1,
+        "items": [{"id": "n5"}, {"title": "!!!"}],
+        "copies": copies,
+        "loans": [loan],
+    }
+    result = plan(state, data)
+    assert result.created == {"items": 1, "copies": 3, "loans": 1}
+    assert plan(result.state, data).state == result.state
+
+
+def test_a_space_around_an_id_is_not_a_part_of_it(state):
+    state = tr.update_copy(state, "n6", {"note": "Hi"}).state
+    data = {
+        "format": 1,
+        "items": [{"id": " n5", "year": 2004}],
+        "copies": [{"id": "n6 ", "item_id": "n5"}],
+    }
+    result = plan(state, data)
+    assert result.problems == []
+    assert result.state["copies"] == state["copies"]
+    assert result.state["items"]["n5"]["year"] == 2004
+
+
+def test_loans_of_a_file_in_each_order(state):
+    """An ended loan stays ended, and it makes its copy free first."""
+    ended = transfer.build_export(state)["loans"][0] | {"returned": TODAY}
+    new = ended | {"id": "L2", "returned": None}
+    base = {
+        "format": 1,
+        "items": [{"id": "n5"}],
+        "copies": [{"id": "n6", "item_id": "n5"}],
+    }
+    for rows in ([new, ended], [ended, new]):
+        result = plan(state, base | {"loans": rows})
+        assert result.problems == []
+        assert rules.open_loan(result.state, "n6")["id"] == "L2"
+    short = {k: v for k, v in ended.items() if k != "returned"}
+    again = plan(result.state, base | {"loans": [new, short]})
+    assert again.state == result.state
+    # A problem has the place of its row in the file.
+    rows = [new, {"id": "3"}, ended, {"id": "4", "returned": TODAY}]
+    found = problems(plan(state, base | {"loans": rows}))
+    assert [index for _, index, _, _ in found] == [1, 3]
+
+
+def test_an_import_while_the_library_owns_the_places(state):
+    state |= {"shelf_owner": "lib"}
+    top = {"id": "n3", "bookcase_id": "n2", "name": "New name", "order": 7}
+    rooms, cases = [{"id": "n1"}], [{"id": "n2", "room_id": "n1"}]
+    data = {"format": 1, "rooms": rooms, "bookcases": cases, "shelves": [top]}
+    result = plan(state, data)
+    assert result.state == state
+    shelf = {"id": "e" * 32, "bookcase_id": "n2", "name": "More"}
+    more = plan(state, data | {"shelves": [top, shelf]})
+    assert more.state["shelves"]["n3"] == state["shelves"]["n3"]
+    assert more.state["shelves"]["e" * 32]["name"] == "More"
+    # The new shelf must go to the library, so the next step is a merge.
+    assert more.state["shelf_owner"] is None
+
+
+def test_names_with_only_signs_are_different_names(state):
+    state = tr.add_place(state, "rooms", {"name": "!!!"}, context("r")).state
+    data = {"format": 1, "rooms": [{"id": "x", "name": "???"}]}
+    assert plan(state, data).created == {"rooms": 1}
+
+
+def test_a_to_do_item_goes_with_its_wish(state):
+    state |= {"local": {"todo": {"n5": "t"}}}
+    wish = {"person_id": "alex", "added_at": NOW}
+    for new, gone in (
+        (wish, []),
+        (None, [tr.Dropped("todo", "n5", "t")]),
+        (wish | {"person_id": "sam"}, [tr.Dropped("todo", "n5", "t")]),
+    ):
+        result = plan(state, {"format": 1, "items": [{"id": "n5", "wishlist": new}]})
+        assert result.dropped == gone
 
 
 def test_new_records_of_an_import_have_the_time_of_the_import():
@@ -365,8 +552,9 @@ def test_a_problem_names_the_field(state, section, values, key, field):
 def test_an_import_without_ids():
     data = {"format": 1, "rooms": [{"name": "A"}], "items": [{"title": "B"}]}
     result = plan(models.empty_state(), data)
-    assert list(result.state["rooms"]) == ["z1"]
-    assert result.state["items"]["z2"]["kind"] == "movie"
+    (room,), (item,) = result.state["rooms"], result.state["items"]
+    assert re.fullmatch("[0-9a-f]{32}", room)
+    assert result.state["items"][item]["kind"] == "movie"
 
 
 def test_an_import_of_the_wishlist(state):
@@ -395,5 +583,18 @@ def test_an_id_with_unsafe_characters_gets_a_new_id():
     copies = [{"id": "c", "item_id": "../x"}]
     data = {"format": 1, "items": rows, "copies": copies}
     result = plan(models.empty_state(), data)
-    assert list(result.state["items"]) == ["z1", "a" * 64]
-    assert result.state["copies"]["c"]["item_id"] == "z1"
+    new, kept = result.state["items"]
+    assert re.fullmatch("[0-9a-f]{32}", new)
+    assert kept == "a" * 64
+    assert result.state["copies"]["c"]["item_id"] == new
+    assert plan(result.state, data).state == result.state
+
+
+def test_each_imported_place_has_an_id_that_the_library_keeps():
+    """Else the library gives a new id, and each merge adds the shelf again."""
+    good = "0123456789abcdef" * 2
+    rows = [{"id": i, "name": i} for i in (good, good[1:], good.upper(), "s1", "a-b")]
+    result = plan(models.empty_state(), {"format": 1, "rooms": rows})
+    assert good in result.state["rooms"]
+    assert len(result.state["rooms"]) == 5
+    assert all(re.fullmatch("[0-9a-f]{32}", key) for key in result.state["rooms"])

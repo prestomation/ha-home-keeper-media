@@ -17,7 +17,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any, Literal
 
-from .fields import MAX_NAME, fold
+from .fields import MAX_NAME, fold, name_key
 from .models import PARENTS, PLACE_SECTIONS, Record, State, blank_place
 from .transitions import NOUNS, Change, Draft, remove_place
 
@@ -91,7 +91,8 @@ def plan_merge(state: State, library: Places) -> MergePlan:
 
     A name counts only below the same parent, and 1 place of the library stands for
     only 1 own place. The library joins 2 places with the same name in an import, so a
-    missing place with a name that is in use gets a number.
+    missing place with a name that is in use gets a number. For the library all names
+    with only signs are the same name, and here they are not.
     """
     ids: dict[str, dict[str, str]] = {}
     missing: dict[str, list[Record]] = {}
@@ -114,7 +115,7 @@ def plan_merge(state: State, library: Places) -> MergePlan:
                 i
                 for i in sorted(other)
                 if i not in used
-                and fold(other[i]["name"]) == fold(row["name"])
+                and name_key(other[i]["name"]) == name_key(row["name"])
                 and (field is None or other[i][field] == above)
             ]
             if found:
@@ -137,6 +138,8 @@ def _replace(state: State, library: Places, owner: str | None) -> Draft:
     for section in PLACE_SECTIONS:
         for key, row in new[section].items():
             old = state[section].get(key)
+            # A field of a newer version stays.
+            row = (old or {}) | row
             if row != old:
                 draft.put(section, row)
                 verb = "updated" if old else "added"
@@ -145,7 +148,9 @@ def _replace(state: State, library: Places, owner: str | None) -> Draft:
         for key in state[section]:
             if key not in new[section]:
                 remove_place(draft, section, key)
-    draft.state["shelf_owner"] = owner
+    if owner != state["shelf_owner"]:
+        draft.state["shelf_owner"] = owner
+        draft.fire("places_owner_changed", shared=owner is not None)
     return draft
 
 
@@ -181,4 +186,4 @@ def mirror(state: State, library: Places) -> Change:
 
 def release(state: State) -> Change:
     """Keep the copy as the own places."""
-    return Change(state | {"shelf_owner": None}, {}, ())
+    return _replace(state, places_of(state), None).done({})

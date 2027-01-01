@@ -40,7 +40,10 @@ class LookupProvider(Protocol):
         """The records with this title."""
 
     async def fetch(self, ref: str) -> Record:
-        """The fields of a record, as input for ``add_item`` or ``update_item``."""
+        """The fields of a record, as input for ``add_item`` or ``update_item``.
+
+        The input has ``refs``, which is ``{name of the source: ref}``.
+        """
 
 
 @dataclass(frozen=True)
@@ -69,9 +72,11 @@ class RecognizedItem:
             "barcode": self.barcode,
         }
         people = [self.creator] if self.creator else []
-        if self.kind == KIND_MOVIE:
-            return data | {KIND_MOVIE: {"directors": people}}
-        return data | {"creators": people, KIND_OTHER: {"label": self.label}}
+        if self.kind == KIND_OTHER:
+            data[KIND_OTHER] = {"label": self.label}
+        if field := KINDS[self.kind].creators:
+            return data | {self.kind: {field: people}}
+        return data | {"creators": people}
 
     def copy_data(self, shelf_id: str | None = None) -> Record:
         """The input for ``add_copy``, with the shelf that the user scans."""
@@ -95,7 +100,9 @@ def recognized(raw: Record) -> RecognizedItem:
     """
     title = text(raw.get("title"), "title", MAX_TITLE, required=True)
     word = _or("", text, raw.get("kind"), "kind", MAX_NAME)
-    kind = word if word in KINDS else KIND_OTHER if word else KIND_MOVIE
+    kind = KIND_OTHER if word else KIND_MOVIE
+    if word.casefold() in KINDS:
+        kind = word.casefold()
     label = _or("", text, raw.get("label"), "label", MAX_NAME)
     if kind == KIND_OTHER and not label:
         label = word

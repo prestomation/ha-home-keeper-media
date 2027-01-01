@@ -80,6 +80,8 @@ def test_merge_by_name_moves_the_copies():
     names = [event.name for event in change.events]
     assert names.count("shelf_added") == names.count("shelf_removed") == 2
     assert "copy_moved" not in names
+    assert change.events[-1].name == "places_owner_changed"
+    assert change.events[-1].data == {"shared": True}
 
 
 def test_a_name_counts_only_below_the_same_parent():
@@ -132,7 +134,11 @@ def test_mirror_and_release():
     assert change.state["copies"]["n6"]["shelf_id"] is None
     own = places.release(change.state).state
     assert own == change.state | {"shelf_owner": None}
-    assert places.release(change.state).events == ()
+    released = places.release(change.state)
+    assert [(e.name, e.data) for e in released.events] == [
+        ("places_owner_changed", {"shared": False})
+    ]
+    assert places.release(own).events == ()
     assert places.places_of(own)["rooms"]["n1"]["name"] == "Living room"
 
 
@@ -167,3 +173,26 @@ def test_clean_fills_a_missing_field():
         "note": "",
         "order": 0,
     }
+
+
+def test_names_with_only_signs_are_different_names():
+    ctx = context()
+    state = models.empty_state()
+    for name in ("\N{CLAPPER BOARD}", "!!!"):
+        state = tr.add_place(state, "rooms", {"name": name}, ctx).state
+    lib = library(
+        rooms={"R": room("R", "\N{BOOKS}"), "S": room("S", "!!!")},
+    )
+    plan = places.plan_merge(state, lib)
+    assert plan.ids["rooms"] == {"n1": "n1", "n2": "S"}
+    # The library would join it with "R", so it gets a number.
+    assert [r["name"] for r in plan.missing["rooms"]] == ["\N{CLAPPER BOARD} (2)"]
+
+
+def test_the_copy_keeps_a_field_of_a_newer_version():
+    state = small(context()) | {"shelf_owner": "lib"}
+    lib = {name: dict(state[name]) for name in models.PLACE_SECTIONS}
+    new = state["shelves"]["n3"] | {"later": 1}
+    state["shelves"] = state["shelves"] | {"n3": new}
+    assert places.mirror(state, lib).state == state
+    assert places.release(state).state["shelves"]["n3"] == new

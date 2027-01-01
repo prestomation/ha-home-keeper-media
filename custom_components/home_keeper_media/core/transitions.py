@@ -12,12 +12,12 @@ from dataclasses import dataclass
 from typing import Any
 
 from . import rules
-from .fields import MAX_SHORT, MediaError, boolean, iso_date, text
+from .fields import MAX_SHORT, MAX_TIMES, MediaError, boolean, iso_date, text
 from .models import (
     COPY_FIELDS,
     FORMAT_DIGITAL,
-    KIND_MOVIE,
     KIND_OTHER,
+    KINDS,
     LOAN_FIELDS,
     PARENTS,
     PERSON_FIELDS,
@@ -48,7 +48,7 @@ NOUNS = {
 
 @dataclass(frozen=True)
 class Context:
-    """The time, the date at home, and a source of new ids."""
+    """The time, the date at home, and a source of new ids (32 hexadecimal digits)."""
 
     now: str
     today: str
@@ -64,12 +64,25 @@ class Event:
 
 
 @dataclass(frozen=True)
+class Dropped:
+    """A row of ``local`` that is gone, such as the id of a task.
+
+    The caller uses it to remove the task or the to-do item itself.
+    """
+
+    purpose: str
+    id: str
+    row: Any
+
+
+@dataclass(frozen=True)
 class Change:
-    """The result of a transition."""
+    """The result of a transition. Each change of the document has an event."""
 
     state: State
     record: Record
     events: tuple[Event, ...]
+    dropped: tuple[Dropped, ...] = ()
 
 
 class Draft:
@@ -79,6 +92,7 @@ class Draft:
         self.state = dict(state)
         self._base = state
         self.events: list[Event] = []
+        self.dropped: list[Dropped] = []
 
     def section(self, name: str) -> dict[str, Any]:
         """A section that the transition can write."""
@@ -95,16 +109,17 @@ class Draft:
         """Add an event."""
         self.events.append(Event(name, data))
 
-    def drop_local(self, section: str, record_id: str) -> None:
+    def drop_local(self, purpose: str, record_id: str) -> None:
         """Forget what only this installation knows about a record."""
-        rows = self.state["local"].get(section, {})
+        rows = self.state["local"].get(purpose, {})
         if record_id in rows:
+            self.dropped.append(Dropped(purpose, record_id, rows[record_id]))
             kept = {key: row for key, row in rows.items() if key != record_id}
-            self.section("local")[section] = kept
+            self.section("local")[purpose] = kept
 
     def done(self, record: Record) -> Change:
         """The result with a copy of *record*."""
-        return Change(self.state, dict(record), tuple(self.events))
+        return Change(self.state, dict(record), tuple(self.events), tuple(self.dropped))
 
 
 def get(state: State, section: str, record_id: Any) -> Record:
@@ -245,7 +260,8 @@ def delete_item(state: State, item_id: str) -> Change:
         if item_id in rows:
             _put_rows(draft, person, {k: v for k, v in rows.items() if k != item_id})
     del draft.section("items")[item_id]
-    draft.drop_local("items", item_id)
+    draft.drop_local("todo", item_id)
+    draft.drop_local("lookup", item_id)
     draft.fire("item_removed", id=item_id, kind=item["kind"])
     return draft.done(item)
 
@@ -294,8 +310,7 @@ def add_copy(state: State, item_id: str, data: Record, ctx: Context) -> Change:
     """Add a copy. The first copy of an item takes it off the wishlist."""
     item = get(state, "items", item_id)
     copy = blank_copy(ctx.now) | {"item_id": item_id}
-    if item["kind"] == KIND_MOVIE:
-        copy["format"] = "dvd"
+    copy["format"] = KINDS[item["kind"]].formats[0]
     copy |= check_fields(COPY_FIELDS, data)
     _check_copy(state, copy)
     copy["id"] = ctx.new_id()
@@ -347,7 +362,8 @@ def delete_copy(state: State, copy_id: str) -> Change:
 # ── Loans ────────────────────────────────────────────────────────────────────
 
 
-def _check_loan(loan: Record) -> None:
+def check_loan(loan: Record) -> None:
+    """Refuse a loan that ends or is due before its start."""
     if loan["due"] is not None and loan["due"] < loan["started"]:
         raise MediaError("due_before_start")
     if loan["returned"] is not None and loan["returned"] < loan["started"]:
@@ -358,7 +374,7 @@ def _start_loan(state: State, base: Record, data: Record, ctx: Context) -> Chang
     loan = blank_loan(ctx.today) | base
     loan |= check_fields(LOAN_FIELDS, {"party": None} | data)
     loan["started"] = loan["started"] or ctx.today
-    _check_loan(loan)
+    check_loan(loan)
     loan["id"] = ctx.new_id()
     draft = Draft(state)
     draft.put("loans", loan)
@@ -398,7 +414,7 @@ def update_loan(state: State, loan_id: str, data: Record) -> Change:
     if "started" in values and values["started"] is None:
         raise MediaError("field_required", field="started")
     loan, changed = _merge(old, values)
-    _check_loan(loan)
+    check_loan(loan)
     draft = Draft(state)
     if changed:
         draft.put("loans", loan)
@@ -415,7 +431,7 @@ def return_loan(
         raise MediaError("loan_already_returned")
     when = iso_date(returned, "returned") or max(ctx.today, old["started"])
     loan = old | {"returned": when}
-    _check_loan(loan)
+    check_loan(loan)
     draft = Draft(state)
     draft.put("loans", loan)
     draft.fire("loan_returned", **_loan_ids(loan))
@@ -424,7 +440,7 @@ def return_loan(
 
 def _remove_loan(draft: Draft, loan: Record) -> None:
     del draft.section("loans")[loan["id"]]
-    draft.drop_local("loans", loan["id"])
+    draft.drop_local("tasks", loan["id"])
     draft.fire("loan_removed", **_loan_ids(loan))
 
 
@@ -463,7 +479,10 @@ def set_status(
     before = old["status"] if old else None
     status = values.get("status", base["status"])
     if status != before and status == "done":
-        values = {"finished": ctx.today, "times": base["times"] + 1} | values
+        values = {
+            "finished": ctx.today,
+            "times": min(base["times"] + 1, MAX_TIMES),
+        } | values
     if status != before and status == "started":
         values = {"started": ctx.today} | values
     row, changed = _merge(base, values)
@@ -517,6 +536,8 @@ def wish(
     }
     draft = Draft(state)
     if entry != item["wishlist"]:
+        if item["wishlist"] and item["wishlist"]["person_id"] != entry["person_id"]:
+            draft.drop_local("todo", item_id)
         item = item | {"wishlist": entry}
         draft.put("items", item)
         draft.fire("wishlist_added", item_id=item_id, person_id=entry["person_id"])
@@ -525,7 +546,7 @@ def wish(
 
 def _clear_wishlist(draft: Draft, item: Record) -> None:
     draft.put("items", item | {"wishlist": None})
-    draft.drop_local("items", item["id"])
+    draft.drop_local("todo", item["id"])
     person = item["wishlist"]["person_id"]
     draft.fire("wishlist_removed", item_id=item["id"], person_id=person)
 

@@ -45,11 +45,18 @@ from, or nothing. `places.next_step` gives the next step:
 - **Mirror.** `places.mirror` renews the copy after an event of the library. A shelf that an admin
   deleted in the library is gone here too, and its copies have no shelf then.
 - **Release.** `places.release` makes the copy the own places.
+- **Import of a file.** While the library owns the places, `transfer.plan_import` changes none of
+  them. When the file has a place that is not here, the import adds it and clears `shelf_owner`. The
+  next step is then a merge, which sends the place to the library.
 - **Wait.** The copy stays. `transitions.py` refuses a change of a place while `shelf_owner` is set,
   because the library makes that change.
 
 The library joins 2 places with the same name in an import. `places.plan_merge` thus gives a number
-to a missing place when its name is in use beside it, such as "Shelf 1 (2)".
+to a missing place when its name is in use beside it, such as "Shelf 1 (2)". For the library, all
+names with only signs or emoji are 1 name, so such a shelf can get a number too.
+
+The library keeps an id only if it has 32 hexadecimal digits. Each place here has such an id, also
+after an import, so the second plan finds each place that the first one sent.
 
 The other entry case protects the shelves after a new install of the library. The new library is
 empty, and a mirror of it would take each shelf away. The merge sends the shelves to it.
@@ -63,8 +70,11 @@ empty, and a mirror of it would take each shelf away. The merge sends the shelve
 
 ## Trade-offs
 
-- **The library wins.** When a place is in both, its name, its area and its note come from the
-  library.
+- **The library wins.** When a place is in both, its name, its area, its note, its order and its
+  parent come from the library. A change of a shared shelf here, while the library is off, goes away
+  when the library is back.
+- **A shelf that the user deletes on 1 side only** comes back with the next merge, because the merge
+  cannot see if it is new or deleted.
 - **A backup of the library from an earlier day** has the same config entry, so its shelves replace
   the copy. A copy on a shelf that the backup does not have has no shelf then.
 

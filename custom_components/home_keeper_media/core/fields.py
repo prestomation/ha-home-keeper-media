@@ -17,6 +17,7 @@ MAX_LONG = 20000
 MAX_LIST = 50
 MAX_ORDER = 1_000_000
 MAX_MONEY = 1_000_000_000
+MAX_TIMES = 1000
 
 Check = Callable[[Any, str], Any]
 
@@ -59,6 +60,21 @@ def str_list(value: Any, field: str) -> list[str]:
     if len(out) > MAX_LIST:
         raise MediaError("field_too_long", field=field, max=MAX_LIST)
     return out
+
+
+def str_map(value: Any, field: str) -> dict[str, str]:
+    """A map of short texts. An entry with an empty value is left out."""
+    if value is None:
+        return {}
+    if not isinstance(value, dict):
+        raise MediaError("invalid_field", field=field)
+    if len(value) > MAX_LIST:
+        raise MediaError("field_too_long", field=field, max=MAX_LIST)
+    out = {
+        text(key, field, MAX_SHORT, required=True): text(entry, field, MAX_SHORT)
+        for key, entry in value.items()
+    }
+    return {key: entry for key, entry in out.items() if entry}
 
 
 def boolean(value: Any, field: str) -> bool:
@@ -138,6 +154,11 @@ def barcode(value: Any, field: str) -> str:
     if (sum(digits[0::2]) + 3 * sum(digits[1::2])) % 10:
         raise MediaError("invalid_barcode")
     return code
+
+
+def name_key(name: str) -> str:
+    """The key that compares 2 names. A name with only signs is its own key."""
+    return fold(name) or name
 
 
 def fold(value: Any) -> str:

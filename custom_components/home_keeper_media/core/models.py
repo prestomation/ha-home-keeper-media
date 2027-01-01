@@ -17,10 +17,18 @@ An item has general fields and a ``kind``. The fields of 1 kind are in
 ``item["kinds"][kind]``. A change of the kind leaves each of these sections in place,
 so the change back gives the same item. ``KINDS`` names the kinds of this version. A
 later version adds a kind with 1 more entry.
+
+``local`` has 1 map for each purpose: ``tasks`` by loan id, ``todo`` by item id, and
+``lookup`` by item id for the content that a title search keeps for some time.
+
+The id of a record is 32 hexadecimal digits. Home Keeper Library keeps only such an id
+when it gets a place, and the merge of the places needs equal ids.
 """
 
 from __future__ import annotations
 
+from copy import deepcopy
+from dataclasses import dataclass
 from typing import Any
 
 from .fields import (
@@ -29,6 +37,7 @@ from .fields import (
     MAX_NOTE,
     MAX_ORDER,
     MAX_SHORT,
+    MAX_TIMES,
     MAX_TITLE,
     Check,
     MediaError,
@@ -42,6 +51,7 @@ from .fields import (
     iso_date,
     money,
     str_list,
+    str_map,
     text,
     text_of,
 )
@@ -64,7 +74,6 @@ PARENTS: dict[str, tuple[str, str]] = {
 
 KIND_MOVIE = "movie"
 KIND_OTHER = "other"
-FORMATS = ("dvd", "bluray", "4k_bluray", "digital", "other")
 FORMAT_DIGITAL = "digital"
 CONDITIONS = ("new", "fine", "good", "fair", "poor")
 STATUSES = ("want", "started", "done", "dropped")
@@ -95,17 +104,44 @@ ITEM_FIELDS: dict[str, Check] = {
     "genres": str_list,
     "tags": str_list,
     "notes": text_of(MAX_LONG),
+    "refs": str_map,
 }
-#: ``kind: {field: check}``.
-KINDS: dict[str, dict[str, Check]] = {
-    KIND_MOVIE: {
-        "original_title": text_of(MAX_TITLE),
-        "runtime": int_of(1, 100_000),
-        "directors": str_list,
-        "cast": str_list,
-    },
-    KIND_OTHER: {"label": text_of(MAX_NAME, required=True)},
+
+
+@dataclass(frozen=True)
+class Kind:
+    """What is special for 1 kind of item.
+
+    The first format is the format of a new copy. ``creators`` names the field for who
+    made the item, when the kind has a field of its own for that.
+    """
+
+    fields: dict[str, Check]
+    blank: Record
+    formats: tuple[str, ...]
+    creators: str | None = None
+
+
+KINDS: dict[str, Kind] = {
+    KIND_MOVIE: Kind(
+        fields={
+            "original_title": text_of(MAX_TITLE),
+            "runtime": int_of(1, 100_000),
+            "directors": str_list,
+            "cast": str_list,
+        },
+        blank={"original_title": "", "runtime": None, "directors": [], "cast": []},
+        formats=("dvd", "bluray", "4k_bluray", FORMAT_DIGITAL, "other"),
+        creators="directors",
+    ),
+    KIND_OTHER: Kind(
+        fields={"label": text_of(MAX_NAME, required=True)},
+        blank={"label": ""},
+        formats=("other", FORMAT_DIGITAL),
+    ),
 }
+#: The formats of all kinds. A copy can have each one, because the kind can change.
+FORMATS = tuple(dict.fromkeys(f for kind in KINDS.values() for f in kind.formats))
 COPY_FIELDS: dict[str, Check] = {
     "shelf_id": id_or_none,
     "format": choice_of(FORMATS),
@@ -129,7 +165,7 @@ STATUS_FIELDS: dict[str, Check] = {
     "rating": int_of(1, 5),
     "started": iso_date,
     "finished": iso_date,
-    "times": count_of(1000),
+    "times": count_of(MAX_TIMES),
     "private_notes": text_of(MAX_LONG),
 }
 PERSON_FIELDS: dict[str, Check] = {
@@ -142,10 +178,6 @@ _BLANK_PLACE: dict[str, Record] = {
     "rooms": {"name": "", "area_id": None, "order": 0},
     "bookcases": {"room_id": "", "name": "", "note": "", "order": 0},
     "shelves": {"bookcase_id": "", "name": "", "order": 0},
-}
-_BLANK_KIND: dict[str, Record] = {
-    KIND_MOVIE: {"original_title": "", "runtime": None, "directors": [], "cast": []},
-    KIND_OTHER: {"label": ""},
 }
 
 
@@ -179,10 +211,7 @@ def blank_place(section: str) -> Record:
 
 def blank_kind(kind: str) -> Record:
     """The values of the kind section of a new item."""
-    return {
-        name: list(value) if isinstance(value, list) else value
-        for name, value in _BLANK_KIND[kind].items()
-    }
+    return deepcopy(KINDS[kind].blank)
 
 
 def blank_item(now: str) -> Record:
@@ -197,6 +226,7 @@ def blank_item(now: str) -> Record:
         "genres": [],
         "tags": [],
         "notes": "",
+        "refs": {},
         "kinds": {},
         "photos": [],
         "wishlist": None,
@@ -261,11 +291,11 @@ def check_item(data: Record) -> tuple[str | None, Record, dict[str, Record]]:
     kind = check_kind(data["kind"]) if "kind" in data else None
     general = {k: v for k, v in data.items() if k != "kind" and k not in KINDS}
     sections: dict[str, Record] = {}
-    for name, checks in KINDS.items():
+    for name, entry in KINDS.items():
         if name in data:
             if not isinstance(data[name], dict):
                 raise MediaError("invalid_field", field=name)
-            sections[name] = check_fields(checks, data[name], prefix=f"{name}.")
+            sections[name] = check_fields(entry.fields, data[name], prefix=f"{name}.")
     return kind, check_fields(ITEM_FIELDS, general), sections
 
 

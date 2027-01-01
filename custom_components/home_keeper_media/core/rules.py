@@ -8,10 +8,9 @@ from __future__ import annotations
 from collections import Counter
 from typing import Any
 
-from .fields import fold
+from .fields import MAX_ORDER, fold, name_key
 from .models import (
     FORMAT_DIGITAL,
-    KIND_MOVIE,
     KIND_OTHER,
     KINDS,
     PARENTS,
@@ -26,10 +25,8 @@ from .models import (
 
 def creators_of(item: Record) -> list[str]:
     """Who made the item: the directors of a movie, else the general creators."""
-    section = item["kinds"].get(KIND_MOVIE, {})
-    if item["kind"] == KIND_MOVIE and section.get("directors"):
-        return list(section["directors"])
-    return list(item["creators"])
+    section = item["kinds"].get(item["kind"]) or {}
+    return list(section.get(KINDS[item["kind"]].creators) or item["creators"])
 
 
 def label_of(item: Record) -> str:
@@ -45,12 +42,21 @@ def group_key(item: Record) -> tuple[str, str]:
 
 
 def item_key(item: Record) -> tuple[str, str, str, int | None]:
-    """The key that finds the same title in another set of data.
+    """The key that finds the same title in another set of data."""
+    return *group_key(item), name_key(item["title"]), item["year"]
 
-    A title with only signs, such as ``!!!``, has no loose form. It is its own key.
+
+def can_be_same(item: Record, other: Record) -> bool:
+    """Whether 2 items with the same key can be the same title.
+
+    2 albums can have the title "Greatest Hits". They are different when both name who
+    made them and no name is in both, or when a source knows them by different records.
     """
-    title = str(item["title"])
-    return *group_key(item), fold(title) or title, item["year"]
+    for source, ref in item["refs"].items():
+        if other["refs"].get(source, ref) != ref:
+            return False
+    mine, theirs = ({name_key(n) for n in creators_of(i)} for i in (item, other))
+    return not mine or not theirs or bool(mine & theirs)
 
 
 def copies_of(state: State, item_id: str) -> list[Record]:
@@ -125,7 +131,7 @@ def next_order(records: dict[str, Record], field: str | None, parent: Any) -> in
     """The order after the last record with the same parent."""
     rows = records.values()
     same = [r["order"] for r in rows if field is None or r[field] == parent]
-    return max(same, default=-1) + 1
+    return min(max(same, default=-1) + 1, MAX_ORDER)
 
 
 # ── People ───────────────────────────────────────────────────────────────────

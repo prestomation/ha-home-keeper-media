@@ -22,13 +22,14 @@ itself. The store, the services and the tab are thin layers on top of it.
 ## Goals
 
 - **G1. All media, 1 model.** A film, an album and a game are each an item with the same
-  general fields. A new kind is 1 more entry in `models.KINDS`.
+  general fields. A new kind is 1 more entry in `models.KINDS`, with its
+  fields, its formats and the field for who made the item.
 - **G2. A kind change loses nothing.** The fields of each kind stay with the item, so the
   change back gives the same item.
 - **G3. Each rule holds after each change.** `rules.problems` is the list of the rules, and a
   model test checks it after each step of a random sequence of changes.
-- **G4. Data of a newer version is safe.** An older version refuses the document and leaves the
-  file as it is.
+- **G4. Stored data is safe.** A document from a newer version, or with damage, gives an error, and
+  the file stays as it is.
 - **G5. Calculate a value.** The place of a copy, the overdue state, the counts and the
   creators are functions in `rules.py`.
 
@@ -42,10 +43,18 @@ itself. The store, the services and the tab are thin layers on top of it.
 
 **Document.** `models.py` lists the sections. Each section is a map by id. `format` is the
 version of the data. `document.load` reads the stored form. It refuses a higher `format`, a kind
-that it does not know, and a section with the wrong type. It keeps each unknown section and field.
+that it does not know, a field with the wrong type, and a document that breaks a rule. It keeps
+each unknown section and field. A missing field gets its default value, so a later version can add
+a field with no new `format`. An id is 32 hexadecimal digits, which
+[shared places](shared-places.md) needs.
+
+`local` has what only this installation knows, in 1 map for each purpose: `tasks`, `todo` and
+`lookup`. When a change removes such a row, it is in `transitions.Change.dropped`. The caller then
+removes the task or the to-do item itself.
 
 **Item.** The general fields are the title, the creators, the year, the barcode, the description,
-the genres, the tags and the notes. `kinds` has 1 section for each kind that the item had:
+the genres, the tags, the notes and `refs`. `refs` has the id of the item at each source of titles.
+`kinds` has 1 section for each kind that the item had:
 `kinds.movie` has the original title, the runtime, the directors and the cast, and `kinds.other`
 has the label that the user typed, such as "Vinyl". `rules.group_key` gives the group of an item
 in a list, with the label in a loose form, so "vinyl" and "Vinyl" are 1 group.
@@ -59,10 +68,17 @@ no shelf and stays at home.
 untouched section with the old one. An error comes before any change, so a refused call leaves the
 document as it was. `transitions.Context` gives the time, the date and the ids.
 
-**Export and import.** `transfer.build_export` gives lists of records. It leaves out `local`, which
-has the ids of tasks and to-do items of this installation. `transfer.plan_import` checks each
-record with the same field checks as a service call. A wrong record gives a problem with its
-section and its index, and the other records go on. The same import again changes nothing.
+**Export and import.** `transfer.build_export` gives lists of records with the fields that this
+version knows. It leaves out `local` and `shelf_owner`, which are for 1 installation, and the
+photos. `transfer.plan_import` checks each record with the same field checks as a service call. A
+wrong record gives a problem with its section and its index, and the other records go on. The same
+import again changes nothing.
+
+An import finds a record by its id. It also finds an item by its title, its kind, its year and who
+made it, and a place by its name. A record that is in the file by its own id is not a match for
+another row, so a backup gives back 1 of 2 items with the same title. After a match without the
+id, an empty value in the file changes nothing. A row without a good id gets an id from its text,
+which is the same each time.
 
 **Lookup and scan.** `lookup.LookupProvider` is the interface of a title search for 1 kind.
 `lookup.RecognizedItem` is the result of a scan of a cover. `item_data` and `copy_data` turn it
@@ -74,6 +90,8 @@ version does not know becomes the label of an item of the kind `other`.
 - **Plain dicts, not classes.** The stored form, the export and the replies have the same shape,
   and an unknown field of a newer version stays. mypy thus checks the functions and not the
   fields. The field checks and the property tests cover that part.
+- **A loan has the item and the copy.** The copy gives the item too. The history of the loans and
+  the events then need no second read, and a rule checks that both agree.
 - **The barcode is on the item.** A DVD and a Blu-ray of the same film have different barcodes,
   and the item keeps 1 of them.
 - **A new document for each change.** A change copies the sections that it writes. For a home
@@ -84,4 +102,5 @@ version does not know becomes the label of an item of the kind `other`.
 - The names of the sections and of the fields, in the storage and in the export.
 - The values of `kind`, `format`, `status`, `condition` and `direction`.
 - The names and the ids in the events of `transitions.py`.
+- The form of an id, and the way to make an id from a row of a file.
 - The error keys, which are the translation keys of the messages.

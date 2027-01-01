@@ -7,7 +7,14 @@ import copy
 import pytest
 from core_support import NOW, TODAY, context, small
 
-from custom_components.home_keeper_media.core import models, rules
+from custom_components.home_keeper_media.core import (
+    document,
+    fields,
+    lookup,
+    models,
+    rules,
+    transfer,
+)
 from custom_components.home_keeper_media.core import transitions as tr
 from custom_components.home_keeper_media.core.fields import MediaError
 
@@ -149,6 +156,7 @@ def test_add_item(ctx):
         "genres": [],
         "tags": [],
         "notes": "",
+        "refs": {},
         "kinds": {
             "movie": {
                 "original_title": "",
@@ -262,13 +270,18 @@ def test_delete_item(state, ctx):
     state = tr.set_status(state, "n5", "alex", {}, ctx).state
     state = tr.set_status(state, "n5", "sam", {}, ctx).state
     state = tr.set_status(state, "n8", "sam", {}, ctx).state
-    local = {"loans": {"n7": 1, "x": 2}, "items": {"n5": 1}}
+    local = {"tasks": {"n7": 1, "x": 2}, "todo": {"n5": 3}, "lookup": {"n5": 4}}
     change = tr.delete_item(state | {"local": local}, "n5")
     assert list(change.state["items"]) == ["n8"]
     assert change.state["copies"] == change.state["loans"] == {}
     assert list(change.state["statuses"]) == ["sam"]
     assert list(change.state["statuses"]["sam"]) == ["n8"]
-    assert change.state["local"] == {"loans": {"x": 2}, "items": {}}
+    assert change.state["local"] == {"tasks": {"x": 2}, "todo": {}, "lookup": {}}
+    assert change.dropped == (
+        tr.Dropped("tasks", "n7", 1),
+        tr.Dropped("todo", "n5", 3),
+        tr.Dropped("lookup", "n5", 4),
+    )
     assert [name for name, _ in fired(change)] == [
         "loan_removed",
         "copy_removed",
@@ -424,9 +437,10 @@ def test_update_and_delete_loan(state, ctx):
         "field_required",
         {"field": "started"},
     )
-    gone = tr.delete_loan(state | {"local": {"loans": {"n7": 1}}}, "n7")
+    gone = tr.delete_loan(state | {"local": {"tasks": {"n7": 1}}}, "n7")
     assert gone.state["loans"] == {}
-    assert gone.state["local"] == {"loans": {}}
+    assert gone.state["local"] == {"tasks": {}}
+    assert gone.dropped == (tr.Dropped("tasks", "n7", 1),)
     assert gone.record["id"] == "n7"
     assert fired(gone)[0][0] == "loan_removed"
 
@@ -511,10 +525,15 @@ def test_wishlist(state, ctx):
     assert buy.record["wishlist"] == {"person_id": "alex", "buy": True, "added_at": NOW}
     assert tr.wish(buy.state, key, "alex", later, buy=True).events == ()
     gone = ("wishlist_removed", {"item_id": key, "person_id": "alex"})
-    local = {"local": {"items": {key: 1}}}
+    local = {"local": {"todo": {key: 1}, "lookup": {key: 2}}}
+    same = tr.wish(buy.state | local, key, "alex", later)
+    assert same.dropped == ()
+    # The to-do item is on the list of the first person.
+    other = tr.wish(buy.state | local, key, "sam", later)
+    assert other.dropped == (tr.Dropped("todo", key, 1),)
     off = tr.unwish(buy.state | local, key)
     assert off.record["wishlist"] is None
-    assert off.state["local"] == {"items": {}}
+    assert off.state["local"] == {"todo": {}, "lookup": {key: 2}}
     assert fired(off) == [gone]
     assert refused(tr.unwish, off.state, key) == ("not_on_wishlist", {})
     bought = tr.add_copy(buy.state, key, {}, ctx)
@@ -591,3 +610,46 @@ def test_more_refusals(state, ctx):
         {"field": "file", "max": "200"},
     )
     assert tr.add_photo(state, "n5", "x" * 200, ctx).record["photos"]
+
+
+def test_a_number_that_the_code_raises_stays_in_its_limits(state, ctx):
+    data = {"status": "done", "times": 1000}
+    full = tr.set_status(state, "n5", "alex", data, ctx).state
+    full = tr.set_status(full, "n5", "alex", {"status": "want"}, ctx).state
+    done = tr.set_status(full, "n5", "alex", {"status": "done"}, ctx)
+    assert done.record["times"] == 1000
+    last = tr.update_place(state, "rooms", "n1", {"order": 1_000_000}).state
+    room = tr.add_place(last, "rooms", {"name": "B"}, ctx)
+    assert room.record["order"] == 1_000_000
+
+
+def test_a_new_kind_is_1_entry(monkeypatch, ctx):
+    """What a later version adds for music, and an item that changes to it."""
+    music = models.Kind(
+        fields={"tracks": models.ITEM_FIELDS["tags"], "artists": fields.str_list},
+        blank={"tracks": [], "artists": []},
+        formats=("other",),
+        creators="artists",
+    )
+    data = {
+        "title": "Kind",
+        "kind": "other",
+        "creators": ["Ana"],
+        "other": {"label": "Vinyl"},
+    }
+    vinyl = tr.add_item(models.empty_state(), data, ctx)
+    monkeypatch.setitem(models.KINDS, "music", music)
+    key = vinyl.record["id"]
+    change = tr.update_item(vinyl.state, key, {"kind": "music"}, ctx)
+    assert rules.creators_of(change.record) == ["Ana"]
+    assert change.record["kinds"]["other"] == {"label": "Vinyl"}
+    scan = lookup.recognized({"title": "New", "kind": "Music", "creator": "Bo"})
+    added = tr.add_item(change.state, scan.item_data(), ctx)
+    assert added.record["kinds"] == {"music": {"tracks": [], "artists": ["Bo"]}}
+    copied = tr.add_copy(added.state, added.record["id"], scan.copy_data(), ctx)
+    assert copied.record["format"] == "other"
+    assert rules.problems(copied.state) == []
+    assert document.load(copied.state) == copied.state
+    export = transfer.build_export(copied.state)
+    plan = transfer.plan_import(models.empty_state(), export, ctx)
+    assert plan.state == copied.state

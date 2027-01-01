@@ -2,7 +2,8 @@
 
 The machine has a fake Home Keeper Library with the same rules for an import as the
 real one: a record with a known id is updated, a record with the name of a place beside
-it joins that place, and each other record is added with its id.
+it joins that place, and each other record is added. It keeps its id if the id has 32
+hexadecimal digits, else it gets a new one.
 """
 
 from __future__ import annotations
@@ -10,10 +11,13 @@ from __future__ import annotations
 import copy
 import itertools
 import json
+import re
+import uuid
 
 import hypothesis.strategies as st
 from core_support import (
     copy_fields,
+    hex_context,
     item_fields,
     loan_fields,
     names,
@@ -41,6 +45,9 @@ from custom_components.home_keeper_media.core.fields import MediaError, fold
 
 PEOPLE = st.sampled_from(["alex", "sam"])
 PICK = st.integers(0, 50)
+# The same title must come often, because an import also looks for a title.
+titles = st.sampled_from(["Night Ferry", "night ferry", "!!!"]) | words
+SPACE = uuid.UUID(int=7)
 
 
 class FakeLibrary:
@@ -64,6 +71,8 @@ class FakeLibrary:
                     new[field] = maps[parent].get(above, above)
                 key = row["id"]
                 if key not in self.places[section]:
+                    if not re.fullmatch("[0-9a-f]{32}", key):
+                        key = uuid.uuid4().hex
                     for other, old in self.places[section].items():
                         beside = field is None or old[field] == new[field]
                         if beside and fold(old["name"]) == fold(new["name"]):
@@ -78,10 +87,8 @@ class MediaMachine(RuleBasedStateMachine):
 
     def __init__(self) -> None:
         super().__init__()
-        numbers = itertools.count(1)
-        self.ctx = tr.Context(
-            "2026-10-04T10:00:00+00:00", "2026-10-04", lambda: f"id{next(numbers)}"
-        )
+        self.ctx = hex_context()
+        self.backup = None
         self.entries = itertools.count(1)
         self.state = models.empty_state()
         self.library: FakeLibrary | None = None
@@ -140,7 +147,7 @@ class MediaMachine(RuleBasedStateMachine):
 
     # ── Items, copies, loans and status ──────────────────────────────────────
 
-    @rule(data=item_fields, title=words, kind=st.sampled_from([*models.KINDS, "game"]))
+    @rule(data=item_fields, title=titles, kind=st.sampled_from([*models.KINDS, "game"]))
     def add_item(self, data, title, kind):
         self.apply(tr.add_item, data | {"title": title, "kind": kind}, self.ctx)
 
@@ -257,6 +264,53 @@ class MediaMachine(RuleBasedStateMachine):
         assert again.problems == []
         assert again.state == self.state
 
+    @rule()
+    def make_a_backup(self):
+        self.backup = json.loads(json.dumps(transfer.build_export(self.state)))
+
+    @rule(n=PICK, section=st.sampled_from(["items", "copies", "loans"]))
+    def lose_a_record_and_restore_it(self, n, section):
+        """The export from before a delete gives equal data."""
+        key = self.pick(section, n)
+        if key == "none":
+            return
+        before = self.state
+        self.make_a_backup()
+        call = {
+            "items": tr.delete_item,
+            "copies": tr.delete_copy,
+            "loans": tr.delete_loan,
+        }
+        self.apply(call[section], key)
+        self.import_the_backup()
+        assert self.state | {"local": {}} == before | {"local": {}}
+
+    @precondition(lambda self: self.backup is not None)
+    @rule()
+    def import_the_backup(self):
+        """An old export gives back what is gone. A second import changes nothing."""
+        shelves, copies = set(self.state["shelves"]), set(self.state["copies"])
+        result = transfer.plan_import(self.state, self.backup, self.ctx)
+        # Only a conflict with a change after the backup can stop a record.
+        assert {p.error.key for p in result.problems} <= {
+            "copy_already_lent",
+            "digital_no_loan",
+        }
+        assert shelves <= set(result.state["shelves"])
+        assert copies <= set(result.state["copies"])
+        for section in ("items", "shelves"):
+            ids = {row["id"] for row in self.backup[section]}
+            assert ids <= set(result.state[section])
+        self.state = result.state
+        shelves = len(self.state["shelves"])
+        homes = self.homes()
+        self.refresh()
+        assert all(path for key, path in self.homes().items() if homes[key])
+        assert len(self.state["shelves"]) >= shelves
+        again = transfer.plan_import(self.state, self.backup, self.ctx)
+        assert (again.created, again.updated) == ({}, {})
+        assert again.state == self.state
+
     # ── Home Keeper Library comes and goes ───────────────────────────────────
 
     def homes(self) -> dict[str, tuple[str, ...] | None]:
@@ -315,11 +369,12 @@ class MediaMachine(RuleBasedStateMachine):
         """Each room of the library has 1 bookcase with the same shelves."""
         self.library = FakeLibrary(f"entry{next(self.entries)}")
         for n, name in enumerate(rooms):
-            key = f"{self.library.entry_id}-{n}"
+            key = uuid.uuid5(SPACE, f"{self.library.entry_id} {n}").hex
             self.library.add("rooms", key, name=name)
             self.library.add("bookcases", key, name=name, room_id=key)
             for m, shelf in enumerate(shelves):
-                self.library.add("shelves", f"{key}-{m}", name=shelf, bookcase_id=key)
+                shelf_id = uuid.uuid5(SPACE, f"{key} {m}").hex
+                self.library.add("shelves", shelf_id, name=shelf, bookcase_id=key)
         self.status = "ready"
         self.refresh()
 
@@ -356,6 +411,22 @@ class MediaMachine(RuleBasedStateMachine):
         self.status = "ready"
         self.refresh()
         assert len(self.state["shelves"]) == shelves
+
+    @precondition(lambda self: self.status == "ready")
+    @rule(n=PICK, back=st.booleans())
+    def delete_in_the_library(self, n, back):
+        """A shelf that goes away in the library. A backup from before gives it back."""
+        shelves = self.library.places["shelves"]
+        if not shelves:
+            return
+        key = list(shelves)[n % len(shelves)]
+        self.make_a_backup()
+        del shelves[key]
+        self.refresh()
+        assert key not in self.state["shelves"]
+        if back:
+            self.import_the_backup()
+            assert key in self.state["shelves"]
 
     @precondition(lambda self: self.status == "ready")
     @rule(name=names, n=PICK)

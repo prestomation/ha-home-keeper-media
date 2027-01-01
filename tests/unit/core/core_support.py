@@ -14,6 +14,12 @@ NOW = "2026-10-04T10:00:00+00:00"
 TODAY = "2026-10-04"
 
 
+def hex_context(now: str = NOW, today: str = TODAY) -> tr.Context:
+    """A context with ids in the form that the integration uses."""
+    numbers = itertools.count(1)
+    return tr.Context(now, today, lambda: f"{next(numbers):032x}")
+
+
 def context(prefix: str = "n", now: str = NOW, today: str = TODAY) -> tr.Context:
     """A context with the ids ``n1``, ``n2`` and so on."""
     numbers = itertools.count(1)
@@ -65,6 +71,7 @@ item_fields = st.fixed_dictionaries(
         "genres": lists,
         "tags": lists,
         "notes": _text,
+        "refs": st.dictionaries(words, _text, max_size=2),
         "movie": movie_fields,
         "other": st.fixed_dictionaries({"label": words}),
     },
