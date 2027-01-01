@@ -138,12 +138,15 @@ def _replace(state: State, library: Places, owner: str | None) -> Draft:
     for section in PLACE_SECTIONS:
         for key, row in new[section].items():
             old = state[section].get(key)
-            # A field of a newer version stays.
-            row = (old or {}) | row
-            if row != old:
+            if old is None:
                 draft.put(section, row)
-                verb = "updated" if old else "added"
-                draft.fire(f"{NOUNS[section]}_{verb}", id=key)
+                draft.fire(f"{NOUNS[section]}_added", id=key)
+                continue
+            changed = [name for name in row if old.get(name) != row[name]]
+            if changed:
+                # A field of a newer version stays.
+                draft.put(section, old | row)
+                draft.fire(f"{NOUNS[section]}_updated", id=key, changed=changed)
     for section in reversed(PLACE_SECTIONS):
         for key in state[section]:
             if key not in new[section]:

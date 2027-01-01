@@ -77,12 +77,28 @@ class Dropped:
 
 @dataclass(frozen=True)
 class Change:
-    """The result of a transition. Each change of the document has an event."""
+    """The result of a transition.
+
+    Each change of the document has an event, except a change of ``local``.
+    """
 
     state: State
     record: Record
     events: tuple[Event, ...]
     dropped: tuple[Dropped, ...] = ()
+
+    def then(self, step: Callable[[State, Record], Change]) -> Change:
+        """Do *step* on the new document and its record, as 1 change.
+
+        The result has the record of *step*. If *step* raises, nothing changed.
+        """
+        after = step(self.state, self.record)
+        return Change(
+            after.state,
+            after.record,
+            self.events + after.events,
+            self.dropped + after.dropped,
+        )
 
 
 class Draft:
@@ -133,6 +149,21 @@ def get(state: State, section: str, record_id: Any) -> Record:
 def _merge(record: Record, values: Record) -> tuple[Record, list[str]]:
     changed = [name for name, value in values.items() if record.get(name) != value]
     return record | values, changed
+
+
+def remember(state: State, purpose: str, record_id: str, row: Any) -> Change:
+    """Store what only this installation knows about a record. None forgets it.
+
+    This fires no event, because no data of the home changes.
+    """
+    rows = dict(state["local"].get(purpose, {}))
+    old = rows.pop(record_id, None)
+    if row is not None:
+        rows[record_id] = row
+    draft = Draft(state)
+    if row != old:
+        draft.section("local")[purpose] = rows
+    return draft.done({})
 
 
 # ── Places ───────────────────────────────────────────────────────────────────
@@ -534,13 +565,17 @@ def wish(
         "buy": boolean(buy, "buy"),
         "added_at": (item["wishlist"] or {}).get("added_at", ctx.now),
     }
+    old = item["wishlist"] or {}
     draft = Draft(state)
-    if entry != item["wishlist"]:
-        if item["wishlist"] and item["wishlist"]["person_id"] != entry["person_id"]:
-            draft.drop_local("todo", item_id)
+    if entry != old:
         item = item | {"wishlist": entry}
         draft.put("items", item)
-        draft.fire("wishlist_added", item_id=item_id, person_id=entry["person_id"])
+        ids = {"item_id": item_id, "person_id": entry["person_id"]}
+        if old.get("person_id") == entry["person_id"]:
+            draft.fire("wishlist_updated", **ids, changed=["buy"])
+        else:
+            draft.drop_local("todo", item_id)
+            draft.fire("wishlist_added", **ids)
     return draft.done(item)
 
 

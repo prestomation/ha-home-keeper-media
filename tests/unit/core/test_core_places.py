@@ -130,6 +130,7 @@ def test_mirror_and_release():
         "copy_moved",
         "shelf_removed",
     ]
+    assert change.events[0].data == {"id": "n1", "changed": ["name"]}
     assert change.state["shelf_owner"] == "lib"
     assert change.state["copies"]["n6"]["shelf_id"] is None
     own = places.release(change.state).state

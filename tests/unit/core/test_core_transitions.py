@@ -522,6 +522,8 @@ def test_wishlist(state, ctx):
     assert fired(wish) == [("wishlist_added", {"item_id": key, "person_id": "alex"})]
     later = context("z", now="2026-11-01T00:00:00+00:00")
     buy = tr.wish(wish.state, key, "alex", later, buy=True)
+    ids = {"item_id": key, "person_id": "alex"}
+    assert fired(buy) == [("wishlist_updated", ids | {"changed": ["buy"]})]
     assert buy.record["wishlist"] == {"person_id": "alex", "buy": True, "added_at": NOW}
     assert tr.wish(buy.state, key, "alex", later, buy=True).events == ()
     gone = ("wishlist_removed", {"item_id": key, "person_id": "alex"})
@@ -531,6 +533,7 @@ def test_wishlist(state, ctx):
     # The to-do item is on the list of the first person.
     other = tr.wish(buy.state | local, key, "sam", later)
     assert other.dropped == (tr.Dropped("todo", key, 1),)
+    assert fired(other) == [("wishlist_added", {"item_id": key, "person_id": "sam"})]
     off = tr.unwish(buy.state | local, key)
     assert off.record["wishlist"] is None
     assert off.state["local"] == {"todo": {}, "lookup": {key: 2}}
@@ -543,6 +546,33 @@ def test_wishlist(state, ctx):
     second = tr.add_copy(owned.state, "n5", {}, ctx)
     assert second.state["items"]["n5"]["wishlist"] is not None
     assert refused(tr.wish, state, "n5", "", ctx)[0] == "field_required"
+
+
+def test_remember(state):
+    first = tr.remember(state, "tasks", "n9", {"task_id": "t"})
+    assert first.state["local"] == {"tasks": {"n9": {"task_id": "t"}}}
+    assert state["local"] == {}
+    assert (first.events, first.record) == ((), {})
+    same = tr.remember(first.state, "tasks", "n9", {"task_id": "t"})
+    assert same.state["local"] is first.state["local"]
+    second = tr.remember(first.state, "tasks", "n8", 1)
+    gone = tr.remember(second.state, "tasks", "n9", None)
+    assert gone.state["local"] == {"tasks": {"n8": 1}}
+    assert tr.remember(state, "todo", "n9", None).state == state
+
+
+def test_2_steps_are_1_change(state, ctx):
+    change = tr.add_item(state, {"title": "Orbit Zero"}, ctx).then(
+        lambda s, item: tr.add_copy(s, item["id"], {"shelf_id": "n4"}, ctx)
+    )
+    assert change.record["shelf_id"] == "n4"
+    assert change.record["item_id"] in change.state["items"]
+    assert [event.name for event in change.events] == ["item_added", "copy_added"]
+    local = state | {"local": {"todo": {"n5": 1}, "lookup": {"n5": 2}}}
+    both = tr.remember(local, "x", "y", 1).then(lambda s, _: tr.delete_item(s, "n5"))
+    assert [row.purpose for row in both.dropped] == ["todo", "lookup"]
+    later = tr.delete_item(local, "n5").then(lambda s, _: tr.remember(s, "x", "y", 1))
+    assert [row.purpose for row in later.dropped] == ["todo", "lookup"]
 
 
 def test_a_transition_leaves_its_document(state, ctx):
