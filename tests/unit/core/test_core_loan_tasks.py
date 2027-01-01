@@ -5,7 +5,7 @@ from __future__ import annotations
 import itertools
 
 import pytest
-from core_support import context, small
+from core_support import TODAY, context, small
 from hypothesis import given
 from hypothesis import strategies as st
 
@@ -23,22 +23,35 @@ def lent(due=DUE):
     return tr.lend(state, "n6", {"party": "Robin", "due": due}, ctx).state
 
 
-def task(loan_id="n7", key="t1", due=DUE, done=False):
+ENTRY = "e1"
+
+
+def plan(state, tasks):
+    return loan_tasks.plan(state, tasks, ENTRY)
+
+
+def task(loan_id="n7", key="t1", due=DUE, done=False, entry=ENTRY):
     return {
         "id": key,
         "source": {"home_keeper_media": {"loan_id": loan_id}},
         "due": f"{due}T00:00:00+02:00",
         "next_due": None if done else f"{due}T00:00:00+02:00",
         "last_completed": "2026-10-20T10:00:00+00:00" if done else None,
+        "managed_by": {"config_entry_id": entry},
     }
 
 
-def linked(state, key="t1"):
-    return tr.remember(state, "tasks", "n7", {"task_id": key}).state
+def linked(state, key="t1", due=DUE):
+    link = {"task_id": key} | ({"due": due} if key else {})
+    return tr.remember(state, "tasks", "n7", link).state
 
 
 def returned(state):
     return tr.return_loan(state, "n7", context("z")).state
+
+
+OTHER = {"id": "t9", "source": {}}
+NEW_DUE = Step("due", "n7", "t1")
 
 
 @pytest.mark.parametrize(
@@ -50,28 +63,60 @@ def returned(state):
         (linked(lent()), [task()], []),
         (linked(lent(), "t0"), [task()], [Step("link", "n7", "t1")]),
         # The due date changed here.
-        (linked(lent()), [task(due="2026-10-30")], [Step("due", "n7", "t1")]),
+        (linked(lent(), due="2026-10-30"), [task(due="2026-10-30")], [NEW_DUE]),
+        # It changed in Home Keeper.
+        (
+            linked(lent()),
+            [task(due="2026-10-30")],
+            [Step("take", "n7", "t1", "2026-10-30")],
+        ),
+        (
+            linked(lent()),
+            [task(due=TODAY)],
+            [Step("take", "n7", "t1", TODAY)],
+        ),
+        # It changed on both sides, or to a day before the loan.
+        (linked(lent(), due="2026-10-29"), [task(due="2026-10-30")], [NEW_DUE]),
+        (linked(lent()), [task(due="2026-10-03")], [NEW_DUE]),
+        (lent(), [task(due="2026-10-30")], [NEW_DUE]),
+        (linked(lent(), "t0"), [task(due="2026-10-30")], [NEW_DUE]),
+        (linked(lent(), due="2026-10-30"), [task()], [Step("link", "n7", "t1")]),
         (linked(lent(due=None)), [task()], [Step("delete", "n7", "t1")]),
-        # The task is gone for another reason than the user, such as a restore.
-        (linked(lent()), [], [Step("add", "n7")]),
+        # Home Keeper has no task at all, such as after a new install.
+        (linked(lent()), [], [Step("forget", "n7"), Step("add", "n7")]),
+        # It has other tasks, so the user deleted this one.
+        (linked(lent()), [OTHER], [Step("refuse", "n7")]),
+        (lent(), [OTHER], [Step("add", "n7")]),
+        (linked(lent(due=None)), [OTHER], [Step("forget", "n7")]),
+        (linked(lent(), None), [OTHER], []),
         (linked(lent(due=None)), [], [Step("forget", "n7")]),
         # The user deleted the task.
         (linked(lent(), None), [], []),
         (linked(lent(due=None), None), [], []),
         # The user completed the task.
         (linked(lent()), [task(done=True)], [Step("return", "n7")]),
+        # A user can add a done task with the same source.
+        (linked(lent()), [task(key="t2", done=True), task()], []),
+        (linked(lent()), [task(), task(key="t2", done=True)], []),
+        (lent(), [task(done=True)], [Step("add", "n7")]),
+        (linked(lent(), None), [task(done=True)], []),
+        (linked(lent()), [task(key="t0"), task(done=True)], [Step("return", "n7")]),
         # The user returned the loan.
         (returned(linked(lent())), [task()], [Step("complete", "n7", "t1")]),
         (returned(linked(lent())), [task(done=True)], [Step("forget", "n7")]),
         (returned(linked(lent())), [], [Step("forget", "n7")]),
         (returned(lent()), [task()], []),
         (small(context()), [task()], [Step("delete", "n7", "t1")]),
-        # 2 tasks for 1 loan: the first one counts.
+        # The loan can come back with a backup of the document of another entry.
+        (small(context()), [task(entry="e0")], []),
+        (small(context()), [task() | {"managed_by": None}], []),
+        # 2 tasks for 1 loan: the one in the link counts.
+        (linked(lent(), "t2"), [task(), task(key="t2")], []),
         (linked(lent()), [task(), task(key="t2")], []),
     ],
 )
 def test_plan(state, tasks, steps):
-    assert loan_tasks.plan(state, tasks) == steps
+    assert plan(state, tasks) == steps
 
 
 @pytest.mark.parametrize(
@@ -88,14 +133,28 @@ def test_plan(state, tasks, steps):
 )
 def test_a_task_of_another_source_stays(source):
     assert loan_tasks.loan_of({"source": source}) is None
-    assert loan_tasks.plan(small(context()), [{"id": "t", "source": source}]) == []
+    assert plan(small(context()), [{"id": "t", "source": source}]) == []
+
+
+def test_a_new_home_keeper_gets_each_task():
+    """A plan after only some of the steps must not take the other tasks for deleted."""
+    ctx = context("m")
+    state = tr.add_copy(linked(lent()), "n5", {}, ctx).state
+    state = tr.lend(state, "m1", {"party": "Kim", "due": DUE}, ctx).state
+    state = tr.remember(state, "tasks", "m2", {"task_id": "t2", "due": DUE}).state
+    assert [(step.do, step.loan_id) for step in plan(state, [])] == [
+        ("forget", "n7"),
+        ("forget", "m2"),
+        ("add", "n7"),
+        ("add", "m2"),
+    ]
 
 
 def test_a_task_without_a_due_field():
     row = task() | {"due": None}
-    assert loan_tasks.plan(linked(lent()), [row]) == []
+    assert plan(linked(lent()), [row]) == []
     both_empty = row | {"next_due": None}
-    assert loan_tasks.plan(linked(lent()), [both_empty]) == [Step("due", "n7", "t1")]
+    assert plan(linked(lent()), [both_empty]) == [Step("due", "n7", "t1")]
 
 
 class FakeTasks:
@@ -114,12 +173,17 @@ class FakeTasks:
                 key = f"t{next(self.ids)}"
                 self.rows[key] = task(step.loan_id, key, loan["due"])
                 self.added.append(step.loan_id)
-                link = {"task_id": key}
+                link = {"task_id": key, "due": loan["due"]}
             case "due":
                 self.rows[step.task_id] = task(step.loan_id, step.task_id, loan["due"])
-                return state
+                link = {"task_id": step.task_id, "due": loan["due"]}
             case "link":
-                link = {"task_id": step.task_id}
+                link = {"task_id": step.task_id, "due": loan["due"]}
+            case "refuse":
+                link = {"task_id": None}
+            case "take":
+                state = tr.update_loan(state, step.loan_id, {"due": step.due}).state
+                link = {"task_id": step.task_id, "due": step.due}
             case "complete":
                 self.rows[step.task_id] = task(step.loan_id, step.task_id, done=True)
             case "delete":
@@ -130,7 +194,7 @@ class FakeTasks:
 
     def settle(self, state):
         for _ in range(4):
-            steps = loan_tasks.plan(state, list(self.rows.values()))
+            steps = plan(state, [OTHER, *self.rows.values()])
             if not steps:
                 return state
             for step in steps:
@@ -138,7 +202,16 @@ class FakeTasks:
         raise AssertionError("the plan does not end")
 
 
-ACTIONS = ("return", "delete loan", "due", "no due", "done", "delete task", "lose task")
+ACTIONS = (
+    "return",
+    "open again",
+    "delete loan",
+    "due",
+    "no due",
+    "due in Home Keeper",
+    "done",
+    "delete task",
+)
 
 
 @given(st.lists(st.sampled_from(ACTIONS), max_size=6))
@@ -160,13 +233,15 @@ def test_the_plan_ends_and_gives_1_task(actions):
             state = tr.update_loan(state, "n7", {"due": None}).state
         elif action == "done" and row:
             hk.rows[row] = task("n7", row, done=True)
-        elif action == "lose task" and row:
-            del hk.rows[row]
+        elif action == "open again" and loan:
+            state = tr.update_loan(state, "n7", {"returned": None}).state
+            unwanted = unwanted and is_open
+        elif action == "due in Home Keeper" and row:
+            hk.rows[row] = hk.rows[row] | {"due": "2026-12-05T00:00:00+01:00"}
         elif action == "delete task" and row:
-            del hk.rows[row]
-            if loan and loan_tasks.wants_task(loan):
-                state = tr.remember(state, "tasks", "n7", {"task_id": None}).state
-                unwanted = True
+            # No event comes, such as while this integration does not run.
+            was_done = not hk.rows.pop(row)["next_due"]
+            unwanted = unwanted or (not was_done and loan_tasks.wants_task(loan))
         adds = len(hk.added)
         state = hk.settle(state)
         loan = state["loans"].get("n7")

@@ -5,8 +5,9 @@ that list as 1 to-do item. ``local.todo`` in the document has the link by item i
 
     {"entity_id": the list, "uid": the to-do item or None, "bought": bool}
 
-The to-do item of an item that left the wishlist has its link under its uid, until it is
-off the list.
+When an item leaves the wishlist, the same change moves its link to
+``local.todo_remove`` as ``{"entity_id": ..., "uid": ...}``. The row stays there until
+the to-do item is off the list.
 
 ``todo.add_item`` of Home Assistant gives no uid, so a new link has None until the next
 plan finds the to-do item by its text. A link without a uid never adds a second to-do
@@ -21,6 +22,7 @@ from typing import Any, Literal
 from . import rules
 from .fields import fold
 from .models import Record, State
+from .transitions import TODO_REMOVE
 
 #: The to-do items of each list by its entity id. None is a list that did not answer.
 Lists = dict[str, list[Record] | None]
@@ -33,11 +35,13 @@ class Step:
     * ``add``: add ``text`` to the list, and store ``link``.
     * ``link``: store ``link``.
     * ``remove``: remove the to-do item ``uid``, if it is set, and forget the link.
-    * ``keep``: turn ``buy`` off, because the user deleted the to-do item.
+    * ``drop``: the same for the row ``key`` of ``local.todo_remove``.
+    * ``keep``: turn ``buy`` off, because the to-do item is gone. The caller waits until
+      the to-do item is gone for some time, because a list can load its items late.
     """
 
-    do: Literal["add", "link", "remove", "keep"]
-    item_id: str
+    do: Literal["add", "link", "remove", "drop", "keep"]
+    key: str
     entity_id: str
     uid: str | None = None
     text: str = ""
@@ -49,13 +53,31 @@ def text_of(item: Record) -> str:
     return f"{item['title']} ({item['year']})" if item["year"] else str(item["title"])
 
 
-def find_item(state: State, text: str) -> Record | None:
-    """The item with this title or with this text on a to-do list."""
-    key = fold(text)
-    for item in state["items"].values():
-        if key and key in (fold(item["title"]), fold(text_of(item))):
-            return dict(item)
-    return None
+class Titles:
+    """An index that finds an item by its text. It reads each title only 1 time."""
+
+    def __init__(self) -> None:
+        self._keys: dict[str, tuple[Record, tuple[str, str]]] = {}
+
+    def update(self, state: State) -> None:
+        """Read the titles of the new and the changed items."""
+        old = self._keys
+        keys = {}
+        for item_id, item in state["items"].items():
+            known = old.get(item_id)
+            if known is None or known[0] is not item:
+                known = item, (fold(item["title"]), fold(text_of(item)))
+            keys[item_id] = known
+        self._keys = keys
+
+    def find(self, state: State, text: str) -> Record | None:
+        """The item with this title or with this text on a to-do list."""
+        self.update(state)
+        key = fold(text)
+        for item, texts in self._keys.values():
+            if key and key in texts:
+                return dict(item)
+        return None
 
 
 def _is_done(row: Record) -> bool:
@@ -79,10 +101,16 @@ def _targets(state: State) -> dict[str, str]:
     }
 
 
+def lists_to_fill(state: State) -> set[str]:
+    """The lists that must have an item."""
+    return {*_targets(state).values()}
+
+
 def lists_to_read(state: State) -> list[str]:
     """The lists that :func:`plan` needs."""
-    links = state["local"].get("todo", {}).values()
-    return sorted({link["entity_id"] for link in links} | {*_targets(state).values()})
+    local = state["local"]
+    rows = (*local.get("todo", {}).values(), *local.get(TODO_REMOVE, {}).values())
+    return sorted({row["entity_id"] for row in rows} | lists_to_fill(state))
 
 
 def plan(state: State, lists: Lists) -> list[Step]:
@@ -92,8 +120,17 @@ def plan(state: State, lists: Lists) -> list[Step]:
     """
     links = state["local"].get("todo", {})
     targets = _targets(state)
-    used = {(link["entity_id"], link["uid"]) for link in links.values()}
+    leaving = state["local"].get(TODO_REMOVE, {})
+    used = {
+        (row["entity_id"], row["uid"]) for row in (*links.values(), *leaving.values())
+    }
     steps: list[Step] = []
+    for key, left in sorted(leaving.items()):
+        rows = lists.get(left["entity_id"])
+        if rows is not None:
+            row = _find_uid(rows, left["uid"])
+            uid = left["uid"] if row and not _is_done(row) else None
+            steps.append(Step("drop", key, left["entity_id"], uid))
     for key in sorted({*links, *targets}):
         link, target = links.get(key), targets.get(key)
         entity_id: str = link["entity_id"] if link else targets[key]
@@ -111,7 +148,7 @@ def plan(state: State, lists: Lists) -> list[Step]:
             uid = _find_text(rows, text, entity_id, used)
             if uid:
                 used.add((entity_id, uid))
-        row = next((r for r in rows if uid and r.get("uid") == uid), None)
+        row = _find_uid(rows, uid)
         if target != entity_id:
             still_open = uid if row and not _is_done(row) else None
             steps.append(Step("remove", key, entity_id, still_open))
@@ -127,15 +164,23 @@ def plan(state: State, lists: Lists) -> list[Step]:
     return steps
 
 
+def _find_uid(rows: list[Record], uid: Any) -> Record | None:
+    return next((row for row in rows if uid and row.get("uid") == uid), None)
+
+
 def _find_text(
     rows: list[Record], text: str, entity_id: str, used: set[tuple[str, Any]]
 ) -> Any:
-    """The to-do item with this text that no other link has. An open one comes first."""
-    found = [
-        row
-        for row in rows
-        if row.get("uid")
-        and fold(row.get("summary")) == fold(text)
-        and (entity_id, row["uid"]) not in used
-    ]
-    return min(found, key=_is_done)["uid"] if found else None
+    """The open to-do item with this text that no other link has.
+
+    A done one can be from long ago, so it says nothing about this item.
+    """
+    for row in rows:
+        if (
+            row.get("uid")
+            and not _is_done(row)
+            and fold(row.get("summary")) == fold(text)
+            and (entity_id, row["uid"]) not in used
+        ):
+            return row["uid"]
+    return None

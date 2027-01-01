@@ -3,8 +3,8 @@
 * The private notes of a person go only to that person, also not to an admin.
 * A user who is not an admin gets no price, value or source of a copy, and no other
   party of a loan.
-* The status of another person goes to such a user only if that person shares it. The
-  to-do list of another person never does.
+* The status and the goal of another person go to such a user only if that person shares
+  the status. The to-do list of another person never does.
 
 An item in a reply has the same form as in the export and in a service call: each kind
 section is a field with the name of the kind.
@@ -35,6 +35,8 @@ PRIVATE_STATUS_FIELDS = ("private_notes",)
 ADMIN_COPY_FIELDS = ("price", "value", "acquired_from")
 ADMIN_LOAN_FIELDS = ("party",)
 ADMIN_PERSON_FIELDS = ("wishlist_todo",)
+#: The settings that another user reads only if the person shares their status.
+SHARED_PERSON_FIELDS = ("yearly_goal",)
 #: ``photos`` has file names, which no reply can use yet.
 _NOT_IN_A_REPLY = ("kinds", "photos")
 
@@ -89,8 +91,10 @@ class View:
     def settings(self, person_id: str) -> Record:
         """The settings of a person."""
         row = rules.settings_of(self._state, person_id)
-        mine = self._is_admin or person_id == self._viewer
-        return row if mine else _without(row, ADMIN_PERSON_FIELDS)
+        if self._is_admin or person_id == self._viewer:
+            return row
+        hidden = () if row["share_status"] else SHARED_PERSON_FIELDS
+        return _without(row, ADMIN_PERSON_FIELDS + hidden)
 
     def copy(self, copy: Record) -> Record:
         """A copy, with where it is now.
@@ -183,7 +187,9 @@ class View:
             self._room_of(c) != wanted["room_id"] for c in copies
         ):
             return False
-        if "status" in wanted and not self._has_status(item["id"], wanted):
+        if wanted.keys() & {"status", "person_id"} and not self._has_status(
+            item["id"], wanted
+        ):
             return False
         return "query" not in wanted or wanted["query"] in _search_text(item)
 
@@ -194,10 +200,14 @@ class View:
         return self._state["bookcases"][shelf["bookcase_id"]]["room_id"]
 
     def _has_status(self, item_id: str, wanted: Record) -> bool:
-        """Whether the person, or a person if none is given, has the status."""
+        """Whether the person, or a person if none is given, has the status.
+
+        With no status in the filter, each one fits.
+        """
         person = wanted.get("person_id", self._viewer)
         return any(
-            row["status"] == wanted["status"]
+            row["status"] is not None
+            and row["status"] == wanted.get("status", row["status"])
             for key, row in self._statuses(item_id).items()
             if person is None or key == person
         )

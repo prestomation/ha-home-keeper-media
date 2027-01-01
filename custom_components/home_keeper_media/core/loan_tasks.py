@@ -1,9 +1,13 @@
 """Plan the tasks in Home Keeper for the loans.
 
 An open loan with a due date has 1 task. The task has ``{SOURCE: {"loan_id": id}}`` in
-its source, so a task always finds its loan. ``local.tasks`` in the document has
-``{"task_id": id}`` for each loan with a task. ``{"task_id": None}`` says that the user
-deleted the task, and the loan then gets no other one.
+its source, so a task always finds its loan. ``local.tasks`` in the document has the
+link for each loan with a task::
+
+    {"task_id": id, "due": the due date that the loan and the task had last}
+
+``{"task_id": None}`` says that the user deleted the task, and the loan then gets no
+other one.
 """
 
 from __future__ import annotations
@@ -25,16 +29,21 @@ class Step:
 
     * ``add``: add a task for the loan, and link it.
     * ``link``: store the task of the loan.
-    * ``due``: give the task the due date of the loan.
+    * ``due``: give the task the due date of the loan, and link it.
+    * ``take``: give the loan the date ``due`` of the task, and link it.
     * ``complete``: complete the task, and forget the link.
     * ``return``: return the loan, because its task is done.
     * ``delete``: delete the task.
+    * ``refuse``: remember that the user does not want the task.
     * ``forget``: forget the link.
     """
 
-    do: Literal["add", "link", "due", "complete", "return", "delete", "forget"]
+    do: Literal[
+        "add", "link", "due", "take", "complete", "return", "delete", "refuse", "forget"
+    ]
     loan_id: str
     task_id: str | None = None
+    due: str | None = None
 
 
 def loan_of(task: Record) -> str | None:
@@ -43,6 +52,12 @@ def loan_of(task: Record) -> str | None:
     for key in (SOURCE, "loan_id"):
         source = source.get(key) if isinstance(source, dict) else None
     return source if isinstance(source, str) else None
+
+
+def link_of(state: State, loan_id: Any) -> Record:
+    """The link of a loan, or an empty dict."""
+    link: Record = state["local"].get("tasks", {}).get(loan_id) or {}
+    return link
 
 
 def wants_task(loan: Record) -> bool:
@@ -58,40 +73,69 @@ def _due(task: Record) -> str:
     return str(task.get("due") or task.get("next_due") or "")[:10]
 
 
-def plan(state: State, tasks: list[Record]) -> list[Step]:
+def _is_from(task: Record, entry_id: str) -> bool:
+    return (task.get("managed_by") or {}).get("config_entry_id") == entry_id
+
+
+def plan(state: State, tasks: list[Record], entry_id: str) -> list[Step]:
     """The steps that make the tasks fit the loans. *tasks* is all tasks of Home Keeper.
+
+    Only the task in the link can end a loan, because each user can add a task with the
+    same source. A task of a loan that is gone is deleted if the config entry *entry_id*
+    made it. The other ones can belong to a document that the user restores later.
 
     After a return, only a task with a link is completed. When the user undoes that in
     Home Keeper, the task thus stays open.
+
+    A linked task that is gone was deleted by the user. But with no task at all, Home
+    Keeper is new, and each loan gets a task again.
     """
-    links = state["local"].get("tasks", {})
     steps: list[Step] = []
+    adds: list[Step] = []
     found: dict[str, Record] = {}
     for task in tasks:
-        if loan_id := loan_of(task):
-            found.setdefault(loan_id, task)
-            if loan_id not in state["loans"]:
+        loan_id = loan_of(task)
+        if loan_id is None:
+            continue
+        if loan_id not in state["loans"]:
+            if _is_from(task, entry_id):
                 steps.append(Step("delete", loan_id, task["id"]))
+        elif link_of(state, loan_id).get("task_id") == task["id"]:
+            found[loan_id] = task
+        elif not _is_done(task):
+            found.setdefault(loan_id, task)
     for loan_id, loan in state["loans"].items():
         loan_task = found.get(loan_id)
-        link = links.get(loan_id)
+        link = link_of(state, loan_id)
         if not rules.is_open(loan):
             if link and loan_task and not _is_done(loan_task):
                 steps.append(Step("complete", loan_id, loan_task["id"]))
             elif link:
                 steps.append(Step("forget", loan_id))
         elif loan_task is None:
-            if wants_task(loan) and (link is None or link["task_id"]):
-                steps.append(Step("add", loan_id))
-            elif link and link["task_id"]:
+            if link.get("task_id") and wants_task(loan) and tasks:
+                steps.append(Step("refuse", loan_id))
+            elif link.get("task_id"):
                 steps.append(Step("forget", loan_id))
+            if wants_task(loan) and (not link or (link["task_id"] and not tasks)):
+                # After each "forget", because the next plan can see some new tasks.
+                adds.append(Step("add", loan_id))
         elif _is_done(loan_task):
             steps.append(Step("return", loan_id))
         elif not wants_task(loan):
             steps.append(Step("delete", loan_id, loan_task["id"]))
         else:
-            if _due(loan_task) != loan["due"]:
-                steps.append(Step("due", loan_id, loan_task["id"]))
-            if link != {"task_id": loan_task["id"]}:
-                steps.append(Step("link", loan_id, loan_task["id"]))
-    return steps
+            steps += _same_due(loan, link, loan_task)
+    return steps + adds
+
+
+def _same_due(loan: Record, link: Record, task: Record) -> list[Step]:
+    """The step that gives the loan and its open task the same due date."""
+    key, due = task["id"], _due(task)
+    if due == loan["due"]:
+        same = link == {"task_id": key, "due": due}
+        return [] if same else [Step("link", loan["id"], key)]
+    if link == {"task_id": key, "due": loan["due"]} and due >= loan["started"]:
+        # Only the task changed since the link.
+        return [Step("take", loan["id"], key, due)]
+    return [Step("due", loan["id"], key)]

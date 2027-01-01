@@ -6,6 +6,7 @@ import itertools
 
 import pytest
 from core_support import context, small
+from core_support import todo_link as link
 from hypothesis import given
 from hypothesis import strategies as st
 
@@ -25,12 +26,13 @@ def wished(*, buy=True, todo=A):
     return tr.wish(state, "n5", "alex", ctx, buy=buy).state
 
 
-def link(uid="u1", bought=False, entity_id=A):
-    return {"entity_id": entity_id, "uid": uid, "bought": bought}
-
-
 def with_link(state, row, key="n5"):
     return tr.remember(state, "todo", key, row).state
+
+
+def leaving(state, uid="u1", entity_id=A):
+    row = {"entity_id": entity_id, "uid": uid}
+    return tr.remember(state, "todo_remove", tr.todo_key(**row), row).state
 
 
 def row(uid="u1", text="Night Ferry", status="needs_action"):
@@ -103,11 +105,31 @@ OPEN, DONE = row(), row(status="completed")
             [Step("remove", "n5", A)],
         ),
         (with_link(wished(todo=B), link(bought=True)), {A: [DONE], B: []}, []),
-        # A link of an item that left the wishlist is under its uid.
+        # Only an open to-do item fits a new link.
+        (wished(), {A: [DONE]}, [Step("add", "n5", A, text="Night Ferry", link=NEW)]),
+        (with_link(wished(), NEW), {A: [DONE]}, []),
+        # The item left the wishlist.
+        (leaving(small(context())), {A: [OPEN]}, [Step("drop", f"{A} u1", A, "u1")]),
+        (leaving(small(context())), {A: [DONE]}, [Step("drop", f"{A} u1", A)]),
+        (leaving(small(context())), {A: []}, [Step("drop", f"{A} u1", A)]),
+        (leaving(small(context())), {A: None}, []),
+        # It is back before its to-do item is off the list.
         (
-            with_link(small(context()), link("u9"), "u9"),
-            {A: [row("u9")]},
-            [Step("remove", "u9", A, "u9")],
+            leaving(wished()),
+            {A: [OPEN]},
+            [
+                Step("drop", f"{A} u1", A, "u1"),
+                Step("add", "n5", A, text="Night Ferry", link=NEW),
+            ],
+        ),
+        # Another list can use the same uid.
+        (
+            leaving(wished(), entity_id=B),
+            {A: [OPEN], B: [OPEN]},
+            [
+                Step("drop", f"{B} u1", B, "u1"),
+                Step("link", "n5", A, link=link()),
+            ],
         ),
     ],
 )
@@ -120,7 +142,7 @@ def test_2_items_with_1_title_get_their_own_to_do_item():
     state = tr.add_item(wished(), {"title": "Night Ferry"}, ctx).state
     state = tr.wish(state, "m1", "alex", ctx, buy=True).state
     steps = wishlist.plan(state, {A: [OPEN, row("u2")]})
-    assert [(s.item_id, s.link["uid"]) for s in steps] == [("m1", "u1"), ("n5", "u2")]
+    assert [(s.key, s.link["uid"]) for s in steps] == [("m1", "u1"), ("n5", "u2")]
     other = with_link(state, link("u2"), "n5")
     assert wishlist.plan(other, {A: [OPEN, row("u2")]}) == [
         Step("link", "m1", A, link=link("u1"))
@@ -136,6 +158,8 @@ def test_lists_to_read():
     assert wishlist.lists_to_read(wished(buy=False)) == []
     state = with_link(wished(todo=B), link())
     assert wishlist.lists_to_read(state) == [A, B]
+    assert wishlist.lists_to_fill(state) == {B}
+    assert wishlist.lists_to_read(leaving(small(context()))) == [A]
 
 
 def test_text_and_find():
@@ -144,12 +168,31 @@ def test_text_and_find():
     assert wishlist.text_of(item) == "Night Ferry"
     state = tr.update_item(state, "n5", {"year": 1999}, context("z")).state
     assert wishlist.text_of(state["items"]["n5"]) == "Night Ferry (1999)"
+    find = wishlist.Titles().find
     for text in ("night ferry", "Night Ferry (1999)", " NIGHT  FERRY "):
-        assert wishlist.find_item(state, text)["id"] == "n5"
+        assert find(state, text)["id"] == "n5"
     for text in ("", "!!!", "Ferry"):
-        assert wishlist.find_item(state, text) is None
+        assert find(state, text) is None
     signs = tr.update_item(state, "n5", {"title": "!!!"}, context("z")).state
-    assert wishlist.find_item(signs, "???") is None
+    assert find(signs, "???") is None
+
+
+def test_the_index_follows_the_items(monkeypatch):
+    reads = []
+    real = wishlist.fold
+    monkeypatch.setattr(wishlist, "fold", lambda text: reads.append(text) or real(text))
+    titles, state = wishlist.Titles(), small(context())
+    state = tr.add_item(state, {"title": "Dusk"}, context("m")).state
+    titles.update(state)
+    reads.clear()
+    assert titles.find(state, "dusk")["id"] == "m1"
+    assert reads == ["dusk"]
+    new = tr.update_item(state, "m1", {"title": "Dawn"}, context("z")).state
+    reads.clear()
+    assert titles.find(new, "Dusk") is None
+    assert titles.find(new, "Dawn")["title"] == "Dawn"
+    assert "Night Ferry" not in reads
+    assert titles.find(tr.delete_item(new, "m1").state, "Dawn") is None
 
 
 class FakeLists:
@@ -168,11 +211,12 @@ class FakeLists:
                 rows = self.lists[step.entity_id]
                 if step.do == "add":
                     rows.append(row(f"u{next(self.uids)}", step.text))
-                elif step.do == "remove" and step.uid:
+                elif step.uid:
                     rows[:] = [r for r in rows if r["uid"] != step.uid]
                 if step.do == "keep":
-                    state = tr.wish(state, step.item_id, "alex", context()).state
-                state = with_link(state, step.link, step.item_id)
+                    state = tr.wish(state, step.key, "alex", context()).state
+                purpose = "todo_remove" if step.do == "drop" else "todo"
+                state = tr.remember(state, purpose, step.key, step.link).state
         raise AssertionError("the plan does not end")
 
 
@@ -185,7 +229,6 @@ def test_the_plan_ends_and_gives_1_to_do_item(actions):
     state = todo.settle(wished())
     for action in actions:
         rows = todo.lists[A] + todo.lists[B]
-        left = ()
         match action:
             case "buy" | "off":
                 change = tr.wish(state, "n5", "alex", context(), buy=action == "buy")
@@ -199,11 +242,7 @@ def test_the_plan_ends_and_gives_1_to_do_item(actions):
             case "user deletes":
                 todo.lists = {A: [], B: []}
             case "unwish" if state["items"]["n5"]["wishlist"]:
-                change = tr.unwish(state, "n5")
-                state, left = change.state, change.dropped
-        for gone in left:
-            if gone.row["uid"]:
-                state = with_link(state, gone.row, gone.row["uid"])
+                state = tr.unwish(state, "n5").state
         state = todo.settle(state)
         rows = [r for r in todo.lists[A] + todo.lists[B] if r["status"] != "completed"]
         wish = state["items"]["n5"]["wishlist"]
@@ -212,3 +251,4 @@ def test_the_plan_ends_and_gives_1_to_do_item(actions):
         wanted = bool(wish and wish["buy"] and target and not bought)
         assert len(rows) == wanted
         assert set(state["local"]["todo"]) <= {"n5"}
+        assert not state["local"].get("todo_remove")

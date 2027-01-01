@@ -96,10 +96,15 @@ def test_statuses(home):
 
 
 def test_settings(home):
-    assert view(home, "lee").settings("sam") == {
-        "share_status": False,
+    # Sam does not share, so also the goal is hidden.
+    assert view(home, "lee").settings("sam") == {"share_status": False}
+    shares = tr.set_person(home, "sam", {"share_status": True}).state
+    assert view(shares, "lee").settings("sam") == {
+        "share_status": True,
         "yearly_goal": 9,
     }
+    assert view(home, "sam").settings("sam")["yearly_goal"] == 9
+    assert view(home, admin=True).settings("sam")["yearly_goal"] == 9
     assert view(home, "sam").settings("sam")["wishlist_todo"] == "todo.sam"
     assert view(home, admin=True).settings("sam")["wishlist_todo"] == "todo.sam"
 
@@ -201,6 +206,19 @@ def test_the_status_filter_uses_the_caller_and_hides_what_is_not_shared(home):
     assert found("alex", status="want", person_id="sam") == []
     assert found(None, status="want") == []
     assert found(None, status="done") == ["n5"]
+
+
+def test_a_person_without_a_status_in_the_filter(home):
+    def found(viewer, person, state=home):
+        filters = {"person_id": person}
+        return [row["id"] for row in view(state, viewer).items(filters)]
+
+    assert found("lee", "alex") == ["n5"]
+    assert found("sam", "sam") == ["n5"]
+    assert found("lee", "sam") == []
+    assert found("lee", "lee") == []
+    none = tr.set_status(home, "n5", "alex", {"status": None}, context()).state
+    assert found("alex", "alex", none) == []
 
 
 @pytest.mark.parametrize(
