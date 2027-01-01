@@ -144,7 +144,7 @@ async def test_many_to_do_items_in_short_steps(
     hass, people, media, alex, call, loop_steps
 ) -> None:
     """The budget for 1 step of the event loop is in ``conftest.py``."""
-    ids = [f"{n:032x}" for n in range(5000)]
+    ids = [f"{n:032x}" for n in range(2000)]
     items = [{"id": key, "title": f"The Long Title {key}"} for key in ids]
     wants = [{"person_id": "alex", "item_id": key, "status": "want"} for key in ids]
     data = {"format": 1, "items": items, "statuses": wants}
@@ -152,8 +152,8 @@ async def test_many_to_do_items_in_short_steps(
     await settle(hass)
     # Home Assistant looks for each to-do item in the full list.
     await loop_steps.start_over()
-    await todo(hass, alex, "remove_item", item=ids[:100])
-    assert len(media.store.state["statuses"]["alex"]) == 4900
+    await todo(hass, alex, "remove_item", item=ids[:500])
+    assert len(media.store.state["statuses"]["alex"]) == 1500
     await todo(hass, alex, "add_item", item="Something else")
     assert await wanted(hass) != []
 

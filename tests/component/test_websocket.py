@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import pytest
 from conftest import settle
+from ha_harness import async_capture_events
 
 from custom_components.home_keeper_media.const import DOMAIN
 
@@ -25,8 +26,7 @@ async def test_a_twin_does_the_same_as_the_service(hass, home, ask, call) -> Non
     reply = await ask("get_item", item_id=home["item"])
     assert reply["success"]
     assert reply["result"] == await call("get_item", item_id=home["item"])
-    seen = []
-    hass.bus.async_listen(f"{DOMAIN}_item_added", seen.append)
+    seen = async_capture_events(hass, f"{DOMAIN}_item_added")
     assert (await ask("add_item", title="Dusk"))["success"]
     assert seen[0].context.user_id is not None
 
