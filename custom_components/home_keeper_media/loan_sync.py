@@ -7,6 +7,7 @@ asks for 1 more pass. That pass finds equal tasks and loans, and does nothing.
 from __future__ import annotations
 
 import logging
+from functools import partial
 from typing import Any
 
 import voluptuous as vol
@@ -23,7 +24,7 @@ from .const import DOMAIN, HOME_KEEPER_DOMAIN, ICON, NAME, SIGNAL_CHANGED
 from .core import loan_tasks
 from .core.fields import MediaError
 from .core.models import Record
-from .core.transitions import Change, remember, return_loan
+from .core.transitions import Change, remember, return_loan, update_loan
 from .runner import Runner
 from .store import MediaStore
 from .texts import async_text
@@ -31,6 +32,7 @@ from .texts import async_text
 _LOGGER = logging.getLogger(__name__)
 
 EVENT_COMPLETED = f"{HOME_KEEPER_DOMAIN}_task_completed"
+EVENT_UPDATED = f"{HOME_KEEPER_DOMAIN}_task_updated"
 EVENT_DELETED = f"{HOME_KEEPER_DOMAIN}_task_deleted"
 
 #: What a call of Home Keeper, or a reply with another shape, can raise.
@@ -85,8 +87,9 @@ class LoanSync:
             )
         )
         entry.async_on_unload(
-            bus.async_listen(EVENT_COMPLETED, self._async_task_completed)
+            bus.async_listen(EVENT_COMPLETED, self._async_task_changed)
         )
+        entry.async_on_unload(bus.async_listen(EVENT_UPDATED, self._async_task_changed))
         entry.async_on_unload(bus.async_listen(EVENT_DELETED, self._async_task_deleted))
         self._runner.async_request()
 
@@ -104,17 +107,25 @@ class LoanSync:
             self._runner.async_request()
 
     @callback
-    def _async_task_completed(self, event: Event[Any]) -> None:
+    def _async_task_changed(self, event: Event[Any]) -> None:
         if loan_tasks.loan_of(event.data):
             self._runner.async_request()
 
     async def _async_task_deleted(self, event: Event[Any]) -> None:
         """Remember that the user does not want the task of this loan."""
         loan_id = loan_tasks.loan_of(event.data)
-        loan = self._store.state["loans"].get(loan_id)
+        state = self._store.state
+        loan, link = state["loans"].get(loan_id), loan_tasks.link_of(state, loan_id)
         # This module itself deletes only a task that its loan does not want.
-        if loan is not None and loan_tasks.wants_task(loan):
-            await self._async_link(loan["id"], {"task_id": None})
+        if (
+            loan is not None
+            and loan_tasks.wants_task(loan)
+            and link.get("task_id") == event.data.get("task_id")
+        ):
+            try:
+                await self._async_link(loan["id"], {"task_id": None})
+            except (MediaError, HomeAssistantError) as err:
+                _LOGGER.debug("Cannot save that the task is gone: %r", err)
 
     async def _async_link(self, loan_id: str, row: Record | None) -> None:
         def step(state: Any, _ctx: Any) -> Change:
@@ -128,18 +139,29 @@ class LoanSync:
     async def _async_pass(self) -> None:
         if not self._hass.config_entries.async_loaded_entries(HOME_KEEPER_DOMAIN):
             return
+        failure: Exception | None = None
         try:
-            tasks = (await _async_call(self._hass, "list_tasks", {}, reply=True))[
-                "tasks"
-            ]
-            for step in loan_tasks.plan(self._store.state, tasks):
-                await self._async_do(step)
-        except MediaError:
-            # The user changed the loan during the pass, and that change asks for the
-            # next pass.
-            _LOGGER.debug("A loan changed during the pass")
+            reply = await _async_call(self._hass, "list_tasks", {}, reply=True)
+            steps = loan_tasks.plan(
+                self._store.state, reply["tasks"], self._entry.entry_id
+            )
         except _FAILURES as err:
-            _LOGGER.warning("Cannot update the loan tasks in Home Keeper: %r", err)
+            steps, failure = [], err
+        for step in steps:
+            try:
+                await self._async_do(step)
+            except MediaError:
+                # The user changed the loan during the pass, and that change asks for
+                # the next pass.
+                _LOGGER.debug("A loan changed during the pass")
+            except _FAILURES as err:
+                failure = err
+        if failure:
+            self._runner.async_try_later(
+                "Cannot update the loan tasks in Home Keeper", failure
+            )
+        else:
+            self._runner.async_worked()
 
     async def _async_do(self, step: loan_tasks.Step) -> None:
         loan = self._store.state["loans"].get(step.loan_id)
@@ -150,8 +172,12 @@ class LoanSync:
                 await self._async_link(step.loan_id, None)
             case "forget":
                 await self._async_link(step.loan_id, None)
-            case "link":
-                await self._async_link(step.loan_id, task)
+            case "refuse":
+                await self._async_link(step.loan_id, {"task_id": None})
+            case "link" if loan:
+                await self._async_link(step.loan_id, task | {"due": loan["due"]})
+            case "take":
+                await self._store.async_apply(partial(_take_due, step))
             case "complete":
                 await _async_call(
                     self._hass, "complete_task", task | {"origin": DOMAIN}
@@ -165,10 +191,12 @@ class LoanSync:
                 await _async_call(
                     self._hass, "update_task", task | {"due": loan["due"]}
                 )
+                await self._async_link(step.loan_id, task | {"due": loan["due"]})
             case "add" if loan:
                 data = await self._async_task_data(loan)
                 new = await _async_call(self._hass, "add_task", data, reply=True)
-                await self._async_link(step.loan_id, {"task_id": new["task_id"]})
+                link = {"task_id": new["task_id"], "due": loan["due"]}
+                await self._async_link(step.loan_id, link)
 
     async def _async_task_data(self, loan: Record) -> Record:
         text = f"selector.{loan_tasks.TEXTS}.options."
@@ -192,3 +220,10 @@ class LoanSync:
                 "completion_prompt": await async_text(self._hass, f"{text}prompt"),
             },
         }
+
+
+def _take_due(step: loan_tasks.Step, state: Any, _ctx: Any) -> Change:
+    """Give the loan the due date that the user set in Home Keeper."""
+    link = {"task_id": step.task_id, "due": step.due}
+    change = update_loan(state, step.loan_id, {"due": step.due})
+    return change.then(lambda new, _: remember(new, "tasks", step.loan_id, link))

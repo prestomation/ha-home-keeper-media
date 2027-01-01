@@ -60,6 +60,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         task = _tasks(hass)[call.data["task_id"]]
         if "due" in call.data:
             task["due"] = task["next_due"] = call.data["due"]
+            hass.bus.async_fire("home_keeper_task_updated", _event_data(task))
 
     async def complete_task(call: ServiceCall) -> None:
         _record("complete_task", call)
