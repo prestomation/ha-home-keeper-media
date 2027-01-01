@@ -1,0 +1,60 @@
+// The page side of the text worker.
+
+import type { OcrOptions, OcrResult } from './ocr';
+import type { OcrFiles, OcrReply, OcrRequest } from './ocr-messages';
+
+/** True if this browser can read text: WebAssembly, and a canvas in a worker. */
+export function canReadText(): boolean {
+  return typeof Worker === 'function' && typeof WebAssembly === 'object' && typeof OffscreenCanvas === 'function';
+}
+
+type Request = OcrRequest extends infer R ? (R extends { id: number } ? Omit<R, 'id'> : never) : never;
+
+/** Loads the models when `load` is called, and frees all the memory with `close`. */
+export class OcrClient {
+  /** The time to load, in milliseconds. */
+  loadMs = 0;
+  private readonly waiting = new Map<number, { resolve: (r: OcrReply) => void; reject: (e: Error) => void }>();
+  private nextId = 1;
+
+  constructor(private readonly worker: Worker) {
+    worker.addEventListener('message', (event: MessageEvent<OcrReply>) => {
+      const reply = event.data;
+      const call = this.waiting.get(reply.id);
+      this.waiting.delete(reply.id);
+      if ('error' in reply) call?.reject(new Error(reply.error));
+      else call?.resolve(reply);
+    });
+    worker.addEventListener('error', (event) => this.fail(event.message || 'The text worker stopped'));
+  }
+
+  async load(files: OcrFiles): Promise<void> {
+    const reply = await this.ask({ kind: 'load', files });
+    if ('loaded' in reply) this.loadMs = reply.loaded;
+  }
+
+  /** Read a picture. The worker takes the picture, so do not use it after this call. */
+  async read(image: ImageBitmap, options: OcrOptions = {}): Promise<OcrResult> {
+    const reply = await this.ask({ kind: 'read', image, options }, [image]);
+    if (!('result' in reply)) throw new Error('The text worker gave no result');
+    return reply.result;
+  }
+
+  close(): void {
+    this.worker.terminate();
+    this.fail('The scan is closed');
+  }
+
+  private ask(request: Request, transfer: Transferable[] = []): Promise<OcrReply> {
+    const id = this.nextId++;
+    return new Promise((resolve, reject) => {
+      this.waiting.set(id, { resolve, reject });
+      this.worker.postMessage({ ...request, id }, transfer);
+    });
+  }
+
+  private fail(message: string): void {
+    for (const call of this.waiting.values()) call.reject(new Error(message));
+    this.waiting.clear();
+  }
+}
