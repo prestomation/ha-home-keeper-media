@@ -150,6 +150,24 @@ def test_a_new_home_keeper_gets_each_task():
     ]
 
 
+def test_each_loan_gets_its_step():
+    state = tr.add_copy(linked(lent()), "n5", {}, context("m")).state
+    state = tr.lend(state, "m1", {"party": "Kim", "due": DUE}, context("m2")).state
+    (key,) = [key for key in state["loans"] if key != "n7"]
+    tasks = [task(due="2026-10-30"), task(key, "t2", done=True)]
+    state = tr.remember(state, "tasks", key, {"task_id": "t2", "due": DUE}).state
+    assert plan(state, tasks) == [
+        Step("take", "n7", "t1", "2026-10-30"),
+        Step("return", key),
+    ]
+
+
+def test_an_open_task_that_was_done_before_is_not_done():
+    """Such as after an undo in Home Keeper."""
+    row = task() | {"last_completed": "2026-10-01T10:00:00+00:00"}
+    assert plan(linked(lent()), [row]) == []
+
+
 def test_a_task_without_a_due_field():
     row = task() | {"due": None}
     assert plan(linked(lent()), [row]) == []

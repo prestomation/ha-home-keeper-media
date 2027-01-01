@@ -547,7 +547,7 @@ def test_unwant(state, ctx, before, after):
     for key, data in (("n5", before), ("n7", {})):
         state = tr.set_status(state, key, "alex", {"status": "want"} | data, ctx).state
     later = context("z", now="2026-11-01T00:00:00+00:00")
-    change = tr.unwant(state, ["n5", "n5", "gone"], "alex", later)
+    change = tr.unwant(state, ["gone", "n5", "n5"], "alex", later)
     rows = change.state["statuses"]["alex"]
     assert rows["n7"] == state["statuses"]["alex"]["n7"]
     if after is None:
@@ -690,6 +690,8 @@ def test_a_list_with_a_new_name(state):
     assert fired(change) == [
         ("person_settings_updated", {"person_id": "alex", "changed": ["wishlist_todo"]})
     ]
+    none = tr.rename_list(state | {"local": {}}, "todo.alex", "todo.new").state
+    assert none["people"]["alex"]["wishlist_todo"] == "todo.new"
     same = tr.rename_list(state, "todo.x", "todo.y")
     assert (same.state, same.events) == (state, ())
     assert same.state["local"] is state["local"]

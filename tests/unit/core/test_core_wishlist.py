@@ -153,6 +153,17 @@ def test_2_items_with_1_title_get_their_own_to_do_item():
     ]
 
 
+@pytest.mark.parametrize("first", [None, [OPEN]])
+def test_an_item_with_no_step_stops_no_other_item(first):
+    """The first list is away, or its item is bought."""
+    state = tr.set_person(wished(), "sam", {"wishlist_todo": B}).state
+    state = tr.add_item(state, {"title": "Dusk"}, context("z")).state
+    state = tr.wish(state, "z1", "sam", context(), buy=True).state
+    state = with_link(state, link(bought=first is not None))
+    (step,) = wishlist.plan(state, {A: first, B: []})
+    assert (step.do, step.key) == ("add", "z1")
+
+
 def test_lists_to_read():
     assert wishlist.lists_to_read(small(context())) == []
     assert wishlist.lists_to_read(wished(buy=False)) == []
