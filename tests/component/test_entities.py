@@ -165,3 +165,26 @@ async def test_a_person_comes_and_goes(hass, people, media_entry) -> None:
     await settle(hass)
     entity_id = find(hass, "todo", "kim_up_next")
     assert hass.states.get(entity_id).state == "unavailable"
+
+
+async def test_a_person_who_does_not_share(
+    hass, people, home, alex, call, hass_ws_client, hass_read_only_access_token
+) -> None:
+    await call("set_status", alex, item_id=home["item"], status="want")
+    client = await hass_ws_client(hass, hass_read_only_access_token)
+    message = {
+        "type": "todo/item/list",
+        "entity_id": find(hass, "todo", "alex_up_next"),
+    }
+    for share, count in ((True, 1), (False, 0)):
+        await call("set_person_settings", alex, share_status=share)
+        await client.send_json_auto_id(message)
+        assert len((await client.receive_json())["result"]["items"]) == count
+        for platform, key in (
+            ("sensor", "finished_this_year"),
+            ("sensor", "in_progress"),
+            ("todo", "up_next"),
+        ):
+            shown = hass.states.get(find(hass, platform, f"alex_{key}"))
+            assert (shown.state != "unavailable") is share
+            assert share or "titles" not in shown.attributes

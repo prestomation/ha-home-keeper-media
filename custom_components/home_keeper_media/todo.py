@@ -62,8 +62,13 @@ class UpNextList(PersonEntity, TodoListEntity):
         super().__init__(entry, "up_next", person)
 
     @property
-    def todo_items(self) -> list[TodoItem]:
-        """The items, the oldest wish first."""
+    def todo_items(self) -> list[TodoItem] | None:
+        """The items, the oldest wish first.
+
+        Home Assistant shows them to each user, also while the entity is unavailable.
+        """
+        if not self.available:
+            return None
         return [
             TodoItem(
                 uid=item["id"],

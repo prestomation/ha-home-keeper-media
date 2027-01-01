@@ -27,7 +27,7 @@ from homeassistant.config_entries import (
     ConfigEntryState,
     ConfigFlow,
 )
-from homeassistant.core import SupportsResponse
+from homeassistant.core import SupportsResponse, callback
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.loader import IntegrationNotFound
@@ -359,7 +359,7 @@ async def test_an_import_that_adds_nothing_ends(hass, library, home, media) -> N
 
 async def test_the_books_on_a_shelf(hass, shared, home, media, call) -> None:
     told = []
-    async_dispatcher_connect(hass, SIGNAL_BOOKS, lambda: told.append(1))
+    async_dispatcher_connect(hass, SIGNAL_BOOKS, callback(lambda: told.append(1)))
     shelf = shared.rooms[0]["bookcases"][0]["shelves"][0]
     assert "library_books" not in str(await call("list_places"))
     shelf["books"] = 4

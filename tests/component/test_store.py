@@ -11,7 +11,7 @@ import pytest
 from conftest import settle
 from ha_harness import MockConfigEntry, async_capture_events
 from homeassistant.config_entries import ConfigEntryState
-from homeassistant.core import Context
+from homeassistant.core import Context, callback
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.util.file import WriteError
@@ -30,7 +30,7 @@ async def test_a_change_is_saved_then_fired(hass, hass_storage, media, call) -> 
     async_dispatcher_connect(
         hass,
         SIGNAL_CHANGED,
-        lambda _: on_disk.append(len(hass_storage[DOMAIN]["data"]["items"])),
+        callback(lambda _: on_disk.append(len(hass_storage[DOMAIN]["data"]["items"]))),
     )
     context = Context()
     await hass.services.async_call(
@@ -53,7 +53,9 @@ async def test_the_document_is_there_after_a_reload(hass, media_entry, home) -> 
 
 async def test_a_call_that_changes_nothing_saves_nothing(hass, media, home, call):
     seen = []
-    async_dispatcher_connect(hass, SIGNAL_CHANGED, seen.append)
+    async_dispatcher_connect(
+        hass, SIGNAL_CHANGED, callback(lambda change: seen.append(change))
+    )
     with patch("homeassistant.helpers.storage.Store.async_save") as save:
         await call("update_item", item_id=home["item"], title="Night Ferry")
         await call("move_copy", copy_id=home["copy"], shelf_id=home["shelf"])

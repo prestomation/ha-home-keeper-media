@@ -5,8 +5,8 @@ summary: What an admin and a user who is not an admin can do with Home Keeper Me
 
 # Security model
 
-An admin takes care of the library, from the rooms to the loans and the wishlist. Each signed-in user
-keeps the status of their own person. The tables below say what that user can read.
+An admin takes care of the library, from the rooms to the loans and the wishlist. Each signed-in
+user keeps the status of their own person. The tables below say what that user can read.
 
 ## Who calls
 
