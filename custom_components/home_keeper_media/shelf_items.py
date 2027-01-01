@@ -1,7 +1,8 @@
 """Tells Home Keeper Library how many items are on each of its shelves.
 
 The library shows the number, and it asks before it deletes a shelf with items. It reads
-the counts when it needs them. ``docs/INTEGRATING.md`` of the library has the contract.
+the counts when it needs them. Its page "Integrate with Home Keeper Library" has the
+contract.
 """
 
 from __future__ import annotations

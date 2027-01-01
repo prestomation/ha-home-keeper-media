@@ -1,9 +1,9 @@
 """A small fake of Home Keeper for the component tier: a config entry and the tasks.
 
-It has the service names, the fields and the events of ``docs/INTEGRATING.md`` of Home
-Keeper, and it keeps the tasks in memory. The real Home Keeper has its own storage,
-frontend and entity platforms, which make each test slower. The Docker tier runs the
-integration beside the real one.
+It has the service names, the fields and the events that Home Keeper documents, and it
+keeps the tasks in memory. The real Home Keeper has its own storage, frontend and entity
+platforms, which make each test slower. The Docker tier runs the integration beside the
+real one.
 """
 
 from __future__ import annotations

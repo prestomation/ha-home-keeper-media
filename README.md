@@ -12,13 +12,15 @@ Home Keeper first.**
 
 ## State
 
-Version 0.1.0 is in development. The integration now connects to Home Keeper. A repair issue shows
-the next step if Home Keeper is later removed or disabled. The library comes in the next betas, in
-this order:
+Version 0.1.0 is in development. The library works through services, sensors and to-do lists now:
 
-1. Movies, with their rooms, shelves, loans and the status of each person.
-2. Other media, where you type what it is, such as "Vinyl" or "Board game".
-3. Video games and music, each with its own search.
+- Movies, and other media where you type what it is, such as "Vinyl" or "Board game".
+- Rooms, bookcases and shelves, and the place of each copy.
+- Loans, with a task in Home Keeper for each due date.
+- The status and the wishlist of each person.
+
+The tab and the card come in the next betas. Video games and music come later, each with its own
+search.
 
 The rooms and shelves are shared with
 [Home Keeper Library](https://github.com/prestomation/ha-home-keeper-library) when both are
@@ -35,6 +37,8 @@ installed.
 ## Develop
 
 - [Project intent](docs/INTENT.md): what we build, and why.
+- [Services and entities](docs/INTEGRATING.md), [events](docs/EVENTS.md) and
+  [security](docs/SECURITY.md).
 - [Development](docs/DEVELOPING.md): the tests and the automated checks.
 - [Ideas](IDEAS.md): what is not built.
 - [Release notes](CHANGELOG.md).

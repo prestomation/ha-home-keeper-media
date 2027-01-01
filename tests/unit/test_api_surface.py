@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 import surface_scan as scan
 
@@ -30,6 +32,9 @@ def test_every_websocket_command_is_declared() -> None:
     assert sorted(found + twins) == sorted(_names(api_surface.WEBSOCKET_COMMANDS))
 
 
+@pytest.mark.skipif(
+    "mutants" in Path(__file__).parts, reason="mutmut rewrites the source of the core"
+)
 def test_every_event_is_declared() -> None:
     assert {name for source in scan.sources() for name in scan.events(source)} == set()
     found = {name for source in scan.sources() for name in scan.core_events(source)}

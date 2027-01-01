@@ -17,6 +17,8 @@ import json
 import re
 from pathlib import Path
 
+import pytest
+
 _COMPONENT = (
     Path(__file__).resolve().parents[2] / "custom_components" / "home_keeper_media"
 )
@@ -98,6 +100,9 @@ def _media_errors() -> list[tuple[str, set[str]]]:
     return found
 
 
+@pytest.mark.skipif(
+    "mutants" in Path(__file__).parts, reason="mutmut rewrites the source of the core"
+)
 def test_each_media_error_has_a_text_with_its_placeholders() -> None:
     texts = json.loads((_COMPONENT / "strings.json").read_text(encoding="utf-8"))[
         "exceptions"
@@ -110,6 +115,9 @@ def test_each_media_error_has_a_text_with_its_placeholders() -> None:
         assert set(re.findall(r"{(\w+)}", texts[key]["message"])) == names, key
 
 
+@pytest.mark.skipif(
+    "mutants" in Path(__file__).parts, reason="mutmut rewrites the source of the core"
+)
 def test_each_text_has_a_use() -> None:
     source = "".join(p.read_text(encoding="utf-8") for p in _COMPONENT.rglob("*.py"))
     used = {key for key, _ in _media_errors()}

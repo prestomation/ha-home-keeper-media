@@ -10,8 +10,6 @@ docs in `docs/design/` describe what is built.
 
 ## Planned for the first version
 
-- **Store, services and events.** Each action of the core as a service, with an event for each
-  change.
 - **Media tab and card.** The tab at `/home-keeper/media` in the panel of Home Keeper. The
   frontend guardrails come with it. [DEVELOPING.md](docs/DEVELOPING.md#with-the-frontend) lists
   them.
@@ -29,10 +27,20 @@ docs in `docs/design/` describe what is built.
 
 ## Shared with Home Keeper Library
 
+- **Titles on a shared shelf.** The shelf list shows the titles of the other integration too, in the
+  order on the shelf.
 - **Shared frontend package.** The tab and the card of both integrations have the same rooms,
   shelves, loans and covers. Put these parts in 1 package that both use.
 - **Shared guardrails.** The scripts in `ci/` are copies from Home Keeper. Move them to 1 place
   that each repository calls.
+
+## Services and links
+
+- **Media in the Home Keeper export.** Register at Home Keeper as a companion, so its export and
+  import have the media too.
+- **Overdue event.** An event on the day after the due date of a loan. The task in Home Keeper and
+  the sensor show it now.
+- **New name in the other lists.** A new title of an item changes its task and its to-do item.
 
 ## Tests
 

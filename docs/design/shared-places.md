@@ -3,8 +3,10 @@ title: Shared places
 summary: How Home Keeper Media and Home Keeper Library use 1 set of rooms, bookcases and shelves, and what happens when the library comes or goes.
 implements:
   - custom_components/home_keeper_media/core/places.py
+  - custom_components/home_keeper_media/library.py
+  - custom_components/home_keeper_media/shelf_items.py
 related: [architecture, core]
-source_hash: 51b1f509e356
+source_hash: 041510d957ed
 ---
 
 # Shared places
@@ -50,6 +52,23 @@ from, or nothing. `places.next_step` gives the next step:
   next step is then a merge, which sends the place to the library.
 - **Wait.** The copy stays. `transitions.py` refuses a change of a place while `shelf_owner` is set,
   because the library makes that change.
+- **Change a place here.** The core checks the call first, because only it knows the copies. Then
+  the place service sends the same call to the library, with the user of the caller, and reads the
+  places again. An error of the library goes to the caller. While the library loads, the call
+  fails with `places_shared`.
+
+`library.LibraryLink` does the steps. It listens to the config entries and to the events of the
+library. A pass starts 1 second after a change, and after the setup, so the order of the start
+does not matter. The library has 60 seconds for an answer. After a failure the document stays as
+it is, the log has 1 warning, and the next pass comes 60 seconds later. The events of our own
+import give 1 more read. That read finds equal places, so the loop ends.
+
+**Books and items on 1 shelf.** `shelf_items.py` registers at the library with the number of
+different items on each shelf and the page that lists them. It tells the library 1 time about many
+changes. The library then shows the number, and it asks before it deletes such a shelf. In the
+other direction, `list_locations` has the number of books on each shelf. `LibraryLink.books` keeps
+it in memory. The places in a reply have it as `library_books`, and the open tabs read again after
+a change. A library without these parts gives no number.
 
 The library joins 2 places with the same name in an import. `places.plan_merge` thus gives a number
 to a missing place when its name is in use beside it, such as "Shelf 1 (2)". For the library, all
@@ -67,6 +86,8 @@ empty, and a mirror of it would take each shelf away. The merge sends the shelve
   removes and replaces, in a random sequence with all other changes.
 - `tests/contract/test_library_import.py` does the merge with the real import code of the library.
   CI runs it for the newest `main` and for the newest release of the library.
+- `tests/component/test_library_link.py` has a library that is slow, fails or goes away.
+- `tests/component/with_library/` has the flows with the real library.
 
 ## Trade-offs
 
@@ -82,3 +103,5 @@ empty, and a mirror of it would take each shelf away. The merge sends the shelve
 
 - The field `shelf_owner` in the document.
 - The use of `list_locations` and `import_data` of the library, and of its location ids.
+- The field `library_books` in a reply, and the page `/home-keeper/media/items;shelf=<id>` that the
+  library links to.

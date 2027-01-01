@@ -1,0 +1,79 @@
+---
+title: Security model
+summary: What an admin and a user who is not an admin can do with Home Keeper Media, and what each reply hides.
+---
+
+# Security model
+
+An admin takes care of the library, from the rooms to the loans and the wishlist. Each signed-in user
+keeps the status of their own person. The tables below say what that user can read.
+
+## Who calls
+
+The person of a caller is the `person` of Home Assistant with that user. A user with no person can
+read the library. A call that is for a person then needs `person_id`, or it fails with `no_person`.
+
+A call with no user comes from an automation. Home Assistant trusts it, and so does this
+integration.
+
+## Services
+
+A user without the access gets `Unauthorized`.
+
+| Service | Access | Why |
+|---|---|---|
+| `add_room`, `update_room`, `delete_room` | Admin | They change the home for all users. |
+| `add_bookcase`, `update_bookcase`, `delete_bookcase` | Admin | They change the home for all users. |
+| `add_shelf`, `update_shelf`, `delete_shelf` | Admin | They change the home for all users. |
+| `add_item`, `update_item`, `delete_item` | Admin | They change the library for all users. |
+| `add_copy`, `update_copy`, `move_copy`, `delete_copy` | Admin | They change the library for all users. |
+| `lend_copy`, `borrow_item`, `return_loan`, `update_loan`, `delete_loan` | Admin | They write a task in Home Keeper, and have the name of a person outside the home. |
+| `add_to_wishlist`, `remove_from_wishlist` | Admin | They can write to the to-do list of a person. |
+| `export_data`, `import_data` | Admin | They read or write the full library. |
+| `set_status`, `clear_status` | Open, for the own person | An admin can name each person. |
+| `set_person_settings` | Open, for the own person | Only an admin can set `wishlist_todo`, because titles go to that list. |
+| `list_items`, `get_item`, `list_places`, `list_loans`, `list_people` | Open | The reply hides the fields below. |
+
+## Websocket commands
+
+| Command | Access |
+|---|---|
+| `home_keeper_media/<service>` | The same as the service with that name |
+| `home_keeper_media/get_state` | Open. The reply hides the fields below. |
+| `home_keeper_media/subscribe` | Open. It sends only the word `changed`. |
+| `home_keeper_media/list_todo_entities` | Admin, because it shows the to-do lists of the home. |
+
+## What a reply hides
+
+| Record | Hidden from a user who is not an admin |
+|---|---|
+| Copy | `price`, `value`, `acquired_from` |
+| Loan | `party` |
+| Settings of another person | `wishlist_todo` |
+| Status of another person | All of it, if that person does not share their status |
+
+**`private_notes` go only to their person.** An admin does not get them either, also not in an
+export. The notes of an item and of a copy are for all users.
+
+## Entities
+
+Home Assistant shows each entity to each user, and each user can call the `todo` services. So:
+
+- The list "Up next" of a person takes a change only from that person, from an admin or from an
+  automation. Another user gets the error `todo_not_allowed`.
+- If a person does not share their status, the 3 entities of that person are unavailable and have
+  no data.
+- A user can add a title to their own list "Up next". If the library has no item with that title,
+  this adds the item.
+
+## Events
+
+The events have only ids, the kind of an item and the names of the changed fields. Home Assistant
+lets only an admin subscribe to them over the websocket API.
+
+## Other programs
+
+- The loan tasks in Home Keeper have the title of the item and the name of the other person. Each
+  user who can see the tasks of Home Keeper can read them.
+- Home Keeper Library gets the number of items on each shelf, and no title.
+- The diagnostics file has numbers only.

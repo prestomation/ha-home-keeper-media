@@ -10,8 +10,8 @@ implements:
   - custom_components/home_keeper_media/core/document.py
   - custom_components/home_keeper_media/core/transfer.py
   - custom_components/home_keeper_media/core/lookup.py
-related: [architecture, shared-places]
-source_hash: 3fad143202d9
+related: [architecture, shared-places, store-and-services]
+source_hash: 32da1102b3c8
 ---
 
 # Pure core
@@ -50,7 +50,7 @@ a field with no new `format`. An id is 32 hexadecimal digits, which
 
 `local` has what only this installation knows, in 1 map for each purpose: `tasks`, `todo` and
 `lookup`. When a change removes such a row, it is in `transitions.Change.dropped`. The caller then
-removes the task or the to-do item itself.
+removes the task or the to-do item itself. `transitions.remember` writes a row, with no event.
 
 **Item.** The general fields are the title, the creators, the year, the barcode, the description,
 the genres, the tags, the notes and `refs`. `refs` has the id of the item at each source of titles.
@@ -66,7 +66,11 @@ no shelf and stays at home.
 **Transition.** Each function in `transitions.py` takes the document and returns a
 `transitions.Change`: a new document, the record and the events. The new document shares each
 untouched section with the old one. An error comes before any change, so a refused call leaves the
-document as it was. `transitions.Context` gives the time, the date and the ids.
+document as it was. `transitions.Context` gives the time, the date and the ids. `Change.then` joins
+2 transitions to 1 change, such as a new item with its copy.
+
+**Lists.** `rules.copies_by_item` and `rules.open_loans` read a section 1 time. A caller that shows
+many items gives this index to `rules.where_is`.
 
 **Export and import.** `transfer.build_export` gives lists of records with the fields that this
 version knows. It leaves out `local` and `shelf_owner`, which are for 1 installation, and the

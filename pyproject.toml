@@ -39,6 +39,7 @@ also_copy = [
     ".github/workflows",
     "CHANGELOG.md",
     "README.md",
+    "docs",
     "hacs.json",
     "pyproject.toml",
     "tests/unit",
