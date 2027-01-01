@@ -80,6 +80,36 @@ class Client:
                     assert reply["success"], reply
                     return reply["result"]
 
+    def call(self, domain: str, service: str, **data: Any) -> Any:
+        """Call a service and return its reply."""
+        path = f"/api/services/{domain}/{service}?return_response"
+        reply = self.post(path, data)
+        if reply.status_code == 400 and "return_response" in reply.text:
+            reply = self.post(path.partition("?")[0], data)
+            reply.raise_for_status()
+            return None
+        assert reply.status_code == 200, f"{domain}.{service}: {reply.text}"
+        return reply.json()["service_response"]
+
+    def media(self, service: str, **data: Any) -> Any:
+        """Call a service of this integration."""
+        return self.call(DOMAIN, service, **data)
+
+    def state(self, entity_id: str) -> dict[str, Any]:
+        """The state of an entity."""
+        reply = self.get(f"/api/states/{entity_id}")
+        reply.raise_for_status()
+        return dict(reply.json())
+
+    def entity_id(self, unique_id: str) -> str:
+        """The entity of this integration with a unique id that ends so."""
+        (found,) = [
+            row["entity_id"]
+            for row in self.ws("config/entity_registry/list")
+            if row["platform"] == DOMAIN and row["unique_id"].endswith(unique_id)
+        ]
+        return str(found)
+
     def entries(self) -> dict[str, dict[str, Any]]:
         """The config entries by id."""
         reply = self.get("/api/config/config_entries/entry")

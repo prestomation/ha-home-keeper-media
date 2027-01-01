@@ -77,6 +77,130 @@
         "entry_reloads",
         "issue_changes"
       ]
+    },
+    "add_places": {
+      "budget": {
+        "logbook_rows": 0,
+        "unavailable_flips": 0,
+        "events": 4,
+        "storage_writes": 4,
+        "entry_reloads": 0,
+        "issue_changes": 0
+      }
+    },
+    "add_item_with_a_copy": {
+      "budget": {
+        "logbook_rows": 0,
+        "unavailable_flips": 0,
+        "events": 2,
+        "storage_writes": 1,
+        "entry_reloads": 0,
+        "issue_changes": 0
+      }
+    },
+    "reads": {
+      "budget": {
+        "logbook_rows": 0,
+        "unavailable_flips": 0,
+        "events": 0,
+        "storage_writes": 0,
+        "entry_reloads": 0,
+        "issue_changes": 0
+      },
+      "pinned": [
+        "logbook_rows",
+        "unavailable_flips",
+        "events",
+        "storage_writes",
+        "entry_reloads",
+        "issue_changes"
+      ]
+    },
+    "same_data_again": {
+      "budget": {
+        "logbook_rows": 0,
+        "unavailable_flips": 0,
+        "events": 0,
+        "storage_writes": 0,
+        "entry_reloads": 0,
+        "issue_changes": 0
+      },
+      "pinned": [
+        "logbook_rows",
+        "unavailable_flips",
+        "events",
+        "storage_writes",
+        "entry_reloads",
+        "issue_changes"
+      ]
+    },
+    "set_status": {
+      "budget": {
+        "logbook_rows": 2,
+        "unavailable_flips": 0,
+        "events": 3,
+        "storage_writes": 3,
+        "entry_reloads": 0,
+        "issue_changes": 0
+      }
+    },
+    "loan_with_a_task": {
+      "budget": {
+        "logbook_rows": 0,
+        "unavailable_flips": 0,
+        "events": 1,
+        "storage_writes": 2,
+        "entry_reloads": 0,
+        "issue_changes": 0
+      }
+    },
+    "return_a_loan": {
+      "budget": {
+        "logbook_rows": 0,
+        "unavailable_flips": 0,
+        "events": 1,
+        "storage_writes": 2,
+        "entry_reloads": 0,
+        "issue_changes": 0
+      }
+    },
+    "wishlist_to_do_item": {
+      "budget": {
+        "logbook_rows": 0,
+        "unavailable_flips": 0,
+        "events": 1,
+        "storage_writes": 3,
+        "entry_reloads": 0,
+        "issue_changes": 0
+      }
+    },
+    "idle_with_data": {
+      "budget": {
+        "logbook_rows": 0,
+        "unavailable_flips": 0,
+        "events": 0,
+        "storage_writes": 0,
+        "entry_reloads": 0,
+        "issue_changes": 0
+      },
+      "pinned": [
+        "logbook_rows",
+        "unavailable_flips",
+        "events",
+        "storage_writes",
+        "entry_reloads",
+        "issue_changes"
+      ]
+    },
+    "entry_reload": {
+      "budget": {
+        "logbook_rows": 2,
+        "unavailable_flips": 12,
+        "events": 0,
+        "storage_writes": 0,
+        "entry_reloads": 1,
+        "issue_changes": 0
+      }
     }
   }
 }

@@ -19,6 +19,7 @@ from typing import Any
 from conftest import HA_URL, Baseline, HomeAssistantClient, check, measure
 
 HOME_KEEPER_ENTRY = "home_keeper_test_entry"
+MEDIA_ENTRY = "home_keeper_media_test_entry"
 
 
 def _run(
@@ -46,6 +47,129 @@ def test_home_keeper_reload(ha: HomeAssistantClient, baseline: Baseline) -> None
         "home_keeper_reload",
         lambda: ha.call(
             "homeassistant", "reload_config_entry", {"entry_id": HOME_KEEPER_ENTRY}
+        ),
+    )
+
+
+def _media(ha: HomeAssistantClient, service: str, **data: Any) -> Any:
+    return ha.call("home_keeper_media", service, data)
+
+
+def _home(ha: HomeAssistantClient) -> dict[str, Any]:
+    """What the scenarios before made, as ``get_state`` shows it."""
+    return dict(ha.ws({"type": "home_keeper_media/get_state"}))
+
+
+def _item(ha: HomeAssistantClient) -> dict[str, Any]:
+    return dict(_home(ha)["items"][0])
+
+
+def test_add_places(ha: HomeAssistantClient, baseline: Baseline) -> None:
+    def add() -> None:
+        room = _media(ha, "add_room", name="Den")["room"]["id"]
+        case = _media(ha, "add_bookcase", room_id=room, name="Case")["bookcase"]["id"]
+        for name in ("Top", "Low"):
+            _media(ha, "add_shelf", bookcase_id=case, name=name)
+
+    _run(ha, baseline, "add_places", add)
+
+
+def test_add_item_with_a_copy(ha: HomeAssistantClient, baseline: Baseline) -> None:
+    shelf = _home(ha)["places"]["rooms"][0]["bookcases"][0]["shelves"][0]["id"]
+    _run(
+        ha,
+        baseline,
+        "add_item_with_a_copy",
+        lambda: _media(ha, "add_item", title="Night Ferry", copy={"shelf_id": shelf}),
+    )
+
+
+def test_reads(ha: HomeAssistantClient, baseline: Baseline) -> None:
+    def read() -> None:
+        item_id = _item(ha)["id"]
+        for service in ("list_items", "list_places", "list_loans", "list_people"):
+            _media(ha, service)
+        _media(ha, "get_item", item_id=item_id)
+        _media(ha, "export_data")
+
+    _run(ha, baseline, "reads", read)
+
+
+def test_same_data_again(ha: HomeAssistantClient, baseline: Baseline) -> None:
+    item = _item(ha)
+    copy = item["copies"][0]
+
+    def again() -> None:
+        _media(ha, "update_item", item_id=item["id"], title=item["title"])
+        _media(ha, "update_copy", copy_id=copy["id"], format=copy["format"])
+        _media(ha, "move_copy", copy_id=copy["id"], shelf_id=copy["shelf_id"])
+        _media(ha, "import_data", document=_media(ha, "export_data"))
+
+    _run(ha, baseline, "same_data_again", again)
+
+
+def test_set_status(ha: HomeAssistantClient, baseline: Baseline) -> None:
+    person = _home(ha)["people"][0]["person_id"]
+    data = {"item_id": _item(ha)["id"], "person_id": person}
+
+    def change() -> None:
+        for status in ("want", "started", "done"):
+            _media(ha, "set_status", **data, status=status)
+
+    _run(ha, baseline, "set_status", change)
+
+
+def test_loan_with_a_task(ha: HomeAssistantClient, baseline: Baseline) -> None:
+    # 2 writes: the loan, and the link to its task.
+    data = {"copy_id": _item(ha)["copies"][0]["id"], "due": "2035-05-01"}
+    _run(
+        ha,
+        baseline,
+        "loan_with_a_task",
+        lambda: _media(ha, "lend_copy", **data, party="Robin"),
+    )
+
+
+def test_return_a_loan(ha: HomeAssistantClient, baseline: Baseline) -> None:
+    loan = _home(ha)["loans"][0]["id"]
+    _run(ha, baseline, "return_a_loan", lambda: _media(ha, "return_loan", loan_id=loan))
+
+
+def test_wishlist_to_do_item(ha: HomeAssistantClient, baseline: Baseline) -> None:
+    ha.call("hkm_noise_probe", "reset")
+    person = _home(ha)["people"][0]["person_id"]
+    flow = ha.http.post(
+        f"{HA_URL}/api/config/config_entries/flow",
+        json={"handler": "local_todo"},
+        timeout=30,
+    ).json()["flow_id"]
+    ha.http.post(
+        f"{HA_URL}/api/config/config_entries/flow/{flow}",
+        json={"todo_list_name": "Shop"},
+        timeout=30,
+    ).raise_for_status()
+    _media(ha, "set_person_settings", person_id=person, wishlist_todo="todo.shop")
+    item = _media(ha, "add_item", title="Dusk")["item"]["id"]
+    ha.settle()
+    _run(
+        ha,
+        baseline,
+        "wishlist_to_do_item",
+        lambda: _media(ha, "add_to_wishlist", item_id=item, person_id=person, buy=True),
+    )
+
+
+def test_idle_with_data(ha: HomeAssistantClient, baseline: Baseline) -> None:
+    _run(ha, baseline, "idle_with_data", lambda: time.sleep(20))
+
+
+def test_entry_reload(ha: HomeAssistantClient, baseline: Baseline) -> None:
+    _run(
+        ha,
+        baseline,
+        "entry_reload",
+        lambda: ha.call(
+            "homeassistant", "reload_config_entry", {"entry_id": MEDIA_ENTRY}
         ),
     )
 

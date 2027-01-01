@@ -72,6 +72,8 @@ def test_the_entry_survives_the_update(tmp_path: Path) -> None:
     shutil.copytree(FIXTURE, config)
     with _home_assistant(config, _oldest()) as ha:
         old = _check(ha)
+        item = ha.media("add_item", title="Night Ferry", copy={"format": "dvd"})["item"]
     with _home_assistant(config, os.environ.get("HA_TAG", "stable")) as ha:
         new = _check(ha)
+        assert ha.media("get_item", item_id=item["id"])["item"]["copies"]
     assert old == _oldest() and new != old
