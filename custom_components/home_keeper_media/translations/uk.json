@@ -7,14 +7,14 @@
       }
     },
     "abort": {
-      "home_keeper_missing": "Для Home Keeper Media потрібен Home Keeper. Установіть Home Keeper, перезапустіть Home Assistant і знову додайте Home Keeper Media. Кроки встановлення: {url}",
+      "home_keeper_missing": "Для Home Keeper Media потрібен Home Keeper. Встановіть Home Keeper, перезапустіть Home Assistant і знову додайте Home Keeper Media. Кроки встановлення: {url}",
       "home_keeper_not_set_up": "Спочатку додайте інтеграцію Home Keeper."
     }
   },
   "issues": {
     "home_keeper_missing": {
       "title": "Home Keeper не встановлено",
-      "description": "Для Home Keeper Media потрібен Home Keeper. Установіть Home Keeper і перезапустіть Home Assistant. Кроки встановлення: {url}"
+      "description": "Для Home Keeper Media потрібен Home Keeper. Встановіть Home Keeper і перезапустіть Home Assistant. Кроки встановлення: {url}"
     },
     "home_keeper_not_set_up": {
       "title": "Home Keeper не налаштовано",
