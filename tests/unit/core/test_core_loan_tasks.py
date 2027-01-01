@@ -154,8 +154,10 @@ def test_each_loan_gets_its_step():
     state = tr.add_copy(linked(lent()), "n5", {}, context("m")).state
     state = tr.lend(state, "m1", {"party": "Kim", "due": DUE}, context("m2")).state
     (key,) = [key for key in state["loans"] if key != "n7"]
-    tasks = [task(due="2026-10-30"), task(key, "t2", done=True)]
     state = tr.remember(state, "tasks", key, {"task_id": "t2", "due": DUE}).state
+    tasks = [task(due="2026-10-30"), task(key, "t2", due="2026-11-02")]
+    assert [step.loan_id for step in plan(state, tasks)] == ["n7", key]
+    tasks[1] = task(key, "t2", done=True)
     assert plan(state, tasks) == [
         Step("take", "n7", "t1", "2026-10-30"),
         Step("return", key),

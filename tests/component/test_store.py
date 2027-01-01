@@ -228,9 +228,14 @@ async def test_a_store_writes_nothing_after_a_removal(
     await media_entry._async_process_on_unload(hass)
 
 
-async def test_the_first_setup_saves_a_document(hass, hass_storage, media_entry):
+async def test_only_the_first_setup_saves_a_document(
+    hass, hass_storage, media_entry
+) -> None:
     assert hass_storage[DOMAIN]["data"] == empty_state()
     assert media_entry.data == {"has_document": True}
+    with patch.object(Store, "_async_write_data") as write:
+        assert await hass.config_entries.async_reload(media_entry.entry_id)
+    assert not [c for c in write.mock_calls if c.args[0].get("key") == DOMAIN]
 
 
 @pytest.mark.allowed_log("disk full|ready yet", reason="a failed write is the case")
