@@ -795,3 +795,31 @@ def test_an_import_mixes_no_records_and_is_the_same_2_times(files):
         assert (again.created, again.updated) == ({}, {})
         assert problems(again) == problems(result)
         state = result.state
+
+
+def test_a_bookcase_matches_only_in_its_room():
+    """2 rooms can each have a bookcase with the same name."""
+    rooms = [{"id": "a" * 32, "name": "Den"}, {"id": "b" * 32, "name": "Attic"}]
+    cases = [
+        {"id": n * 32, "name": "Case", "room_id": room["id"]}
+        for n, room in zip("cd", rooms, strict=True)
+    ]
+    old = {"format": 1, "rooms": rooms, "bookcases": cases}
+    state = plan(models.empty_state(), old).state
+    new = [case | {"id": n * 32} for n, case in zip("ef", cases, strict=True)]
+    result = plan(state, old | {"bookcases": new})
+    assert result.problems == []
+    assert result.state == state
+
+
+def test_a_person_has_a_status_for_each_item(state):
+    rows = [
+        {"item_id": item, "person_id": "sam", "rating": rating}
+        for item, rating in (("n5", 2), ("n8", 4))
+    ]
+    result = plan(
+        state, {"format": 1, "items": [{"id": "n5"}, {"id": "n8"}]} | {"statuses": rows}
+    )
+    assert result.problems == []
+    saved = result.state["statuses"]["sam"]
+    assert {item: row["rating"] for item, row in saved.items()} == {"n5": 2, "n8": 4}

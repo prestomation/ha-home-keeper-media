@@ -198,3 +198,11 @@ def test_more_damage_is_refused():
 def test_an_older_format_gets_the_new_number(monkeypatch):
     monkeypatch.setattr(document, "FORMAT", 2)
     assert document.load({"format": 1})["format"] == 2
+
+
+def test_a_document_keeps_its_photos():
+    state = small(context())
+    photo = {"id": "p", "file": "p.jpg", "added_at": "2026-01-01T00:00:00+00:00"}
+    state["items"]["n5"]["photos"] = [photo]
+    loaded = document.load(state)
+    assert loaded["items"]["n5"]["photos"] == [photo]
