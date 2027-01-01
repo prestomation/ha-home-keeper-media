@@ -362,7 +362,7 @@
           "description": "Mediets titel."
         },
         "kind": {
-          "name": "Slags",
+          "name": "Type",
           "description": "Mediets type. Brug \"other\" til musik, spil og alt andet."
         },
         "creators": {
@@ -412,8 +412,8 @@
       }
     },
     "update_item": {
-      "name": "Opdater medie",
-      "description": "Ret detaljerne for et medie.",
+      "name": "Ændr medie",
+      "description": "Ændr detaljerne for et medie.",
       "fields": {
         "item_id": {
           "name": "Medie",
@@ -424,7 +424,7 @@
           "description": "Mediets titel."
         },
         "kind": {
-          "name": "Slags",
+          "name": "Type",
           "description": "Mediets type. Brug \"other\" til musik, spil og alt andet."
         },
         "creators": {
@@ -715,7 +715,7 @@
     },
     "add_to_wishlist": {
       "name": "Tilføj til ønskeliste",
-      "description": "Sæt et medie på en persons ønskeliste, eller ret dets post.",
+      "description": "Sæt et medie på en persons ønskeliste, eller ændr dets post.",
       "fields": {
         "item_id": {
           "name": "Medie",
@@ -781,7 +781,7 @@
     },
     "clear_status": {
       "name": "Ryd status",
-      "description": "Slet en persons status, vurdering og noter for et medie. En bruger, der ikke er administrator, kan kun rydde sin egen status.",
+      "description": "Slet en persons status, bedømmelse og noter for et medie. En bruger, der ikke er administrator, kan kun rydde sin egen status.",
       "fields": {
         "item_id": {
           "name": "Medie",
@@ -842,7 +842,7 @@
           "description": "Tekst i titlen, skaberne, genrerne eller mærkerne."
         },
         "kind": {
-          "name": "Slags",
+          "name": "Type",
           "description": "Mediets type. Brug \"other\" til musik, spil og alt andet."
         },
         "barcode": {

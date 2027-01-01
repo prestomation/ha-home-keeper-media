@@ -341,7 +341,7 @@
     },
     "delete_shelf": {
       "name": "Supprimer une étagère",
-      "description": "Supprimer une étagère. Une étagère avec des exemplaires nécessite force.",
+      "description": "Supprimer une étagère. Une étagère avec des exemplaires demande force.",
       "fields": {
         "shelf_id": {
           "name": "Étagère",
@@ -902,7 +902,7 @@
       "description": "Renvoyer les prêts.",
       "fields": {
         "open": {
-          "name": "Ouvert",
+          "name": "En cours",
           "description": "Seulement les prêts en cours, ou seulement les prêts rendus."
         },
         "direction": {

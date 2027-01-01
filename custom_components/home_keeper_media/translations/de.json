@@ -125,7 +125,7 @@
       "message": "Die Person hat keinen Status für dieses Medium."
     },
     "places_shared": {
-      "message": "Home Keeper Library verwaltet die Räume und Regalböden. Versuche es nach deren Start noch einmal."
+      "message": "Home Keeper Library verwaltet die Räume und Regalböden. Versuche es noch einmal, sobald Home Keeper Library gestartet ist."
     },
     "room_not_empty": {
       "message": "Der Raum hat {count} Bücherregale. Verwende force, um sie auch zu löschen."
@@ -742,8 +742,8 @@
       }
     },
     "set_status": {
-      "name": "Status setzen",
-      "description": "Den Status eines Mediums für eine Person setzen. Ein Benutzer ohne Admin-Rechte kann nur den eigenen Status setzen.",
+      "name": "Status festlegen",
+      "description": "Den Status eines Mediums für eine Person festlegen. Ein Benutzer ohne Admin-Rechte kann nur den eigenen Status festlegen.",
       "fields": {
         "item_id": {
           "name": "Medium",

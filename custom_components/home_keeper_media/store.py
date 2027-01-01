@@ -110,6 +110,7 @@ class MediaStore:
         # A change copies only the sections that it writes.
         if all(change.state[name] is self.state.get(name) for name in change.state):
             return
+        self._file.failed = False
         await self._file.async_save(change.state)
         if self._file.failed:
             raise HomeAssistantError(

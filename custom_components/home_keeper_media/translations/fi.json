@@ -359,7 +359,7 @@
       "fields": {
         "title": {
           "name": "Nimeke",
-          "description": "Kohteen nimi."
+          "description": "Kohteen nimeke."
         },
         "kind": {
           "name": "Laji",
@@ -421,7 +421,7 @@
         },
         "title": {
           "name": "Nimeke",
-          "description": "Kohteen nimi."
+          "description": "Kohteen nimeke."
         },
         "kind": {
           "name": "Laji",
@@ -781,7 +781,7 @@
     },
     "clear_status": {
       "name": "Tyhjennä tila",
-      "description": "Poista henkilön tila, arvio ja muistiinpanot kohteelta. Muu kuin ylläpitäjä voi tyhjentää vain oman tilansa.",
+      "description": "Poista henkilön tila, arvosana ja muistiinpanot kohteelta. Muu kuin ylläpitäjä voi tyhjentää vain oman tilansa.",
       "fields": {
         "item_id": {
           "name": "Kohde",
@@ -839,7 +839,7 @@
       "fields": {
         "query": {
           "name": "Haku",
-          "description": "Teksti nimessä, tekijöissä, genreissä tai tunnisteissa."
+          "description": "Teksti nimekkeessä, tekijöissä, genreissä tai tunnisteissa."
         },
         "kind": {
           "name": "Laji",

@@ -412,7 +412,7 @@
       }
     },
     "update_item": {
-      "name": "Uppdatera medium",
+      "name": "Ändra medium",
       "description": "Ändra detaljerna för ett medium.",
       "fields": {
         "item_id": {

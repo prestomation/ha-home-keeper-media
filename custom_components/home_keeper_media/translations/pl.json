@@ -412,7 +412,7 @@
       }
     },
     "update_item": {
-      "name": "Zaktualizuj pozycję",
+      "name": "Zmień pozycję",
       "description": "Zmień szczegóły pozycji.",
       "fields": {
         "item_id": {
@@ -803,7 +803,7 @@
         },
         "share_status": {
           "name": "Udostępniaj status",
-          "description": "Inni użytkownicy widzą stan. Gdy wyłączone, czujniki i lista zadań osoby są niedostępne."
+          "description": "Inni użytkownicy widzą status. Gdy wyłączone, czujniki i lista zadań osoby są niedostępne."
         },
         "yearly_goal": {
           "name": "Cel roczny",

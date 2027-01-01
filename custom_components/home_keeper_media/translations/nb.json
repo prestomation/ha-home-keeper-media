@@ -362,7 +362,7 @@
           "description": "Tittelen på mediet."
         },
         "kind": {
-          "name": "Slag",
+          "name": "Type",
           "description": "Typen til mediet. Bruk «other» for musikk, spill og alt annet."
         },
         "creators": {
@@ -386,7 +386,7 @@
           "description": "Sjangrene til mediet."
         },
         "tags": {
-          "name": "Merker",
+          "name": "Merkelapper",
           "description": "Merkelappene til mediet."
         },
         "notes": {
@@ -412,7 +412,7 @@
       }
     },
     "update_item": {
-      "name": "Oppdater medium",
+      "name": "Endre medium",
       "description": "Endre detaljene til et medium.",
       "fields": {
         "item_id": {
@@ -424,7 +424,7 @@
           "description": "Tittelen på mediet."
         },
         "kind": {
-          "name": "Slag",
+          "name": "Type",
           "description": "Typen til mediet. Bruk «other» for musikk, spill og alt annet."
         },
         "creators": {
@@ -448,7 +448,7 @@
           "description": "Sjangrene til mediet."
         },
         "tags": {
-          "name": "Merker",
+          "name": "Merkelapper",
           "description": "Merkelappene til mediet."
         },
         "notes": {
@@ -834,7 +834,7 @@
       }
     },
     "list_items": {
-      "name": "List opp medier",
+      "name": "Vis medier",
       "description": "Returner mediene som passer til filtrene.",
       "fields": {
         "query": {
@@ -842,7 +842,7 @@
           "description": "Tekst i tittelen, skaperne, sjangrene eller merkelappene."
         },
         "kind": {
-          "name": "Slag",
+          "name": "Type",
           "description": "Typen til mediet. Bruk «other» for musikk, spill og alt annet."
         },
         "barcode": {
@@ -894,7 +894,7 @@
       }
     },
     "list_places": {
-      "name": "List opp steder",
+      "name": "Vis steder",
       "description": "Returner rommene, bokhyllene og hyllene."
     },
     "list_loans": {

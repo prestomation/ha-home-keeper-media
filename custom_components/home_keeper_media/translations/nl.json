@@ -49,7 +49,7 @@
     "loan_task": {
       "options": {
         "out": "{title} terugkrijgen van {party}",
-        "in": "{title} terugbrengen naar {party}",
+        "in": "{title} teruggeven aan {party}",
         "prompt": "Het voltooien van de taak sluit de uitlening af."
       }
     }
@@ -341,7 +341,7 @@
     },
     "delete_shelf": {
       "name": "Plank verwijderen",
-      "description": "Een plank verwijderen. Een plank met exemplaren vereist force.",
+      "description": "Een plank verwijderen. Een plank met exemplaren heeft force nodig.",
       "fields": {
         "shelf_id": {
           "name": "Plank",
@@ -412,7 +412,7 @@
       }
     },
     "update_item": {
-      "name": "Item bijwerken",
+      "name": "Item wijzigen",
       "description": "De details van een item wijzigen.",
       "fields": {
         "item_id": {

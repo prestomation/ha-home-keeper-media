@@ -56,7 +56,7 @@
   },
   "exceptions": {
     "not_loaded": {
-      "message": "Home Keeper Media não está carregado."
+      "message": "O Home Keeper Media não está carregado."
     },
     "save_failed": {
       "message": "A alteração não foi salva. Veja o registro do Home Assistant."
@@ -125,7 +125,7 @@
       "message": "A pessoa não tem um status para este item."
     },
     "places_shared": {
-      "message": "Home Keeper Library cuida dos cômodos e das prateleiras. Tente de novo depois que ele iniciar."
+      "message": "O Home Keeper Library cuida dos cômodos e das prateleiras. Tente de novo depois que ele iniciar."
     },
     "room_not_empty": {
       "message": "O cômodo tem {count} estantes. Use force para excluí-las também."
@@ -158,13 +158,13 @@
       "message": "O item não está em nenhuma lista de desejos."
     },
     "document_damaged": {
-      "message": "Os dados salvos estão danificados em {section}. O arquivo fica como está. Restaure-o de um backup e recarregue Home Keeper Media."
+      "message": "Os dados salvos estão danificados em {section}. O arquivo fica como está. Restaure-o de um backup e recarregue o Home Keeper Media."
     },
     "document_unknown_kind": {
-      "message": "Os dados salvos têm um item do tipo \"{kind}\". Esta versão conhece: {kinds}. Atualize Home Keeper Media."
+      "message": "Os dados salvos têm um item do tipo \"{kind}\". Esta versão conhece: {kinds}. Atualize o Home Keeper Media."
     },
     "document_newer": {
-      "message": "Os dados salvos têm o formato {format}. Esta versão lê o formato {known} ou inferior. Atualize Home Keeper Media."
+      "message": "Os dados salvos têm o formato {format}. Esta versão lê o formato {known} ou inferior. Atualize o Home Keeper Media."
     },
     "import_damaged": {
       "message": "O documento está danificado em {section}."
@@ -412,7 +412,7 @@
       }
     },
     "update_item": {
-      "name": "Atualizar item",
+      "name": "Alterar item",
       "description": "Alterar os detalhes de um item.",
       "fields": {
         "item_id": {
@@ -821,7 +821,7 @@
     },
     "import_data": {
       "name": "Importar dados",
-      "description": "Importar os dados de uma exportação. Os registros correspondentes são atualizados e todos os outros ficam.",
+      "description": "Importar os dados de uma exportação. Os registros correspondentes são atualizados e todos os outros são mantidos.",
       "fields": {
         "document": {
           "name": "Documento",
@@ -895,11 +895,11 @@
     },
     "list_places": {
       "name": "Listar lugares",
-      "description": "Devolver os cômodos, as estantes e as prateleiras."
+      "description": "Retornar os cômodos, as estantes e as prateleiras."
     },
     "list_loans": {
       "name": "Listar empréstimos",
-      "description": "Devolver os empréstimos.",
+      "description": "Retornar os empréstimos.",
       "fields": {
         "open": {
           "name": "Aberto",

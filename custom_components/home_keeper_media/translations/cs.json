@@ -149,7 +149,7 @@
       "message": "Termín vrácení je před datem začátku."
     },
     "returned_before_start": {
-      "message": "Datum vrácení je před datem zahájení."
+      "message": "Datum vrácení je před datem začátku."
     },
     "loan_already_returned": {
       "message": "Výpůjčka je už vrácená."
@@ -358,7 +358,7 @@
       "description": "Přidat položku. Stejné volání může přidat výtisk na polici.",
       "fields": {
         "title": {
-          "name": "Titul",
+          "name": "Název",
           "description": "Název položky."
         },
         "kind": {
@@ -412,7 +412,7 @@
       }
     },
     "update_item": {
-      "name": "Upravit položku",
+      "name": "Změnit položku",
       "description": "Změnit podrobnosti položky.",
       "fields": {
         "item_id": {
@@ -420,7 +420,7 @@
           "description": "ID položky."
         },
         "title": {
-          "name": "Titul",
+          "name": "Název",
           "description": "Název položky."
         },
         "kind": {
@@ -794,8 +794,8 @@
       }
     },
     "set_person_settings": {
-      "name": "Nastavit nastavení osoby",
-      "description": "Nastavit média osoby. Uživatel, který není správce, může nastavit jen vlastní sdílení a cíl.",
+      "name": "Upravit nastavení osoby",
+      "description": "Upravit nastavení médií osoby. Uživatel, který není správce, může nastavit jen vlastní sdílení a cíl.",
       "fields": {
         "person_id": {
           "name": "Osoba",

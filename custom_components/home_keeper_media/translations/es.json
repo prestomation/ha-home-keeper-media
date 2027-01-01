@@ -233,7 +233,7 @@
         },
         "force": {
           "name": "Forzar",
-          "description": "Eliminar también el contenido. Los ejemplares quedan sin estante."
+          "description": "Borrar también el contenido. Los ejemplares quedan sin estante."
         }
       }
     },
@@ -295,7 +295,7 @@
         },
         "force": {
           "name": "Forzar",
-          "description": "Eliminar también el contenido. Los ejemplares quedan sin estante."
+          "description": "Borrar también el contenido. Los ejemplares quedan sin estante."
         }
       }
     },
@@ -341,7 +341,7 @@
     },
     "delete_shelf": {
       "name": "Borrar estante",
-      "description": "Eliminar un estante. Un estante con ejemplares necesita force.",
+      "description": "Borrar un estante. Un estante con ejemplares necesita force.",
       "fields": {
         "shelf_id": {
           "name": "Estante",
@@ -349,7 +349,7 @@
         },
         "force": {
           "name": "Forzar",
-          "description": "Eliminar también el contenido. Los ejemplares quedan sin estante."
+          "description": "Borrar también el contenido. Los ejemplares quedan sin estante."
         }
       }
     },
@@ -412,7 +412,7 @@
       }
     },
     "update_item": {
-      "name": "Actualizar elemento",
+      "name": "Cambiar elemento",
       "description": "Cambiar los detalles de un elemento.",
       "fields": {
         "item_id": {
@@ -470,8 +470,8 @@
       }
     },
     "delete_item": {
-      "name": "Eliminar elemento",
-      "description": "Eliminar un elemento con sus ejemplares, préstamos y estados.",
+      "name": "Borrar elemento",
+      "description": "Borrar un elemento con sus ejemplares, préstamos y estados.",
       "fields": {
         "item_id": {
           "name": "Elemento",
@@ -587,7 +587,7 @@
     },
     "delete_copy": {
       "name": "Borrar ejemplar",
-      "description": "Eliminar un ejemplar y sus préstamos.",
+      "description": "Borrar un ejemplar y sus préstamos.",
       "fields": {
         "copy_id": {
           "name": "Ejemplar",
@@ -781,7 +781,7 @@
     },
     "clear_status": {
       "name": "Borrar estado",
-      "description": "Eliminar el estado, la valoración y las notas de una persona para un elemento. Un usuario no administrador solo puede borrar su propio estado.",
+      "description": "Borrar el estado, la puntuación y las notas de una persona para un elemento. Un usuario no administrador solo puede borrar su propio estado.",
       "fields": {
         "item_id": {
           "name": "Elemento",
@@ -794,7 +794,7 @@
       }
     },
     "set_person_settings": {
-      "name": "Poner ajustes de persona",
+      "name": "Definir ajustes de persona",
       "description": "Definir los ajustes de medios de una persona. Un usuario no administrador solo puede definir si comparte y su propio objetivo.",
       "fields": {
         "person_id": {
@@ -821,7 +821,7 @@
     },
     "import_data": {
       "name": "Importar datos",
-      "description": "Importar los datos de una exportación. Los registros que coinciden se actualizan y todos los demás se quedan.",
+      "description": "Importar los datos de una exportación. Los registros que coinciden se actualizan y todos los demás se conservan.",
       "fields": {
         "document": {
           "name": "Documento",

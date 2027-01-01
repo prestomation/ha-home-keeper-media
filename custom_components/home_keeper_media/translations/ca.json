@@ -140,7 +140,7 @@
       "message": "Només un exemplar físic pot ser en un prestatge. Canvia el format o treu el prestatge."
     },
     "digital_no_loan": {
-      "message": "Només es pot deixar un exemplar físic."
+      "message": "Només es pot prestar un exemplar físic."
     },
     "copy_already_lent": {
       "message": "L'exemplar està prestat. Retorna primer el préstec."
@@ -233,7 +233,7 @@
         },
         "force": {
           "name": "Força",
-          "description": "Elimina també el contingut. Els exemplars queden sense prestatge."
+          "description": "Esborra també el contingut. Els exemplars queden sense prestatge."
         }
       }
     },
@@ -295,7 +295,7 @@
         },
         "force": {
           "name": "Força",
-          "description": "Elimina també el contingut. Els exemplars queden sense prestatge."
+          "description": "Esborra també el contingut. Els exemplars queden sense prestatge."
         }
       }
     },
@@ -341,7 +341,7 @@
     },
     "delete_shelf": {
       "name": "Esborra un prestatge",
-      "description": "Elimina un prestatge. Un prestatge amb exemplars necessita force.",
+      "description": "Esborra un prestatge. Un prestatge amb exemplars necessita force.",
       "fields": {
         "shelf_id": {
           "name": "Prestatge",
@@ -349,7 +349,7 @@
         },
         "force": {
           "name": "Força",
-          "description": "Elimina també el contingut. Els exemplars queden sense prestatge."
+          "description": "Esborra també el contingut. Els exemplars queden sense prestatge."
         }
       }
     },
@@ -412,7 +412,7 @@
       }
     },
     "update_item": {
-      "name": "Actualitza un element",
+      "name": "Canvia un element",
       "description": "Canvia els detalls d'un element.",
       "fields": {
         "item_id": {
@@ -470,8 +470,8 @@
       }
     },
     "delete_item": {
-      "name": "Elimina un element",
-      "description": "Elimina un element amb els seus exemplars, préstecs i estats.",
+      "name": "Esborra un element",
+      "description": "Esborra un element amb els seus exemplars, préstecs i estats.",
       "fields": {
         "item_id": {
           "name": "Element",
@@ -587,7 +587,7 @@
     },
     "delete_copy": {
       "name": "Esborra un exemplar",
-      "description": "Elimina un exemplar i els seus préstecs.",
+      "description": "Esborra un exemplar i els seus préstecs.",
       "fields": {
         "copy_id": {
           "name": "Exemplar",
@@ -596,7 +596,7 @@
       }
     },
     "lend_copy": {
-      "name": "Deixa un exemplar",
+      "name": "Presta un exemplar",
       "description": "Presta un exemplar a una altra persona.",
       "fields": {
         "copy_id": {
@@ -626,8 +626,8 @@
       }
     },
     "borrow_item": {
-      "name": "Afegeix un element prestat",
-      "description": "Registra un element que una persona ha demanat prestat.",
+      "name": "Afegeix un element manllevat",
+      "description": "Registra un element que una persona ha manllevat.",
       "fields": {
         "item_id": {
           "name": "Element",
@@ -781,7 +781,7 @@
     },
     "clear_status": {
       "name": "Esborra l'estat",
-      "description": "Elimina l'estat, la valoració i les notes d'una persona per a un element. Un usuari no administrador només pot esborrar el seu propi estat.",
+      "description": "Esborra l'estat, la puntuació i les notes d'una persona per a un element. Un usuari no administrador només pot esborrar el seu propi estat.",
       "fields": {
         "item_id": {
           "name": "Element",
@@ -907,7 +907,7 @@
         },
         "direction": {
           "name": "Direcció",
-          "description": "«out» per a un element deixat, «in» per a un element demanat prestat."
+          "description": "«out» per a un element prestat a algú, «in» per a un element manllevat."
         }
       }
     },
