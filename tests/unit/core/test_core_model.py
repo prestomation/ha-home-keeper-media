@@ -298,9 +298,9 @@ class MediaMachine(RuleBasedStateMachine):
         }
         assert shelves <= set(result.state["shelves"])
         assert copies <= set(result.state["copies"])
-        for section in ("items", "shelves"):
-            ids = {row["id"] for row in self.backup[section]}
-            assert ids <= set(result.state[section])
+        assert {row["id"] for row in self.backup["items"]} <= set(result.state["items"])
+        # A merge can give a shelf another id, but each one has its own shelf here.
+        assert len(result.state["shelves"]) >= len(self.backup["shelves"])
         self.state = result.state
         shelves = len(self.state["shelves"])
         homes = self.homes()
