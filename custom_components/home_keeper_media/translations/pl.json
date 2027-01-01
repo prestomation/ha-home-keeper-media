@@ -20,5 +20,900 @@
       "title": "Home Keeper nie jest skonfigurowany",
       "description": "Home Keeper Media wymaga załadowanej integracji Home Keeper. Dodaj lub włącz integrację Home Keeper."
     }
+  },
+  "entity": {
+    "sensor": {
+      "items": {
+        "name": "Pozycje"
+      },
+      "loans_out": {
+        "name": "Wypożyczone"
+      },
+      "loans_overdue": {
+        "name": "Zaległe wypożyczenia"
+      },
+      "finished_this_year": {
+        "name": "{person}: ukończone w tym roku"
+      },
+      "in_progress": {
+        "name": "{person}: w toku"
+      }
+    },
+    "todo": {
+      "up_next": {
+        "name": "{person}: następne"
+      }
+    }
+  },
+  "selector": {
+    "loan_task": {
+      "options": {
+        "out": "Odbierz {title} od {party}",
+        "in": "Oddaj {title}: {party}",
+        "prompt": "Ukończenie zadania zwraca wypożyczenie."
+      }
+    }
+  },
+  "exceptions": {
+    "not_loaded": {
+      "message": "Home Keeper Media nie jest załadowany."
+    },
+    "save_failed": {
+      "message": "Zmiana nie została zapisana. Sprawdź dziennik Home Assistant."
+    },
+    "no_person": {
+      "message": "Z tym użytkownikiem nie jest połączona żadna osoba. Podaj osobę lub połącz osobę z użytkownikiem."
+    },
+    "person_not_found": {
+      "message": "Żadna osoba nie ma ID {id}."
+    },
+    "todo_entity_not_found": {
+      "message": "{entity_id} nie jest listą zadań innej integracji."
+    },
+    "todo_not_allowed": {
+      "message": "Tylko {person} lub administrator może zmienić tę listę zadań."
+    },
+    "invalid_field": {
+      "message": "Wartość {field} jest nieprawidłowa."
+    },
+    "field_required": {
+      "message": "{field} jest wymagane."
+    },
+    "field_too_long": {
+      "message": "{field} jest za długie. Maksimum to {max}."
+    },
+    "out_of_range": {
+      "message": "{field} musi mieć wartość od {low} do {high}."
+    },
+    "invalid_date": {
+      "message": "{field} musi być datą w formacie YYYY-MM-DD."
+    },
+    "invalid_choice": {
+      "message": "{field} musi być jedną z wartości: {options}."
+    },
+    "invalid_barcode": {
+      "message": "Kod kreskowy jest nieprawidłowy. Sprawdź każdą cyfrę."
+    },
+    "unknown_field": {
+      "message": "Nie ma pola {field}."
+    },
+    "unknown_kind": {
+      "message": "Rodzaj „{kind}” jest nieznany. Użyj jednego z: {kinds}."
+    },
+    "room_not_found": {
+      "message": "Żaden pokój nie ma ID {id}."
+    },
+    "bookcase_not_found": {
+      "message": "Żaden regał nie ma ID {id}."
+    },
+    "shelf_not_found": {
+      "message": "Żadna półka nie ma ID {id}."
+    },
+    "item_not_found": {
+      "message": "Żadna pozycja nie ma ID {id}."
+    },
+    "copy_not_found": {
+      "message": "Żaden egzemplarz nie ma ID {id}."
+    },
+    "loan_not_found": {
+      "message": "Żadne wypożyczenie nie ma ID {id}."
+    },
+    "photo_not_found": {
+      "message": "Żadne zdjęcie nie ma ID {id}."
+    },
+    "status_not_found": {
+      "message": "Osoba nie ma statusu dla tej pozycji."
+    },
+    "places_shared": {
+      "message": "Home Keeper Library zarządza pokojami i półkami. Spróbuj ponownie po jego uruchomieniu."
+    },
+    "room_not_empty": {
+      "message": "Pokój ma regały: {count}. Użyj force, aby je też usunąć."
+    },
+    "bookcase_not_empty": {
+      "message": "Regał ma półki: {count}. Użyj force, aby je też usunąć."
+    },
+    "shelf_not_empty": {
+      "message": "Półka ma egzemplarze: {count}. Użyj force, aby zostawić je bez półki."
+    },
+    "digital_no_shelf": {
+      "message": "Tylko fizyczny egzemplarz może być na półce. Zmień format lub usuń półkę."
+    },
+    "digital_no_loan": {
+      "message": "Tylko fizyczny egzemplarz można wypożyczyć."
+    },
+    "copy_already_lent": {
+      "message": "Egzemplarz jest wypożyczony. Najpierw zwróć wypożyczenie."
+    },
+    "due_before_start": {
+      "message": "Termin zwrotu jest przed datą rozpoczęcia."
+    },
+    "returned_before_start": {
+      "message": "Data zwrotu jest przed datą rozpoczęcia."
+    },
+    "loan_already_returned": {
+      "message": "Wypożyczenie jest już zwrócone."
+    },
+    "not_on_wishlist": {
+      "message": "Pozycji nie ma na żadnej liście życzeń."
+    },
+    "document_damaged": {
+      "message": "Zapisane dane są uszkodzone w {section}. Plik pozostaje bez zmian. Przywróć go z kopii zapasowej, a potem przeładuj Home Keeper Media."
+    },
+    "document_unknown_kind": {
+      "message": "Zapisane dane mają pozycję rodzaju „{kind}”. Ta wersja zna: {kinds}. Zaktualizuj Home Keeper Media."
+    },
+    "document_newer": {
+      "message": "Zapisane dane mają format {format}. Ta wersja czyta format {known} lub niższy. Zaktualizuj Home Keeper Media."
+    },
+    "import_damaged": {
+      "message": "Dokument jest uszkodzony w {section}."
+    },
+    "import_newer": {
+      "message": "Dokument ma format {format}. Ta wersja czyta format {known} lub niższy."
+    },
+    "import_double": {
+      "message": "Dokument ma rekord {id} więcej niż 1 raz."
+    },
+    "import_no_record": {
+      "message": "{field} {id} nie ma w dokumencie ani w domu."
+    },
+    "import_other_item": {
+      "message": "Rekord {id} należy do innej pozycji."
+    }
+  },
+  "services": {
+    "add_room": {
+      "name": "Dodaj pokój",
+      "description": "Dodaj pokój.",
+      "fields": {
+        "name": {
+          "name": "Nazwa",
+          "description": "Wyświetlana nazwa."
+        },
+        "area_id": {
+          "name": "Obszar",
+          "description": "Obszar Home Assistant pokoju."
+        },
+        "order": {
+          "name": "Kolejność",
+          "description": "Pozycja sortowania. Niższa jest pierwsza."
+        }
+      }
+    },
+    "update_room": {
+      "name": "Zmień pokój",
+      "description": "Zmień pokój.",
+      "fields": {
+        "room_id": {
+          "name": "Pokój",
+          "description": "ID pokoju."
+        },
+        "name": {
+          "name": "Nazwa",
+          "description": "Wyświetlana nazwa."
+        },
+        "area_id": {
+          "name": "Obszar",
+          "description": "Obszar Home Assistant pokoju."
+        },
+        "order": {
+          "name": "Kolejność",
+          "description": "Pozycja sortowania. Niższa jest pierwsza."
+        }
+      }
+    },
+    "delete_room": {
+      "name": "Usuń pokój",
+      "description": "Usuń pokój. Pokój z regałami wymaga force.",
+      "fields": {
+        "room_id": {
+          "name": "Pokój",
+          "description": "ID pokoju."
+        },
+        "force": {
+          "name": "Wymuś",
+          "description": "Usuń też zawartość. Egzemplarze zostają bez półki."
+        }
+      }
+    },
+    "add_bookcase": {
+      "name": "Dodaj regał",
+      "description": "Dodaj regał do pokoju.",
+      "fields": {
+        "room_id": {
+          "name": "Pokój",
+          "description": "ID pokoju."
+        },
+        "name": {
+          "name": "Nazwa",
+          "description": "Wyświetlana nazwa."
+        },
+        "note": {
+          "name": "Notatka",
+          "description": "Krótka notatka."
+        },
+        "order": {
+          "name": "Kolejność",
+          "description": "Pozycja sortowania. Niższa jest pierwsza."
+        }
+      }
+    },
+    "update_bookcase": {
+      "name": "Zmień regał",
+      "description": "Zmień regał lub przenieś go do innego pokoju.",
+      "fields": {
+        "bookcase_id": {
+          "name": "Regał",
+          "description": "ID regału."
+        },
+        "room_id": {
+          "name": "Pokój",
+          "description": "ID pokoju."
+        },
+        "name": {
+          "name": "Nazwa",
+          "description": "Wyświetlana nazwa."
+        },
+        "note": {
+          "name": "Notatka",
+          "description": "Krótka notatka."
+        },
+        "order": {
+          "name": "Kolejność",
+          "description": "Pozycja sortowania. Niższa jest pierwsza."
+        }
+      }
+    },
+    "delete_bookcase": {
+      "name": "Usuń regał",
+      "description": "Usuń regał. Regał z półkami wymaga force.",
+      "fields": {
+        "bookcase_id": {
+          "name": "Regał",
+          "description": "ID regału."
+        },
+        "force": {
+          "name": "Wymuś",
+          "description": "Usuń też zawartość. Egzemplarze zostają bez półki."
+        }
+      }
+    },
+    "add_shelf": {
+      "name": "Dodaj półkę",
+      "description": "Dodaj półkę do regału.",
+      "fields": {
+        "bookcase_id": {
+          "name": "Regał",
+          "description": "ID regału."
+        },
+        "name": {
+          "name": "Nazwa",
+          "description": "Wyświetlana nazwa."
+        },
+        "order": {
+          "name": "Kolejność",
+          "description": "Pozycja sortowania. Niższa jest pierwsza."
+        }
+      }
+    },
+    "update_shelf": {
+      "name": "Zmień półkę",
+      "description": "Zmień półkę lub przenieś ją do innego regału.",
+      "fields": {
+        "shelf_id": {
+          "name": "Półka",
+          "description": "ID półki."
+        },
+        "bookcase_id": {
+          "name": "Regał",
+          "description": "ID regału."
+        },
+        "name": {
+          "name": "Nazwa",
+          "description": "Wyświetlana nazwa."
+        },
+        "order": {
+          "name": "Kolejność",
+          "description": "Pozycja sortowania. Niższa jest pierwsza."
+        }
+      }
+    },
+    "delete_shelf": {
+      "name": "Usuń półkę",
+      "description": "Usuń półkę. Półka z egzemplarzami wymaga force.",
+      "fields": {
+        "shelf_id": {
+          "name": "Półka",
+          "description": "ID półki."
+        },
+        "force": {
+          "name": "Wymuś",
+          "description": "Usuń też zawartość. Egzemplarze zostają bez półki."
+        }
+      }
+    },
+    "add_item": {
+      "name": "Dodaj pozycję",
+      "description": "Dodaj pozycję. To samo wywołanie może dodać egzemplarz na półce.",
+      "fields": {
+        "title": {
+          "name": "Tytuł",
+          "description": "Tytuł pozycji."
+        },
+        "kind": {
+          "name": "Rodzaj",
+          "description": "Rodzaj pozycji. Użyj „other” dla muzyki, gier i wszystkiego innego."
+        },
+        "creators": {
+          "name": "Twórcy",
+          "description": "Kto stworzył pozycję, na przykład artyści."
+        },
+        "year": {
+          "name": "Rok",
+          "description": "Rok pierwszego wydania."
+        },
+        "barcode": {
+          "name": "Kod kreskowy",
+          "description": "Kod EAN lub UPC."
+        },
+        "description": {
+          "name": "Opis",
+          "description": "Opis pozycji."
+        },
+        "genres": {
+          "name": "Gatunki",
+          "description": "Gatunki pozycji."
+        },
+        "tags": {
+          "name": "Tagi",
+          "description": "Tagi pozycji."
+        },
+        "notes": {
+          "name": "Notatki",
+          "description": "Notatki, które każdy użytkownik może czytać."
+        },
+        "refs": {
+          "name": "ID w katalogach",
+          "description": "ID pozycji w każdym katalogu."
+        },
+        "movie": {
+          "name": "Szczegóły filmu",
+          "description": "Pola original_title, runtime, directors i cast."
+        },
+        "other": {
+          "name": "Inne szczegóły",
+          "description": "Pole label, na przykład „Winyl” lub „Gra planszowa”."
+        },
+        "copy": {
+          "name": "Nowy egzemplarz",
+          "description": "Pola egzemplarza dodawanego razem z pozycją, na przykład shelf_id i format."
+        }
+      }
+    },
+    "update_item": {
+      "name": "Zaktualizuj pozycję",
+      "description": "Zmień szczegóły pozycji.",
+      "fields": {
+        "item_id": {
+          "name": "Pozycja",
+          "description": "ID pozycji."
+        },
+        "title": {
+          "name": "Tytuł",
+          "description": "Tytuł pozycji."
+        },
+        "kind": {
+          "name": "Rodzaj",
+          "description": "Rodzaj pozycji. Użyj „other” dla muzyki, gier i wszystkiego innego."
+        },
+        "creators": {
+          "name": "Twórcy",
+          "description": "Kto stworzył pozycję, na przykład artyści."
+        },
+        "year": {
+          "name": "Rok",
+          "description": "Rok pierwszego wydania."
+        },
+        "barcode": {
+          "name": "Kod kreskowy",
+          "description": "Kod EAN lub UPC."
+        },
+        "description": {
+          "name": "Opis",
+          "description": "Opis pozycji."
+        },
+        "genres": {
+          "name": "Gatunki",
+          "description": "Gatunki pozycji."
+        },
+        "tags": {
+          "name": "Tagi",
+          "description": "Tagi pozycji."
+        },
+        "notes": {
+          "name": "Notatki",
+          "description": "Notatki, które każdy użytkownik może czytać."
+        },
+        "refs": {
+          "name": "ID w katalogach",
+          "description": "ID pozycji w każdym katalogu."
+        },
+        "movie": {
+          "name": "Szczegóły filmu",
+          "description": "Pola original_title, runtime, directors i cast."
+        },
+        "other": {
+          "name": "Inne szczegóły",
+          "description": "Pole label, na przykład „Winyl” lub „Gra planszowa”."
+        }
+      }
+    },
+    "delete_item": {
+      "name": "Usuń pozycję",
+      "description": "Usuń pozycję z jej egzemplarzami, wypożyczeniami i statusami.",
+      "fields": {
+        "item_id": {
+          "name": "Pozycja",
+          "description": "ID pozycji."
+        }
+      }
+    },
+    "add_copy": {
+      "name": "Dodaj egzemplarz",
+      "description": "Dodaj egzemplarz pozycji. Pierwszy egzemplarz usuwa pozycję z listy życzeń.",
+      "fields": {
+        "item_id": {
+          "name": "Pozycja",
+          "description": "ID pozycji."
+        },
+        "shelf_id": {
+          "name": "Półka",
+          "description": "ID półki. Puste dla braku półki."
+        },
+        "format": {
+          "name": "Format",
+          "description": "Format egzemplarza."
+        },
+        "edition": {
+          "name": "Wydanie",
+          "description": "Wydanie egzemplarza."
+        },
+        "condition": {
+          "name": "Stan",
+          "description": "Stan egzemplarza."
+        },
+        "acquired": {
+          "name": "Nabyto",
+          "description": "Data nabycia egzemplarza."
+        },
+        "acquired_from": {
+          "name": "Nabyto od",
+          "description": "Sklep lub osoba."
+        },
+        "price": {
+          "name": "Cena",
+          "description": "Zapłacona cena."
+        },
+        "value": {
+          "name": "Wartość",
+          "description": "Obecna wartość egzemplarza."
+        },
+        "note": {
+          "name": "Notatka",
+          "description": "Krótka notatka."
+        }
+      }
+    },
+    "update_copy": {
+      "name": "Zmień egzemplarz",
+      "description": "Zmień egzemplarz.",
+      "fields": {
+        "copy_id": {
+          "name": "Egzemplarz",
+          "description": "ID egzemplarza."
+        },
+        "shelf_id": {
+          "name": "Półka",
+          "description": "ID półki. Puste dla braku półki."
+        },
+        "format": {
+          "name": "Format",
+          "description": "Format egzemplarza."
+        },
+        "edition": {
+          "name": "Wydanie",
+          "description": "Wydanie egzemplarza."
+        },
+        "condition": {
+          "name": "Stan",
+          "description": "Stan egzemplarza."
+        },
+        "acquired": {
+          "name": "Nabyto",
+          "description": "Data nabycia egzemplarza."
+        },
+        "acquired_from": {
+          "name": "Nabyto od",
+          "description": "Sklep lub osoba."
+        },
+        "price": {
+          "name": "Cena",
+          "description": "Zapłacona cena."
+        },
+        "value": {
+          "name": "Wartość",
+          "description": "Obecna wartość egzemplarza."
+        },
+        "note": {
+          "name": "Notatka",
+          "description": "Krótka notatka."
+        }
+      }
+    },
+    "move_copy": {
+      "name": "Przenieś egzemplarz",
+      "description": "Przenieś egzemplarz na półkę.",
+      "fields": {
+        "copy_id": {
+          "name": "Egzemplarz",
+          "description": "ID egzemplarza."
+        },
+        "shelf_id": {
+          "name": "Półka",
+          "description": "ID półki. Puste dla braku półki."
+        }
+      }
+    },
+    "delete_copy": {
+      "name": "Usuń egzemplarz",
+      "description": "Usuń egzemplarz i jego wypożyczenia.",
+      "fields": {
+        "copy_id": {
+          "name": "Egzemplarz",
+          "description": "ID egzemplarza."
+        }
+      }
+    },
+    "lend_copy": {
+      "name": "Wypożycz egzemplarz",
+      "description": "Wypożycz egzemplarz innej osobie.",
+      "fields": {
+        "copy_id": {
+          "name": "Egzemplarz",
+          "description": "ID egzemplarza."
+        },
+        "party": {
+          "name": "Druga osoba",
+          "description": "Imię drugiej osoby wypożyczenia."
+        },
+        "started": {
+          "name": "Rozpoczęto",
+          "description": "Data rozpoczęcia."
+        },
+        "due": {
+          "name": "Termin",
+          "description": "Termin zwrotu."
+        },
+        "note": {
+          "name": "Notatka",
+          "description": "Krótka notatka."
+        },
+        "format": {
+          "name": "Format",
+          "description": "Format egzemplarza."
+        }
+      }
+    },
+    "borrow_item": {
+      "name": "Dodaj pożyczoną pozycję",
+      "description": "Zapisz pozycję, którą osoba pożyczyła.",
+      "fields": {
+        "item_id": {
+          "name": "Pozycja",
+          "description": "ID pozycji."
+        },
+        "person_id": {
+          "name": "Osoba",
+          "description": "ID lub encja osoby. Domyślnie jest to osoba użytkownika."
+        },
+        "party": {
+          "name": "Druga osoba",
+          "description": "Imię drugiej osoby wypożyczenia."
+        },
+        "started": {
+          "name": "Rozpoczęto",
+          "description": "Data rozpoczęcia."
+        },
+        "due": {
+          "name": "Termin",
+          "description": "Termin zwrotu."
+        },
+        "note": {
+          "name": "Notatka",
+          "description": "Krótka notatka."
+        },
+        "format": {
+          "name": "Format",
+          "description": "Format egzemplarza."
+        }
+      }
+    },
+    "return_loan": {
+      "name": "Zwróć wypożyczenie",
+      "description": "Zapisz zwrot wypożyczenia.",
+      "fields": {
+        "loan_id": {
+          "name": "Wypożyczenie",
+          "description": "ID wypożyczenia."
+        },
+        "returned": {
+          "name": "Zwrócono",
+          "description": "Data zwrotu. Domyślnie dzisiaj."
+        }
+      }
+    },
+    "update_loan": {
+      "name": "Zmień wypożyczenie",
+      "description": "Zmień wypożyczenie.",
+      "fields": {
+        "loan_id": {
+          "name": "Wypożyczenie",
+          "description": "ID wypożyczenia."
+        },
+        "party": {
+          "name": "Druga osoba",
+          "description": "Imię drugiej osoby wypożyczenia."
+        },
+        "started": {
+          "name": "Rozpoczęto",
+          "description": "Data rozpoczęcia."
+        },
+        "due": {
+          "name": "Termin",
+          "description": "Termin zwrotu."
+        },
+        "note": {
+          "name": "Notatka",
+          "description": "Krótka notatka."
+        },
+        "format": {
+          "name": "Format",
+          "description": "Format egzemplarza."
+        }
+      }
+    },
+    "delete_loan": {
+      "name": "Usuń wypożyczenie",
+      "description": "Usuń wypożyczenie i jego zadanie Home Keeper.",
+      "fields": {
+        "loan_id": {
+          "name": "Wypożyczenie",
+          "description": "ID wypożyczenia."
+        }
+      }
+    },
+    "add_to_wishlist": {
+      "name": "Dodaj do listy życzeń",
+      "description": "Umieść pozycję na liście życzeń osoby lub zmień jej wpis.",
+      "fields": {
+        "item_id": {
+          "name": "Pozycja",
+          "description": "ID pozycji."
+        },
+        "person_id": {
+          "name": "Osoba",
+          "description": "ID lub encja osoby. Domyślnie jest to osoba użytkownika."
+        },
+        "buy": {
+          "name": "Kup",
+          "description": "Umieść pozycję na liście zadań z życzeniami osoby."
+        }
+      }
+    },
+    "remove_from_wishlist": {
+      "name": "Usuń z listy życzeń",
+      "description": "Usuń pozycję z listy życzeń.",
+      "fields": {
+        "item_id": {
+          "name": "Pozycja",
+          "description": "ID pozycji."
+        }
+      }
+    },
+    "set_status": {
+      "name": "Ustaw status",
+      "description": "Ustaw status pozycji dla osoby. Użytkownik, który nie jest administratorem, może ustawić tylko własny status.",
+      "fields": {
+        "item_id": {
+          "name": "Pozycja",
+          "description": "ID pozycji."
+        },
+        "person_id": {
+          "name": "Osoba",
+          "description": "ID lub encja osoby. Domyślnie jest to osoba użytkownika."
+        },
+        "status": {
+          "name": "Status",
+          "description": "Status pozycji dla osoby."
+        },
+        "rating": {
+          "name": "Ocena",
+          "description": "Ocena od 1 do 5."
+        },
+        "started": {
+          "name": "Rozpoczęto",
+          "description": "Data rozpoczęcia."
+        },
+        "finished": {
+          "name": "Ukończono",
+          "description": "Data, kiedy osoba ukończyła pozycję."
+        },
+        "times": {
+          "name": "Liczba razy",
+          "description": "Ile razy osoba ukończyła pozycję."
+        },
+        "private_notes": {
+          "name": "Prywatne notatki",
+          "description": "Notatki, które może czytać tylko ta osoba."
+        }
+      }
+    },
+    "clear_status": {
+      "name": "Wyczyść status",
+      "description": "Usuń status, ocenę i notatki osoby dla pozycji. Użytkownik, który nie jest administratorem, może wyczyścić tylko własny status.",
+      "fields": {
+        "item_id": {
+          "name": "Pozycja",
+          "description": "ID pozycji."
+        },
+        "person_id": {
+          "name": "Osoba",
+          "description": "ID lub encja osoby. Domyślnie jest to osoba użytkownika."
+        }
+      }
+    },
+    "set_person_settings": {
+      "name": "Ustaw ustawienia osoby",
+      "description": "Ustaw ustawienia mediów osoby. Użytkownik, który nie jest administratorem, może ustawić tylko własne udostępnianie i cel.",
+      "fields": {
+        "person_id": {
+          "name": "Osoba",
+          "description": "ID lub encja osoby. Domyślnie jest to osoba użytkownika."
+        },
+        "share_status": {
+          "name": "Udostępniaj status",
+          "description": "Inni użytkownicy widzą stan. Gdy wyłączone, czujniki i lista zadań osoby są niedostępne."
+        },
+        "yearly_goal": {
+          "name": "Cel roczny",
+          "description": "Liczba pozycji do ukończenia w tym roku."
+        },
+        "wishlist_todo": {
+          "name": "Lista życzeń",
+          "description": "Lista zadań dla pozycji do kupienia. Tylko administrator może ją ustawić."
+        }
+      }
+    },
+    "export_data": {
+      "name": "Eksportuj dane",
+      "description": "Zwróć wszystkie dane. Prywatne notatki innych osób są pominięte."
+    },
+    "import_data": {
+      "name": "Importuj dane",
+      "description": "Importuj dane z eksportu. Pasujące rekordy są aktualizowane, a wszystkie inne pozostają.",
+      "fields": {
+        "document": {
+          "name": "Dokument",
+          "description": "Odpowiedź usługi eksportu lub jej dane."
+        },
+        "dry_run": {
+          "name": "Próba",
+          "description": "Tylko pokaż zmiany importu."
+        }
+      }
+    },
+    "list_items": {
+      "name": "Wyświetl pozycje",
+      "description": "Zwróć pozycje pasujące do filtrów.",
+      "fields": {
+        "query": {
+          "name": "Szukaj",
+          "description": "Tekst w tytule, twórcach, gatunkach lub tagach."
+        },
+        "kind": {
+          "name": "Rodzaj",
+          "description": "Rodzaj pozycji. Użyj „other” dla muzyki, gier i wszystkiego innego."
+        },
+        "barcode": {
+          "name": "Kod kreskowy",
+          "description": "Kod EAN lub UPC."
+        },
+        "room_id": {
+          "name": "Pokój",
+          "description": "ID pokoju."
+        },
+        "shelf_id": {
+          "name": "Półka",
+          "description": "ID półki."
+        },
+        "format": {
+          "name": "Format",
+          "description": "Format egzemplarza."
+        },
+        "owned": {
+          "name": "Posiadane",
+          "description": "Tylko pozycje z egzemplarzem lub tylko pozycje bez egzemplarza."
+        },
+        "wishlist": {
+          "name": "Lista życzeń",
+          "description": "Tylko pozycje na liście życzeń lub tylko pozycje na żadnej liście życzeń."
+        },
+        "status": {
+          "name": "Status",
+          "description": "Status pozycji dla osoby."
+        },
+        "person_id": {
+          "name": "Osoba",
+          "description": "ID lub encja osoby. Domyślnie jest to osoba użytkownika."
+        },
+        "limit": {
+          "name": "Limit",
+          "description": "Maksymalna liczba pozycji."
+        }
+      }
+    },
+    "get_item": {
+      "name": "Pobierz pozycję",
+      "description": "Zwróć pozycję z jej egzemplarzami i wypożyczeniami.",
+      "fields": {
+        "item_id": {
+          "name": "Pozycja",
+          "description": "ID pozycji."
+        }
+      }
+    },
+    "list_places": {
+      "name": "Wyświetl miejsca",
+      "description": "Zwróć pokoje, regały i półki."
+    },
+    "list_loans": {
+      "name": "Wyświetl wypożyczenia",
+      "description": "Zwróć wypożyczenia.",
+      "fields": {
+        "open": {
+          "name": "Otwarte",
+          "description": "Tylko otwarte wypożyczenia lub tylko zwrócone wypożyczenia."
+        },
+        "direction": {
+          "name": "Kierunek",
+          "description": "„out” dla wypożyczonej pozycji, „in” dla pożyczonej pozycji."
+        }
+      }
+    },
+    "list_people": {
+      "name": "Wyświetl osoby",
+      "description": "Zwróć osoby i ich ustawienia mediów."
+    }
   }
 }

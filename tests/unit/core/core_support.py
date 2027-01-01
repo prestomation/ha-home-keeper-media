@@ -7,6 +7,7 @@ from typing import Any
 
 from hypothesis import strategies as st
 
+from custom_components.home_keeper_media import api_surface
 from custom_components.home_keeper_media.core import models
 from custom_components.home_keeper_media.core import transitions as tr
 
@@ -24,6 +25,15 @@ def context(prefix: str = "n", now: str = NOW, today: str = TODAY) -> tr.Context
     """A context with the ids ``n1``, ``n2`` and so on."""
     numbers = itertools.count(1)
     return tr.Context(now, today, lambda: f"{prefix}{next(numbers)}")
+
+
+_EVENTS = {event.name: set(event.fields) for event in api_surface.EVENTS}
+
+
+def check_events(change: tr.Change) -> None:
+    """Each event has the keys that ``api_surface.py`` promises."""
+    for event in change.events:
+        assert set(event.data) == _EVENTS[f"home_keeper_media_{event.name}"]
 
 
 def small(ctx: tr.Context) -> dict[str, Any]:

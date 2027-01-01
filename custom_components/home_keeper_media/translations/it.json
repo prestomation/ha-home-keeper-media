@@ -20,5 +20,900 @@
       "title": "Home Keeper non è configurato",
       "description": "Home Keeper Media richiede un'integrazione Home Keeper caricata. Aggiungi o attiva l'integrazione Home Keeper."
     }
+  },
+  "entity": {
+    "sensor": {
+      "items": {
+        "name": "Elementi"
+      },
+      "loans_out": {
+        "name": "Prestiti in corso"
+      },
+      "loans_overdue": {
+        "name": "Prestiti scaduti"
+      },
+      "finished_this_year": {
+        "name": "{person}: finiti quest'anno"
+      },
+      "in_progress": {
+        "name": "{person}: in corso"
+      }
+    },
+    "todo": {
+      "up_next": {
+        "name": "{person}: prossimi"
+      }
+    }
+  },
+  "selector": {
+    "loan_task": {
+      "options": {
+        "out": "Riavere {title} da {party}",
+        "in": "Restituire {title} a {party}",
+        "prompt": "Completare l'attività restituisce il prestito."
+      }
+    }
+  },
+  "exceptions": {
+    "not_loaded": {
+      "message": "Home Keeper Media non è caricato."
+    },
+    "save_failed": {
+      "message": "La modifica non è stata salvata. Guarda il registro di Home Assistant."
+    },
+    "no_person": {
+      "message": "Nessuna persona è collegata a questo utente. Indica una persona o collega una persona all'utente."
+    },
+    "person_not_found": {
+      "message": "Nessuna persona ha l'ID {id}."
+    },
+    "todo_entity_not_found": {
+      "message": "{entity_id} non è un elenco di cose da fare di un'altra integrazione."
+    },
+    "todo_not_allowed": {
+      "message": "Solo {person} o un utente amministratore può modificare questo elenco di cose da fare."
+    },
+    "invalid_field": {
+      "message": "Il valore di {field} non è valido."
+    },
+    "field_required": {
+      "message": "{field} è obbligatorio."
+    },
+    "field_too_long": {
+      "message": "{field} è troppo lungo. Il massimo è {max}."
+    },
+    "out_of_range": {
+      "message": "{field} deve essere tra {low} e {high}."
+    },
+    "invalid_date": {
+      "message": "{field} deve essere una data nel formato YYYY-MM-DD."
+    },
+    "invalid_choice": {
+      "message": "{field} deve essere uno di questi valori: {options}."
+    },
+    "invalid_barcode": {
+      "message": "Il codice a barre non è valido. Controlla ogni cifra."
+    },
+    "unknown_field": {
+      "message": "Non c'è un campo {field}."
+    },
+    "unknown_kind": {
+      "message": "Il tipo «{kind}» è sconosciuto. Usa uno di questi: {kinds}."
+    },
+    "room_not_found": {
+      "message": "Nessuna stanza ha l'ID {id}."
+    },
+    "bookcase_not_found": {
+      "message": "Nessuna libreria ha l'ID {id}."
+    },
+    "shelf_not_found": {
+      "message": "Nessun ripiano ha l'ID {id}."
+    },
+    "item_not_found": {
+      "message": "Nessun elemento ha l'ID {id}."
+    },
+    "copy_not_found": {
+      "message": "Nessuna copia ha l'ID {id}."
+    },
+    "loan_not_found": {
+      "message": "Nessun prestito ha l'ID {id}."
+    },
+    "photo_not_found": {
+      "message": "Nessuna foto ha l'ID {id}."
+    },
+    "status_not_found": {
+      "message": "La persona non ha uno stato per questo elemento."
+    },
+    "places_shared": {
+      "message": "Home Keeper Library gestisce le stanze e i ripiani. Riprova dopo il suo avvio."
+    },
+    "room_not_empty": {
+      "message": "La stanza ha {count} librerie. Usa force per eliminarle anche."
+    },
+    "bookcase_not_empty": {
+      "message": "La libreria ha {count} ripiani. Usa force per eliminarli anche."
+    },
+    "shelf_not_empty": {
+      "message": "Il ripiano ha {count} copie. Usa force per lasciarle senza ripiano."
+    },
+    "digital_no_shelf": {
+      "message": "Solo una copia fisica può stare su un ripiano. Cambia il formato o togli il ripiano."
+    },
+    "digital_no_loan": {
+      "message": "Solo una copia fisica può essere prestata."
+    },
+    "copy_already_lent": {
+      "message": "La copia è in prestito. Restituisci prima il prestito."
+    },
+    "due_before_start": {
+      "message": "La data di scadenza è prima della data di inizio."
+    },
+    "returned_before_start": {
+      "message": "La data di restituzione è precedente alla data di inizio."
+    },
+    "loan_already_returned": {
+      "message": "Il prestito è già restituito."
+    },
+    "not_on_wishlist": {
+      "message": "L'elemento non è in nessuna lista dei desideri."
+    },
+    "document_damaged": {
+      "message": "I dati salvati sono danneggiati in {section}. Il file resta com'è. Ripristinalo da un backup, poi ricarica Home Keeper Media."
+    },
+    "document_unknown_kind": {
+      "message": "I dati salvati hanno un elemento del tipo «{kind}». Questa versione conosce: {kinds}. Aggiorna Home Keeper Media."
+    },
+    "document_newer": {
+      "message": "I dati salvati hanno il formato {format}. Questa versione legge il formato {known} o inferiore. Aggiorna Home Keeper Media."
+    },
+    "import_damaged": {
+      "message": "Il documento è danneggiato in {section}."
+    },
+    "import_newer": {
+      "message": "Il documento ha il formato {format}. Questa versione legge il formato {known} o inferiore."
+    },
+    "import_double": {
+      "message": "Il documento contiene il record {id} più di 1 volta."
+    },
+    "import_no_record": {
+      "message": "{field} {id} non è nel documento né nella casa."
+    },
+    "import_other_item": {
+      "message": "Il record {id} appartiene a un altro elemento."
+    }
+  },
+  "services": {
+    "add_room": {
+      "name": "Aggiungi stanza",
+      "description": "Aggiungi una stanza.",
+      "fields": {
+        "name": {
+          "name": "Nome",
+          "description": "Il nome visualizzato."
+        },
+        "area_id": {
+          "name": "Area",
+          "description": "L'area di Home Assistant della stanza."
+        },
+        "order": {
+          "name": "Ordine",
+          "description": "La posizione di ordinamento. Il valore minore viene prima."
+        }
+      }
+    },
+    "update_room": {
+      "name": "Modifica stanza",
+      "description": "Modifica una stanza.",
+      "fields": {
+        "room_id": {
+          "name": "Stanza",
+          "description": "L'ID della stanza."
+        },
+        "name": {
+          "name": "Nome",
+          "description": "Il nome visualizzato."
+        },
+        "area_id": {
+          "name": "Area",
+          "description": "L'area di Home Assistant della stanza."
+        },
+        "order": {
+          "name": "Ordine",
+          "description": "La posizione di ordinamento. Il valore minore viene prima."
+        }
+      }
+    },
+    "delete_room": {
+      "name": "Elimina stanza",
+      "description": "Elimina una stanza. Una stanza con librerie richiede force.",
+      "fields": {
+        "room_id": {
+          "name": "Stanza",
+          "description": "L'ID della stanza."
+        },
+        "force": {
+          "name": "Forza",
+          "description": "Elimina anche il contenuto. Le copie restano senza ripiano."
+        }
+      }
+    },
+    "add_bookcase": {
+      "name": "Aggiungi libreria",
+      "description": "Aggiungi una libreria a una stanza.",
+      "fields": {
+        "room_id": {
+          "name": "Stanza",
+          "description": "L'ID della stanza."
+        },
+        "name": {
+          "name": "Nome",
+          "description": "Il nome visualizzato."
+        },
+        "note": {
+          "name": "Nota",
+          "description": "Una nota breve."
+        },
+        "order": {
+          "name": "Ordine",
+          "description": "La posizione di ordinamento. Il valore minore viene prima."
+        }
+      }
+    },
+    "update_bookcase": {
+      "name": "Modifica libreria",
+      "description": "Modifica una libreria o spostala in un'altra stanza.",
+      "fields": {
+        "bookcase_id": {
+          "name": "Libreria",
+          "description": "L'ID della libreria."
+        },
+        "room_id": {
+          "name": "Stanza",
+          "description": "L'ID della stanza."
+        },
+        "name": {
+          "name": "Nome",
+          "description": "Il nome visualizzato."
+        },
+        "note": {
+          "name": "Nota",
+          "description": "Una nota breve."
+        },
+        "order": {
+          "name": "Ordine",
+          "description": "La posizione di ordinamento. Il valore minore viene prima."
+        }
+      }
+    },
+    "delete_bookcase": {
+      "name": "Elimina libreria",
+      "description": "Elimina una libreria. Una libreria con ripiani richiede force.",
+      "fields": {
+        "bookcase_id": {
+          "name": "Libreria",
+          "description": "L'ID della libreria."
+        },
+        "force": {
+          "name": "Forza",
+          "description": "Elimina anche il contenuto. Le copie restano senza ripiano."
+        }
+      }
+    },
+    "add_shelf": {
+      "name": "Aggiungi ripiano",
+      "description": "Aggiungi un ripiano a una libreria.",
+      "fields": {
+        "bookcase_id": {
+          "name": "Libreria",
+          "description": "L'ID della libreria."
+        },
+        "name": {
+          "name": "Nome",
+          "description": "Il nome visualizzato."
+        },
+        "order": {
+          "name": "Ordine",
+          "description": "La posizione di ordinamento. Il valore minore viene prima."
+        }
+      }
+    },
+    "update_shelf": {
+      "name": "Modifica ripiano",
+      "description": "Modifica un ripiano o spostalo in un'altra libreria.",
+      "fields": {
+        "shelf_id": {
+          "name": "Ripiano",
+          "description": "L'ID del ripiano."
+        },
+        "bookcase_id": {
+          "name": "Libreria",
+          "description": "L'ID della libreria."
+        },
+        "name": {
+          "name": "Nome",
+          "description": "Il nome visualizzato."
+        },
+        "order": {
+          "name": "Ordine",
+          "description": "La posizione di ordinamento. Il valore minore viene prima."
+        }
+      }
+    },
+    "delete_shelf": {
+      "name": "Elimina ripiano",
+      "description": "Elimina un ripiano. Un ripiano con copie richiede force.",
+      "fields": {
+        "shelf_id": {
+          "name": "Ripiano",
+          "description": "L'ID del ripiano."
+        },
+        "force": {
+          "name": "Forza",
+          "description": "Elimina anche il contenuto. Le copie restano senza ripiano."
+        }
+      }
+    },
+    "add_item": {
+      "name": "Aggiungi elemento",
+      "description": "Aggiungi un elemento. La stessa chiamata può aggiungere una copia su un ripiano.",
+      "fields": {
+        "title": {
+          "name": "Titolo",
+          "description": "Il titolo dell'elemento."
+        },
+        "kind": {
+          "name": "Tipo",
+          "description": "Il tipo dell'elemento. Usa «other» per musica, giochi e tutto il resto."
+        },
+        "creators": {
+          "name": "Creatori",
+          "description": "Chi ha fatto l'elemento, per esempio gli artisti."
+        },
+        "year": {
+          "name": "Anno",
+          "description": "L'anno della prima uscita."
+        },
+        "barcode": {
+          "name": "Codice a barre",
+          "description": "Il codice EAN o UPC."
+        },
+        "description": {
+          "name": "Descrizione",
+          "description": "La descrizione dell'elemento."
+        },
+        "genres": {
+          "name": "Generi",
+          "description": "I generi dell'elemento."
+        },
+        "tags": {
+          "name": "Etichette",
+          "description": "Le etichette dell'elemento."
+        },
+        "notes": {
+          "name": "Note",
+          "description": "Note che ogni utente può leggere."
+        },
+        "refs": {
+          "name": "ID di catalogo",
+          "description": "L'ID dell'elemento in ogni catalogo."
+        },
+        "movie": {
+          "name": "Dettagli del film",
+          "description": "I campi original_title, runtime, directors e cast."
+        },
+        "other": {
+          "name": "Altri dettagli",
+          "description": "Il campo label, per esempio «Vinile» o «Gioco da tavolo»."
+        },
+        "copy": {
+          "name": "Nuova copia",
+          "description": "I campi di una copia da aggiungere con l'elemento, per esempio shelf_id e format."
+        }
+      }
+    },
+    "update_item": {
+      "name": "Aggiorna elemento",
+      "description": "Cambia i dettagli di un elemento.",
+      "fields": {
+        "item_id": {
+          "name": "Elemento",
+          "description": "L'ID dell'elemento."
+        },
+        "title": {
+          "name": "Titolo",
+          "description": "Il titolo dell'elemento."
+        },
+        "kind": {
+          "name": "Tipo",
+          "description": "Il tipo dell'elemento. Usa «other» per musica, giochi e tutto il resto."
+        },
+        "creators": {
+          "name": "Creatori",
+          "description": "Chi ha fatto l'elemento, per esempio gli artisti."
+        },
+        "year": {
+          "name": "Anno",
+          "description": "L'anno della prima uscita."
+        },
+        "barcode": {
+          "name": "Codice a barre",
+          "description": "Il codice EAN o UPC."
+        },
+        "description": {
+          "name": "Descrizione",
+          "description": "La descrizione dell'elemento."
+        },
+        "genres": {
+          "name": "Generi",
+          "description": "I generi dell'elemento."
+        },
+        "tags": {
+          "name": "Etichette",
+          "description": "Le etichette dell'elemento."
+        },
+        "notes": {
+          "name": "Note",
+          "description": "Note che ogni utente può leggere."
+        },
+        "refs": {
+          "name": "ID di catalogo",
+          "description": "L'ID dell'elemento in ogni catalogo."
+        },
+        "movie": {
+          "name": "Dettagli del film",
+          "description": "I campi original_title, runtime, directors e cast."
+        },
+        "other": {
+          "name": "Altri dettagli",
+          "description": "Il campo label, per esempio «Vinile» o «Gioco da tavolo»."
+        }
+      }
+    },
+    "delete_item": {
+      "name": "Elimina elemento",
+      "description": "Elimina un elemento con le sue copie, i prestiti e gli stati.",
+      "fields": {
+        "item_id": {
+          "name": "Elemento",
+          "description": "L'ID dell'elemento."
+        }
+      }
+    },
+    "add_copy": {
+      "name": "Aggiungi copia",
+      "description": "Aggiungi una copia di un elemento. La prima copia toglie l'elemento dalla lista dei desideri.",
+      "fields": {
+        "item_id": {
+          "name": "Elemento",
+          "description": "L'ID dell'elemento."
+        },
+        "shelf_id": {
+          "name": "Ripiano",
+          "description": "L'ID del ripiano. Vuoto per nessun ripiano."
+        },
+        "format": {
+          "name": "Formato",
+          "description": "Il formato della copia."
+        },
+        "edition": {
+          "name": "Edizione",
+          "description": "L'edizione della copia."
+        },
+        "condition": {
+          "name": "Condizione",
+          "description": "La condizione della copia."
+        },
+        "acquired": {
+          "name": "Acquisito",
+          "description": "La data in cui la copia è stata acquisita."
+        },
+        "acquired_from": {
+          "name": "Acquisito da",
+          "description": "Il negozio o la persona."
+        },
+        "price": {
+          "name": "Prezzo",
+          "description": "Il prezzo pagato."
+        },
+        "value": {
+          "name": "Valore",
+          "description": "Il valore attuale della copia."
+        },
+        "note": {
+          "name": "Nota",
+          "description": "Una nota breve."
+        }
+      }
+    },
+    "update_copy": {
+      "name": "Modifica copia",
+      "description": "Modifica una copia.",
+      "fields": {
+        "copy_id": {
+          "name": "Copia",
+          "description": "L'ID della copia."
+        },
+        "shelf_id": {
+          "name": "Ripiano",
+          "description": "L'ID del ripiano. Vuoto per nessun ripiano."
+        },
+        "format": {
+          "name": "Formato",
+          "description": "Il formato della copia."
+        },
+        "edition": {
+          "name": "Edizione",
+          "description": "L'edizione della copia."
+        },
+        "condition": {
+          "name": "Condizione",
+          "description": "La condizione della copia."
+        },
+        "acquired": {
+          "name": "Acquisito",
+          "description": "La data in cui la copia è stata acquisita."
+        },
+        "acquired_from": {
+          "name": "Acquisito da",
+          "description": "Il negozio o la persona."
+        },
+        "price": {
+          "name": "Prezzo",
+          "description": "Il prezzo pagato."
+        },
+        "value": {
+          "name": "Valore",
+          "description": "Il valore attuale della copia."
+        },
+        "note": {
+          "name": "Nota",
+          "description": "Una nota breve."
+        }
+      }
+    },
+    "move_copy": {
+      "name": "Sposta copia",
+      "description": "Sposta una copia su un ripiano.",
+      "fields": {
+        "copy_id": {
+          "name": "Copia",
+          "description": "L'ID della copia."
+        },
+        "shelf_id": {
+          "name": "Ripiano",
+          "description": "L'ID del ripiano. Vuoto per nessun ripiano."
+        }
+      }
+    },
+    "delete_copy": {
+      "name": "Elimina copia",
+      "description": "Elimina una copia e i suoi prestiti.",
+      "fields": {
+        "copy_id": {
+          "name": "Copia",
+          "description": "L'ID della copia."
+        }
+      }
+    },
+    "lend_copy": {
+      "name": "Presta copia",
+      "description": "Presta una copia a un'altra persona.",
+      "fields": {
+        "copy_id": {
+          "name": "Copia",
+          "description": "L'ID della copia."
+        },
+        "party": {
+          "name": "Altra persona",
+          "description": "Il nome dell'altra persona del prestito."
+        },
+        "started": {
+          "name": "Iniziato",
+          "description": "La data di inizio."
+        },
+        "due": {
+          "name": "Scadenza",
+          "description": "La data di scadenza."
+        },
+        "note": {
+          "name": "Nota",
+          "description": "Una nota breve."
+        },
+        "format": {
+          "name": "Formato",
+          "description": "Il formato della copia."
+        }
+      }
+    },
+    "borrow_item": {
+      "name": "Aggiungi elemento in prestito",
+      "description": "Registra un elemento che una persona ha preso in prestito.",
+      "fields": {
+        "item_id": {
+          "name": "Elemento",
+          "description": "L'ID dell'elemento."
+        },
+        "person_id": {
+          "name": "Persona",
+          "description": "L'ID o l'entità della persona. Il valore predefinito è la persona dell'utente."
+        },
+        "party": {
+          "name": "Altra persona",
+          "description": "Il nome dell'altra persona del prestito."
+        },
+        "started": {
+          "name": "Iniziato",
+          "description": "La data di inizio."
+        },
+        "due": {
+          "name": "Scadenza",
+          "description": "La data di scadenza."
+        },
+        "note": {
+          "name": "Nota",
+          "description": "Una nota breve."
+        },
+        "format": {
+          "name": "Formato",
+          "description": "Il formato della copia."
+        }
+      }
+    },
+    "return_loan": {
+      "name": "Restituisci prestito",
+      "description": "Registra la restituzione di un prestito.",
+      "fields": {
+        "loan_id": {
+          "name": "Prestito",
+          "description": "L'ID del prestito."
+        },
+        "returned": {
+          "name": "Restituito",
+          "description": "La data di restituzione. Il valore predefinito è oggi."
+        }
+      }
+    },
+    "update_loan": {
+      "name": "Modifica prestito",
+      "description": "Modifica un prestito.",
+      "fields": {
+        "loan_id": {
+          "name": "Prestito",
+          "description": "L'ID del prestito."
+        },
+        "party": {
+          "name": "Altra persona",
+          "description": "Il nome dell'altra persona del prestito."
+        },
+        "started": {
+          "name": "Iniziato",
+          "description": "La data di inizio."
+        },
+        "due": {
+          "name": "Scadenza",
+          "description": "La data di scadenza."
+        },
+        "note": {
+          "name": "Nota",
+          "description": "Una nota breve."
+        },
+        "format": {
+          "name": "Formato",
+          "description": "Il formato della copia."
+        }
+      }
+    },
+    "delete_loan": {
+      "name": "Elimina prestito",
+      "description": "Elimina un prestito e la sua attività di Home Keeper.",
+      "fields": {
+        "loan_id": {
+          "name": "Prestito",
+          "description": "L'ID del prestito."
+        }
+      }
+    },
+    "add_to_wishlist": {
+      "name": "Aggiungi ai desideri",
+      "description": "Metti un elemento nella lista dei desideri di una persona o cambia la sua voce.",
+      "fields": {
+        "item_id": {
+          "name": "Elemento",
+          "description": "L'ID dell'elemento."
+        },
+        "person_id": {
+          "name": "Persona",
+          "description": "L'ID o l'entità della persona. Il valore predefinito è la persona dell'utente."
+        },
+        "buy": {
+          "name": "Compra",
+          "description": "Metti l'elemento nell'elenco di cose da fare dei desideri della persona."
+        }
+      }
+    },
+    "remove_from_wishlist": {
+      "name": "Rimuovi dai desideri",
+      "description": "Togli un elemento dalla lista dei desideri.",
+      "fields": {
+        "item_id": {
+          "name": "Elemento",
+          "description": "L'ID dell'elemento."
+        }
+      }
+    },
+    "set_status": {
+      "name": "Imposta stato",
+      "description": "Imposta lo stato di un elemento per una persona. Un utente non amministratore può impostare solo il proprio stato.",
+      "fields": {
+        "item_id": {
+          "name": "Elemento",
+          "description": "L'ID dell'elemento."
+        },
+        "person_id": {
+          "name": "Persona",
+          "description": "L'ID o l'entità della persona. Il valore predefinito è la persona dell'utente."
+        },
+        "status": {
+          "name": "Stato",
+          "description": "Lo stato dell'elemento per la persona."
+        },
+        "rating": {
+          "name": "Voto",
+          "description": "Un voto da 1 a 5."
+        },
+        "started": {
+          "name": "Iniziato",
+          "description": "La data di inizio."
+        },
+        "finished": {
+          "name": "Finito",
+          "description": "La data in cui la persona ha finito l'elemento."
+        },
+        "times": {
+          "name": "Volte",
+          "description": "Quante volte la persona ha finito l'elemento."
+        },
+        "private_notes": {
+          "name": "Note private",
+          "description": "Note che solo la persona può leggere."
+        }
+      }
+    },
+    "clear_status": {
+      "name": "Cancella stato",
+      "description": "Elimina lo stato, la valutazione e le note di una persona per un elemento. Un utente non amministratore può cancellare solo il proprio stato.",
+      "fields": {
+        "item_id": {
+          "name": "Elemento",
+          "description": "L'ID dell'elemento."
+        },
+        "person_id": {
+          "name": "Persona",
+          "description": "L'ID o l'entità della persona. Il valore predefinito è la persona dell'utente."
+        }
+      }
+    },
+    "set_person_settings": {
+      "name": "Imposta impostazioni persona",
+      "description": "Imposta le impostazioni dei media di una persona. Un utente non amministratore può impostare solo la propria condivisione e il proprio obiettivo.",
+      "fields": {
+        "person_id": {
+          "name": "Persona",
+          "description": "L'ID o l'entità della persona. Il valore predefinito è la persona dell'utente."
+        },
+        "share_status": {
+          "name": "Condividi stato",
+          "description": "Gli altri utenti vedono lo stato. Se disattivato, i sensori e l'elenco di cose da fare della persona non sono disponibili."
+        },
+        "yearly_goal": {
+          "name": "Obiettivo annuale",
+          "description": "Il numero di elementi da finire quest'anno."
+        },
+        "wishlist_todo": {
+          "name": "Lista dei desideri",
+          "description": "L'elenco di cose da fare per gli elementi da comprare. Solo un utente amministratore può impostarlo."
+        }
+      }
+    },
+    "export_data": {
+      "name": "Esporta dati",
+      "description": "Restituisci tutti i dati. Le note private delle altre persone non sono incluse."
+    },
+    "import_data": {
+      "name": "Importa dati",
+      "description": "Importa i dati di un'esportazione. I record corrispondenti vengono aggiornati e tutti gli altri restano.",
+      "fields": {
+        "document": {
+          "name": "Documento",
+          "description": "La risposta del servizio di esportazione, o i suoi dati."
+        },
+        "dry_run": {
+          "name": "Prova",
+          "description": "Mostra solo le modifiche dell'importazione."
+        }
+      }
+    },
+    "list_items": {
+      "name": "Elenca elementi",
+      "description": "Restituisci gli elementi che corrispondono ai filtri.",
+      "fields": {
+        "query": {
+          "name": "Ricerca",
+          "description": "Testo nel titolo, nei creatori, nei generi o nelle etichette."
+        },
+        "kind": {
+          "name": "Tipo",
+          "description": "Il tipo dell'elemento. Usa «other» per musica, giochi e tutto il resto."
+        },
+        "barcode": {
+          "name": "Codice a barre",
+          "description": "Il codice EAN o UPC."
+        },
+        "room_id": {
+          "name": "Stanza",
+          "description": "L'ID della stanza."
+        },
+        "shelf_id": {
+          "name": "Ripiano",
+          "description": "L'ID del ripiano."
+        },
+        "format": {
+          "name": "Formato",
+          "description": "Il formato della copia."
+        },
+        "owned": {
+          "name": "Posseduto",
+          "description": "Solo elementi con una copia, o solo elementi senza copie."
+        },
+        "wishlist": {
+          "name": "Lista dei desideri",
+          "description": "Solo elementi in una lista dei desideri, o solo elementi in nessuna lista."
+        },
+        "status": {
+          "name": "Stato",
+          "description": "Lo stato dell'elemento per la persona."
+        },
+        "person_id": {
+          "name": "Persona",
+          "description": "L'ID o l'entità della persona. Il valore predefinito è la persona dell'utente."
+        },
+        "limit": {
+          "name": "Limite",
+          "description": "Il numero massimo di elementi."
+        }
+      }
+    },
+    "get_item": {
+      "name": "Ottieni elemento",
+      "description": "Restituisci un elemento con le sue copie e i suoi prestiti.",
+      "fields": {
+        "item_id": {
+          "name": "Elemento",
+          "description": "L'ID dell'elemento."
+        }
+      }
+    },
+    "list_places": {
+      "name": "Elenca luoghi",
+      "description": "Restituisci le stanze, le librerie e i ripiani."
+    },
+    "list_loans": {
+      "name": "Elenca prestiti",
+      "description": "Restituisci i prestiti.",
+      "fields": {
+        "open": {
+          "name": "Aperto",
+          "description": "Solo prestiti aperti, o solo prestiti restituiti."
+        },
+        "direction": {
+          "name": "Direzione",
+          "description": "«out» per un elemento prestato, «in» per un elemento preso in prestito."
+        }
+      }
+    },
+    "list_people": {
+      "name": "Elenca persone",
+      "description": "Restituisci le persone e le loro impostazioni dei media."
+    }
   }
 }

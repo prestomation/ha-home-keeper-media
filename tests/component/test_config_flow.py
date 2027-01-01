@@ -28,7 +28,7 @@ async def test_the_user_confirms_and_gets_an_entry(hass, hk_entry) -> None:
     assert done["data"] == {}
     await hass.async_block_till_done()
     (entry,) = hass.config_entries.async_loaded_entries(DOMAIN)
-    assert entry.runtime_data.reason is None
+    assert entry.runtime_data.home_keeper.reason is None
 
 
 async def test_a_second_entry_is_refused(hass, hk_entry, media_entry) -> None:

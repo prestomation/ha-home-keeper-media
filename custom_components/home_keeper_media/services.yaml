@@ -1,0 +1,701 @@
+# The names and descriptions are in strings.json and translations/. The fields are those
+# of services.FIELDS, and tests/component/test_services.py compares them.
+
+add_room:
+  fields:
+    name:
+      required: true
+      example: Living room
+      selector:
+        text:
+    area_id:
+      selector:
+        area:
+    order:
+      selector:
+        number:
+          min: 0
+          max: 1000000
+          mode: box
+
+update_room:
+  fields:
+    room_id:
+      required: true
+      selector:
+        text:
+    name:
+      example: Living room
+      selector:
+        text:
+    area_id:
+      selector:
+        area:
+    order:
+      selector:
+        number:
+          min: 0
+          max: 1000000
+          mode: box
+
+delete_room:
+  fields:
+    room_id:
+      required: true
+      selector:
+        text:
+    force:
+      default: false
+      selector:
+        boolean:
+
+add_bookcase:
+  fields:
+    room_id:
+      required: true
+      selector:
+        text:
+    name:
+      required: true
+      example: Living room
+      selector:
+        text:
+    note:
+      selector:
+        text:
+          multiline: true
+    order:
+      selector:
+        number:
+          min: 0
+          max: 1000000
+          mode: box
+
+update_bookcase:
+  fields:
+    bookcase_id:
+      required: true
+      selector:
+        text:
+    room_id:
+      selector:
+        text:
+    name:
+      example: Living room
+      selector:
+        text:
+    note:
+      selector:
+        text:
+          multiline: true
+    order:
+      selector:
+        number:
+          min: 0
+          max: 1000000
+          mode: box
+
+delete_bookcase:
+  fields:
+    bookcase_id:
+      required: true
+      selector:
+        text:
+    force:
+      default: false
+      selector:
+        boolean:
+
+add_shelf:
+  fields:
+    bookcase_id:
+      required: true
+      selector:
+        text:
+    name:
+      required: true
+      example: Living room
+      selector:
+        text:
+    order:
+      selector:
+        number:
+          min: 0
+          max: 1000000
+          mode: box
+
+update_shelf:
+  fields:
+    shelf_id:
+      required: true
+      selector:
+        text:
+    bookcase_id:
+      selector:
+        text:
+    name:
+      example: Living room
+      selector:
+        text:
+    order:
+      selector:
+        number:
+          min: 0
+          max: 1000000
+          mode: box
+
+delete_shelf:
+  fields:
+    shelf_id:
+      required: true
+      selector:
+        text:
+    force:
+      default: false
+      selector:
+        boolean:
+
+add_item:
+  fields:
+    title:
+      required: true
+      example: Paper Lanterns
+      selector:
+        text:
+    kind:
+      selector:
+        select:
+          options:
+            - "movie"
+            - "other"
+    creators:
+      selector:
+        text:
+          multiple: true
+    year:
+      selector:
+        number:
+          min: 1000
+          max: 2200
+          mode: box
+    barcode:
+      example: "4006381333931"
+      selector:
+        text:
+    description:
+      selector:
+        text:
+          multiline: true
+    genres:
+      selector:
+        text:
+          multiple: true
+    tags:
+      selector:
+        text:
+          multiple: true
+    notes:
+      selector:
+        text:
+          multiline: true
+    refs:
+      selector:
+        object:
+    movie:
+      selector:
+        object:
+    other:
+      selector:
+        object:
+    copy:
+      selector:
+        object:
+
+update_item:
+  fields:
+    item_id:
+      required: true
+      selector:
+        text:
+    title:
+      example: Paper Lanterns
+      selector:
+        text:
+    kind:
+      selector:
+        select:
+          options:
+            - "movie"
+            - "other"
+    creators:
+      selector:
+        text:
+          multiple: true
+    year:
+      selector:
+        number:
+          min: 1000
+          max: 2200
+          mode: box
+    barcode:
+      example: "4006381333931"
+      selector:
+        text:
+    description:
+      selector:
+        text:
+          multiline: true
+    genres:
+      selector:
+        text:
+          multiple: true
+    tags:
+      selector:
+        text:
+          multiple: true
+    notes:
+      selector:
+        text:
+          multiline: true
+    refs:
+      selector:
+        object:
+    movie:
+      selector:
+        object:
+    other:
+      selector:
+        object:
+
+delete_item:
+  fields:
+    item_id:
+      required: true
+      selector:
+        text:
+
+add_copy:
+  fields:
+    item_id:
+      required: true
+      selector:
+        text:
+    shelf_id:
+      selector:
+        text:
+    format:
+      selector:
+        select:
+          options:
+            - "dvd"
+            - "bluray"
+            - "4k_bluray"
+            - "digital"
+            - "other"
+    edition:
+      selector:
+        text:
+    condition:
+      selector:
+        select:
+          options:
+            - "new"
+            - "fine"
+            - "good"
+            - "fair"
+            - "poor"
+    acquired:
+      selector:
+        date:
+    acquired_from:
+      selector:
+        text:
+    price:
+      selector:
+        number:
+          min: 0
+          max: 1000000000
+          mode: box
+          step: 0.01
+    value:
+      selector:
+        number:
+          min: 0
+          max: 1000000000
+          mode: box
+          step: 0.01
+    note:
+      selector:
+        text:
+          multiline: true
+
+update_copy:
+  fields:
+    copy_id:
+      required: true
+      selector:
+        text:
+    shelf_id:
+      selector:
+        text:
+    format:
+      selector:
+        select:
+          options:
+            - "dvd"
+            - "bluray"
+            - "4k_bluray"
+            - "digital"
+            - "other"
+    edition:
+      selector:
+        text:
+    condition:
+      selector:
+        select:
+          options:
+            - "new"
+            - "fine"
+            - "good"
+            - "fair"
+            - "poor"
+    acquired:
+      selector:
+        date:
+    acquired_from:
+      selector:
+        text:
+    price:
+      selector:
+        number:
+          min: 0
+          max: 1000000000
+          mode: box
+          step: 0.01
+    value:
+      selector:
+        number:
+          min: 0
+          max: 1000000000
+          mode: box
+          step: 0.01
+    note:
+      selector:
+        text:
+          multiline: true
+
+move_copy:
+  fields:
+    copy_id:
+      required: true
+      selector:
+        text:
+    shelf_id:
+      required: true
+      selector:
+        text:
+
+delete_copy:
+  fields:
+    copy_id:
+      required: true
+      selector:
+        text:
+
+lend_copy:
+  fields:
+    copy_id:
+      required: true
+      selector:
+        text:
+    party:
+      required: true
+      example: Alex
+      selector:
+        text:
+    started:
+      selector:
+        date:
+    due:
+      selector:
+        date:
+    note:
+      selector:
+        text:
+          multiline: true
+    format:
+      selector:
+        select:
+          options:
+            - "dvd"
+            - "bluray"
+            - "4k_bluray"
+            - "digital"
+            - "other"
+
+borrow_item:
+  fields:
+    item_id:
+      required: true
+      selector:
+        text:
+    person_id:
+      selector:
+        entity:
+          domain: person
+    party:
+      required: true
+      example: Alex
+      selector:
+        text:
+    started:
+      selector:
+        date:
+    due:
+      selector:
+        date:
+    note:
+      selector:
+        text:
+          multiline: true
+    format:
+      selector:
+        select:
+          options:
+            - "dvd"
+            - "bluray"
+            - "4k_bluray"
+            - "digital"
+            - "other"
+
+return_loan:
+  fields:
+    loan_id:
+      required: true
+      selector:
+        text:
+    returned:
+      selector:
+        date:
+
+update_loan:
+  fields:
+    loan_id:
+      required: true
+      selector:
+        text:
+    party:
+      example: Alex
+      selector:
+        text:
+    started:
+      selector:
+        date:
+    due:
+      selector:
+        date:
+    note:
+      selector:
+        text:
+          multiline: true
+    format:
+      selector:
+        select:
+          options:
+            - "dvd"
+            - "bluray"
+            - "4k_bluray"
+            - "digital"
+            - "other"
+
+delete_loan:
+  fields:
+    loan_id:
+      required: true
+      selector:
+        text:
+
+add_to_wishlist:
+  fields:
+    item_id:
+      required: true
+      selector:
+        text:
+    person_id:
+      selector:
+        entity:
+          domain: person
+    buy:
+      selector:
+        boolean:
+
+remove_from_wishlist:
+  fields:
+    item_id:
+      required: true
+      selector:
+        text:
+
+set_status:
+  fields:
+    item_id:
+      required: true
+      selector:
+        text:
+    person_id:
+      selector:
+        entity:
+          domain: person
+    status:
+      selector:
+        select:
+          options:
+            - "want"
+            - "started"
+            - "done"
+            - "dropped"
+    rating:
+      selector:
+        number:
+          min: 1
+          max: 5
+          mode: box
+    started:
+      selector:
+        date:
+    finished:
+      selector:
+        date:
+    times:
+      selector:
+        number:
+          min: 0
+          max: 1000
+          mode: box
+    private_notes:
+      selector:
+        text:
+          multiline: true
+
+clear_status:
+  fields:
+    item_id:
+      required: true
+      selector:
+        text:
+    person_id:
+      selector:
+        entity:
+          domain: person
+
+set_person_settings:
+  fields:
+    person_id:
+      selector:
+        entity:
+          domain: person
+    share_status:
+      selector:
+        boolean:
+    yearly_goal:
+      selector:
+        number:
+          min: 1
+          max: 10000
+          mode: box
+    wishlist_todo:
+      selector:
+        entity:
+          domain: todo
+
+export_data:
+
+import_data:
+  fields:
+    document:
+      required: true
+      selector:
+        object:
+    dry_run:
+      default: false
+      selector:
+        boolean:
+
+list_items:
+  fields:
+    query:
+      example: lantern
+      selector:
+        text:
+    kind:
+      selector:
+        select:
+          options:
+            - "movie"
+            - "other"
+    barcode:
+      example: "4006381333931"
+      selector:
+        text:
+    room_id:
+      selector:
+        text:
+    shelf_id:
+      selector:
+        text:
+    format:
+      selector:
+        select:
+          options:
+            - "dvd"
+            - "bluray"
+            - "4k_bluray"
+            - "digital"
+            - "other"
+    owned:
+      selector:
+        boolean:
+    wishlist:
+      selector:
+        boolean:
+    status:
+      selector:
+        select:
+          options:
+            - "want"
+            - "started"
+            - "done"
+            - "dropped"
+    person_id:
+      selector:
+        entity:
+          domain: person
+    limit:
+      selector:
+        number:
+          min: 1
+          max: 100000
+          mode: box
+
+get_item:
+  fields:
+    item_id:
+      required: true
+      selector:
+        text:
+
+list_places:
+
+list_loans:
+  fields:
+    open:
+      selector:
+        boolean:
+    direction:
+      selector:
+        select:
+          options:
+            - "out"
+            - "in"
+
+list_people:

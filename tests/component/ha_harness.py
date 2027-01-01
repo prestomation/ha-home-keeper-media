@@ -5,11 +5,32 @@ pytest-homeassistant has no release for a Home Assistant before 2026.11.
 """
 
 try:
-    from pytest_homeassistant.common import MockConfigEntry, async_fire_time_changed
+    from pytest_homeassistant.common import (
+        MockConfigEntry,
+        MockModule,
+        async_capture_events,
+        async_fire_time_changed,
+        mock_config_flow,
+        mock_integration,
+        mock_platform,
+    )
 except ModuleNotFoundError:
     from pytest_homeassistant_custom_component.common import (
         MockConfigEntry,
+        MockModule,
+        async_capture_events,
         async_fire_time_changed,
+        mock_config_flow,
+        mock_integration,
+        mock_platform,
     )
 
-__all__ = ["MockConfigEntry", "async_fire_time_changed"]
+__all__ = [
+    "MockConfigEntry",
+    "MockModule",
+    "async_capture_events",
+    "async_fire_time_changed",
+    "mock_config_flow",
+    "mock_integration",
+    "mock_platform",
+]

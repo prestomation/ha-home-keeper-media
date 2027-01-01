@@ -20,5 +20,900 @@
       "title": "Home Keeperia ei ole määritetty",
       "description": "Home Keeper Media vaatii ladatun Home Keeper -integraation. Lisää Home Keeper -integraatio tai ota se käyttöön."
     }
+  },
+  "entity": {
+    "sensor": {
+      "items": {
+        "name": "Kohteet"
+      },
+      "loans_out": {
+        "name": "Lainassa"
+      },
+      "loans_overdue": {
+        "name": "Myöhässä olevat lainat"
+      },
+      "finished_this_year": {
+        "name": "{person}: valmiit tänä vuonna"
+      },
+      "in_progress": {
+        "name": "{person}: kesken"
+      }
+    },
+    "todo": {
+      "up_next": {
+        "name": "{person}: seuraavaksi"
+      }
+    }
+  },
+  "selector": {
+    "loan_task": {
+      "options": {
+        "out": "Hae {title} takaisin: {party}",
+        "in": "Palauta {title}: {party}",
+        "prompt": "Tehtävän suorittaminen palauttaa lainan."
+      }
+    }
+  },
+  "exceptions": {
+    "not_loaded": {
+      "message": "Home Keeper Media ei ole ladattu."
+    },
+    "save_failed": {
+      "message": "Muutosta ei tallennettu. Katso Home Assistantin loki."
+    },
+    "no_person": {
+      "message": "Tähän käyttäjään ei ole yhdistetty henkilöä. Anna henkilö tai yhdistä henkilö käyttäjään."
+    },
+    "person_not_found": {
+      "message": "Millään henkilöllä ei ole ID:tä {id}."
+    },
+    "todo_entity_not_found": {
+      "message": "{entity_id} ei ole toisen integraation tehtävälista."
+    },
+    "todo_not_allowed": {
+      "message": "Vain {person} tai ylläpitäjä voi muuttaa tätä tehtävälistaa."
+    },
+    "invalid_field": {
+      "message": "Kentän {field} arvo ei kelpaa."
+    },
+    "field_required": {
+      "message": "{field} on pakollinen."
+    },
+    "field_too_long": {
+      "message": "{field} on liian pitkä. Enimmäispituus on {max}."
+    },
+    "out_of_range": {
+      "message": "Kentän {field} pitää olla välillä {low}–{high}."
+    },
+    "invalid_date": {
+      "message": "Kentän {field} pitää olla päivämäärä muodossa YYYY-MM-DD."
+    },
+    "invalid_choice": {
+      "message": "Kentän {field} pitää olla jokin näistä: {options}."
+    },
+    "invalid_barcode": {
+      "message": "Viivakoodi ei kelpaa. Tarkista jokainen numero."
+    },
+    "unknown_field": {
+      "message": "Kenttää {field} ei ole."
+    },
+    "unknown_kind": {
+      "message": "Laji \"{kind}\" on tuntematon. Käytä jotakin näistä: {kinds}."
+    },
+    "room_not_found": {
+      "message": "Millään huoneella ei ole ID:tä {id}."
+    },
+    "bookcase_not_found": {
+      "message": "Millään kirjahyllyllä ei ole ID:tä {id}."
+    },
+    "shelf_not_found": {
+      "message": "Millään hyllytasolla ei ole ID:tä {id}."
+    },
+    "item_not_found": {
+      "message": "Millään kohteella ei ole ID:tä {id}."
+    },
+    "copy_not_found": {
+      "message": "Millään kappaleella ei ole ID:tä {id}."
+    },
+    "loan_not_found": {
+      "message": "Millään lainalla ei ole ID:tä {id}."
+    },
+    "photo_not_found": {
+      "message": "Millään kuvalla ei ole ID:tä {id}."
+    },
+    "status_not_found": {
+      "message": "Henkilöllä ei ole tilaa tälle kohteelle."
+    },
+    "places_shared": {
+      "message": "Home Keeper Library hoitaa huoneet ja hyllytasot. Yritä uudelleen, kun se on käynnistynyt."
+    },
+    "room_not_empty": {
+      "message": "Huoneessa on {count} kirjahyllyä. Käytä force-arvoa, jos haluat poistaa myös ne."
+    },
+    "bookcase_not_empty": {
+      "message": "Kirjahyllyssä on {count} hyllytasoa. Käytä force-arvoa, jos haluat poistaa myös ne."
+    },
+    "shelf_not_empty": {
+      "message": "Hyllytasolla on {count} kappaletta. Käytä force-arvoa, jos haluat siirtää ne pois hyllytasolta."
+    },
+    "digital_no_shelf": {
+      "message": "Vain fyysinen kappale voi olla hyllytasolla. Vaihda muoto tai poista hyllytaso."
+    },
+    "digital_no_loan": {
+      "message": "Vain fyysisen kappaleen voi lainata."
+    },
+    "copy_already_lent": {
+      "message": "Kappale on lainassa. Palauta laina ensin."
+    },
+    "due_before_start": {
+      "message": "Eräpäivä on ennen aloituspäivää."
+    },
+    "returned_before_start": {
+      "message": "Palautuspäivä on ennen aloituspäivää."
+    },
+    "loan_already_returned": {
+      "message": "Laina on jo palautettu."
+    },
+    "not_on_wishlist": {
+      "message": "Kohde ei ole toivelistalla."
+    },
+    "document_damaged": {
+      "message": "Tallennetuissa tiedoissa on vaurio kohdassa {section}. Tiedosto pysyy ennallaan. Palauta se varmuuskopiosta ja lataa sitten Home Keeper Media uudelleen."
+    },
+    "document_unknown_kind": {
+      "message": "Tallennetuissa tiedoissa on kohde, jonka laji on \"{kind}\". Tämä versio tuntee: {kinds}. Päivitä Home Keeper Media."
+    },
+    "document_newer": {
+      "message": "Tallennettujen tietojen muoto on {format}. Tämä versio lukee muodon {known} tai alemman. Päivitä Home Keeper Media."
+    },
+    "import_damaged": {
+      "message": "Asiakirjassa on vaurio kohdassa {section}."
+    },
+    "import_newer": {
+      "message": "Asiakirjan muoto on {format}. Tämä versio lukee muodon {known} tai alemman."
+    },
+    "import_double": {
+      "message": "Asiakirjassa on tietue {id} useammin kuin 1 kerran."
+    },
+    "import_no_record": {
+      "message": "{field} {id} ei ole asiakirjassa eikä kodissa."
+    },
+    "import_other_item": {
+      "message": "Tietue {id} kuuluu toiseen kohteeseen."
+    }
+  },
+  "services": {
+    "add_room": {
+      "name": "Lisää huone",
+      "description": "Lisää huone.",
+      "fields": {
+        "name": {
+          "name": "Nimi",
+          "description": "Näytettävä nimi."
+        },
+        "area_id": {
+          "name": "Alue",
+          "description": "Huoneen Home Assistant -alue."
+        },
+        "order": {
+          "name": "Järjestys",
+          "description": "Lajittelupaikka. Pienempi tulee ensin."
+        }
+      }
+    },
+    "update_room": {
+      "name": "Muuta huonetta",
+      "description": "Muuta huonetta.",
+      "fields": {
+        "room_id": {
+          "name": "Huone",
+          "description": "Huoneen ID."
+        },
+        "name": {
+          "name": "Nimi",
+          "description": "Näytettävä nimi."
+        },
+        "area_id": {
+          "name": "Alue",
+          "description": "Huoneen Home Assistant -alue."
+        },
+        "order": {
+          "name": "Järjestys",
+          "description": "Lajittelupaikka. Pienempi tulee ensin."
+        }
+      }
+    },
+    "delete_room": {
+      "name": "Poista huone",
+      "description": "Poista huone. Huone, jossa on kirjahyllyjä, tarvitsee force-arvon.",
+      "fields": {
+        "room_id": {
+          "name": "Huone",
+          "description": "Huoneen ID."
+        },
+        "force": {
+          "name": "Pakota",
+          "description": "Poista myös sisältö. Kappaleet jäävät ilman hyllytasoa."
+        }
+      }
+    },
+    "add_bookcase": {
+      "name": "Lisää kirjahylly",
+      "description": "Lisää kirjahylly huoneeseen.",
+      "fields": {
+        "room_id": {
+          "name": "Huone",
+          "description": "Huoneen ID."
+        },
+        "name": {
+          "name": "Nimi",
+          "description": "Näytettävä nimi."
+        },
+        "note": {
+          "name": "Muistiinpano",
+          "description": "Lyhyt muistiinpano."
+        },
+        "order": {
+          "name": "Järjestys",
+          "description": "Lajittelupaikka. Pienempi tulee ensin."
+        }
+      }
+    },
+    "update_bookcase": {
+      "name": "Muuta kirjahyllyä",
+      "description": "Muuta kirjahyllyä tai siirrä se toiseen huoneeseen.",
+      "fields": {
+        "bookcase_id": {
+          "name": "Kirjahylly",
+          "description": "Kirjahyllyn ID."
+        },
+        "room_id": {
+          "name": "Huone",
+          "description": "Huoneen ID."
+        },
+        "name": {
+          "name": "Nimi",
+          "description": "Näytettävä nimi."
+        },
+        "note": {
+          "name": "Muistiinpano",
+          "description": "Lyhyt muistiinpano."
+        },
+        "order": {
+          "name": "Järjestys",
+          "description": "Lajittelupaikka. Pienempi tulee ensin."
+        }
+      }
+    },
+    "delete_bookcase": {
+      "name": "Poista kirjahylly",
+      "description": "Poista kirjahylly. Kirjahylly, jossa on hyllytasoja, tarvitsee force-arvon.",
+      "fields": {
+        "bookcase_id": {
+          "name": "Kirjahylly",
+          "description": "Kirjahyllyn ID."
+        },
+        "force": {
+          "name": "Pakota",
+          "description": "Poista myös sisältö. Kappaleet jäävät ilman hyllytasoa."
+        }
+      }
+    },
+    "add_shelf": {
+      "name": "Lisää hyllytaso",
+      "description": "Lisää hyllytaso kirjahyllyyn.",
+      "fields": {
+        "bookcase_id": {
+          "name": "Kirjahylly",
+          "description": "Kirjahyllyn ID."
+        },
+        "name": {
+          "name": "Nimi",
+          "description": "Näytettävä nimi."
+        },
+        "order": {
+          "name": "Järjestys",
+          "description": "Lajittelupaikka. Pienempi tulee ensin."
+        }
+      }
+    },
+    "update_shelf": {
+      "name": "Muuta hyllytasoa",
+      "description": "Muuta hyllytasoa tai siirrä se toiseen kirjahyllyyn.",
+      "fields": {
+        "shelf_id": {
+          "name": "Hyllytaso",
+          "description": "Hyllytason ID."
+        },
+        "bookcase_id": {
+          "name": "Kirjahylly",
+          "description": "Kirjahyllyn ID."
+        },
+        "name": {
+          "name": "Nimi",
+          "description": "Näytettävä nimi."
+        },
+        "order": {
+          "name": "Järjestys",
+          "description": "Lajittelupaikka. Pienempi tulee ensin."
+        }
+      }
+    },
+    "delete_shelf": {
+      "name": "Poista hyllytaso",
+      "description": "Poista hyllytaso. Hyllytaso, jolla on kappaleita, vaatii force-arvon.",
+      "fields": {
+        "shelf_id": {
+          "name": "Hyllytaso",
+          "description": "Hyllytason ID."
+        },
+        "force": {
+          "name": "Pakota",
+          "description": "Poista myös sisältö. Kappaleet jäävät ilman hyllytasoa."
+        }
+      }
+    },
+    "add_item": {
+      "name": "Lisää kohde",
+      "description": "Lisää kohde. Sama kutsu voi lisätä kappaleen hyllytasolle.",
+      "fields": {
+        "title": {
+          "name": "Nimeke",
+          "description": "Kohteen nimi."
+        },
+        "kind": {
+          "name": "Laji",
+          "description": "Kohteen laji. Käytä arvoa \"other\" musiikille, peleille ja kaikelle muulle."
+        },
+        "creators": {
+          "name": "Tekijät",
+          "description": "Kohteen tekijät, esimerkiksi artistit."
+        },
+        "year": {
+          "name": "Vuosi",
+          "description": "Ensimmäisen julkaisun vuosi."
+        },
+        "barcode": {
+          "name": "Viivakoodi",
+          "description": "EAN- tai UPC-koodi."
+        },
+        "description": {
+          "name": "Kuvaus",
+          "description": "Kohteen kuvaus."
+        },
+        "genres": {
+          "name": "Genret",
+          "description": "Kohteen genret."
+        },
+        "tags": {
+          "name": "Tunnisteet",
+          "description": "Kohteen tunnisteet."
+        },
+        "notes": {
+          "name": "Muistiinpanot",
+          "description": "Muistiinpanot, jotka jokainen käyttäjä voi lukea."
+        },
+        "refs": {
+          "name": "Luettelo-ID:t",
+          "description": "Kohteen ID kussakin luettelossa."
+        },
+        "movie": {
+          "name": "Elokuvan tiedot",
+          "description": "Kentät original_title, runtime, directors ja cast."
+        },
+        "other": {
+          "name": "Muut tiedot",
+          "description": "Kenttä label, esimerkiksi \"Vinyyli\" tai \"Lautapeli\"."
+        },
+        "copy": {
+          "name": "Uusi kappale",
+          "description": "Kohteen mukana lisättävän kappaleen kentät, esimerkiksi shelf_id ja format."
+        }
+      }
+    },
+    "update_item": {
+      "name": "Päivitä kohde",
+      "description": "Muuta kohteen tietoja.",
+      "fields": {
+        "item_id": {
+          "name": "Kohde",
+          "description": "Kohteen ID."
+        },
+        "title": {
+          "name": "Nimeke",
+          "description": "Kohteen nimi."
+        },
+        "kind": {
+          "name": "Laji",
+          "description": "Kohteen laji. Käytä arvoa \"other\" musiikille, peleille ja kaikelle muulle."
+        },
+        "creators": {
+          "name": "Tekijät",
+          "description": "Kohteen tekijät, esimerkiksi artistit."
+        },
+        "year": {
+          "name": "Vuosi",
+          "description": "Ensimmäisen julkaisun vuosi."
+        },
+        "barcode": {
+          "name": "Viivakoodi",
+          "description": "EAN- tai UPC-koodi."
+        },
+        "description": {
+          "name": "Kuvaus",
+          "description": "Kohteen kuvaus."
+        },
+        "genres": {
+          "name": "Genret",
+          "description": "Kohteen genret."
+        },
+        "tags": {
+          "name": "Tunnisteet",
+          "description": "Kohteen tunnisteet."
+        },
+        "notes": {
+          "name": "Muistiinpanot",
+          "description": "Muistiinpanot, jotka jokainen käyttäjä voi lukea."
+        },
+        "refs": {
+          "name": "Luettelo-ID:t",
+          "description": "Kohteen ID kussakin luettelossa."
+        },
+        "movie": {
+          "name": "Elokuvan tiedot",
+          "description": "Kentät original_title, runtime, directors ja cast."
+        },
+        "other": {
+          "name": "Muut tiedot",
+          "description": "Kenttä label, esimerkiksi \"Vinyyli\" tai \"Lautapeli\"."
+        }
+      }
+    },
+    "delete_item": {
+      "name": "Poista kohde",
+      "description": "Poista kohde sekä sen kappaleet, lainat ja tilat.",
+      "fields": {
+        "item_id": {
+          "name": "Kohde",
+          "description": "Kohteen ID."
+        }
+      }
+    },
+    "add_copy": {
+      "name": "Lisää kappale",
+      "description": "Lisää kohteen kappale. Ensimmäinen kappale poistaa kohteen toivelistalta.",
+      "fields": {
+        "item_id": {
+          "name": "Kohde",
+          "description": "Kohteen ID."
+        },
+        "shelf_id": {
+          "name": "Hyllytaso",
+          "description": "Hyllytason ID. Tyhjä, jos hyllytasoa ei ole."
+        },
+        "format": {
+          "name": "Muoto",
+          "description": "Kappaleen muoto."
+        },
+        "edition": {
+          "name": "Painos",
+          "description": "Kappaleen painos."
+        },
+        "condition": {
+          "name": "Kunto",
+          "description": "Kappaleen kunto."
+        },
+        "acquired": {
+          "name": "Hankittu",
+          "description": "Päivä, jona kappale hankittiin."
+        },
+        "acquired_from": {
+          "name": "Hankittu paikasta",
+          "description": "Kauppa tai henkilö."
+        },
+        "price": {
+          "name": "Hinta",
+          "description": "Maksettu hinta."
+        },
+        "value": {
+          "name": "Arvo",
+          "description": "Kappaleen nykyinen arvo."
+        },
+        "note": {
+          "name": "Muistiinpano",
+          "description": "Lyhyt muistiinpano."
+        }
+      }
+    },
+    "update_copy": {
+      "name": "Muuta kappaletta",
+      "description": "Muuta kappaletta.",
+      "fields": {
+        "copy_id": {
+          "name": "Kappale",
+          "description": "Kappaleen ID."
+        },
+        "shelf_id": {
+          "name": "Hyllytaso",
+          "description": "Hyllytason ID. Tyhjä, jos hyllytasoa ei ole."
+        },
+        "format": {
+          "name": "Muoto",
+          "description": "Kappaleen muoto."
+        },
+        "edition": {
+          "name": "Painos",
+          "description": "Kappaleen painos."
+        },
+        "condition": {
+          "name": "Kunto",
+          "description": "Kappaleen kunto."
+        },
+        "acquired": {
+          "name": "Hankittu",
+          "description": "Päivä, jona kappale hankittiin."
+        },
+        "acquired_from": {
+          "name": "Hankittu paikasta",
+          "description": "Kauppa tai henkilö."
+        },
+        "price": {
+          "name": "Hinta",
+          "description": "Maksettu hinta."
+        },
+        "value": {
+          "name": "Arvo",
+          "description": "Kappaleen nykyinen arvo."
+        },
+        "note": {
+          "name": "Muistiinpano",
+          "description": "Lyhyt muistiinpano."
+        }
+      }
+    },
+    "move_copy": {
+      "name": "Siirrä kappale",
+      "description": "Siirrä kappale hyllytasolle.",
+      "fields": {
+        "copy_id": {
+          "name": "Kappale",
+          "description": "Kappaleen ID."
+        },
+        "shelf_id": {
+          "name": "Hyllytaso",
+          "description": "Hyllytason ID. Tyhjä, jos hyllytasoa ei ole."
+        }
+      }
+    },
+    "delete_copy": {
+      "name": "Poista kappale",
+      "description": "Poista kappale ja sen lainat.",
+      "fields": {
+        "copy_id": {
+          "name": "Kappale",
+          "description": "Kappaleen ID."
+        }
+      }
+    },
+    "lend_copy": {
+      "name": "Lainaa kappale",
+      "description": "Lainaa kappale toiselle henkilölle.",
+      "fields": {
+        "copy_id": {
+          "name": "Kappale",
+          "description": "Kappaleen ID."
+        },
+        "party": {
+          "name": "Toinen henkilö",
+          "description": "Lainan toisen henkilön nimi."
+        },
+        "started": {
+          "name": "Aloitettu",
+          "description": "Aloituspäivä."
+        },
+        "due": {
+          "name": "Eräpäivä",
+          "description": "Eräpäivä."
+        },
+        "note": {
+          "name": "Muistiinpano",
+          "description": "Lyhyt muistiinpano."
+        },
+        "format": {
+          "name": "Muoto",
+          "description": "Kappaleen muoto."
+        }
+      }
+    },
+    "borrow_item": {
+      "name": "Lisää lainattu kohde",
+      "description": "Kirjaa kohde, jonka henkilö on lainannut.",
+      "fields": {
+        "item_id": {
+          "name": "Kohde",
+          "description": "Kohteen ID."
+        },
+        "person_id": {
+          "name": "Henkilö",
+          "description": "Henkilön ID tai entiteetti. Oletus on käyttäjän henkilö."
+        },
+        "party": {
+          "name": "Toinen henkilö",
+          "description": "Lainan toisen henkilön nimi."
+        },
+        "started": {
+          "name": "Aloitettu",
+          "description": "Aloituspäivä."
+        },
+        "due": {
+          "name": "Eräpäivä",
+          "description": "Eräpäivä."
+        },
+        "note": {
+          "name": "Muistiinpano",
+          "description": "Lyhyt muistiinpano."
+        },
+        "format": {
+          "name": "Muoto",
+          "description": "Kappaleen muoto."
+        }
+      }
+    },
+    "return_loan": {
+      "name": "Palauta laina",
+      "description": "Kirjaa lainan palautus.",
+      "fields": {
+        "loan_id": {
+          "name": "Laina",
+          "description": "Lainan ID."
+        },
+        "returned": {
+          "name": "Palautettu",
+          "description": "Palautuspäivä. Oletus on tänään."
+        }
+      }
+    },
+    "update_loan": {
+      "name": "Muuta lainaa",
+      "description": "Muuta lainaa.",
+      "fields": {
+        "loan_id": {
+          "name": "Laina",
+          "description": "Lainan ID."
+        },
+        "party": {
+          "name": "Toinen henkilö",
+          "description": "Lainan toisen henkilön nimi."
+        },
+        "started": {
+          "name": "Aloitettu",
+          "description": "Aloituspäivä."
+        },
+        "due": {
+          "name": "Eräpäivä",
+          "description": "Eräpäivä."
+        },
+        "note": {
+          "name": "Muistiinpano",
+          "description": "Lyhyt muistiinpano."
+        },
+        "format": {
+          "name": "Muoto",
+          "description": "Kappaleen muoto."
+        }
+      }
+    },
+    "delete_loan": {
+      "name": "Poista laina",
+      "description": "Poista laina ja sen Home Keeper -tehtävä.",
+      "fields": {
+        "loan_id": {
+          "name": "Laina",
+          "description": "Lainan ID."
+        }
+      }
+    },
+    "add_to_wishlist": {
+      "name": "Lisää toivelistalle",
+      "description": "Lisää kohde henkilön toivelistalle tai muuta sen merkintää.",
+      "fields": {
+        "item_id": {
+          "name": "Kohde",
+          "description": "Kohteen ID."
+        },
+        "person_id": {
+          "name": "Henkilö",
+          "description": "Henkilön ID tai entiteetti. Oletus on käyttäjän henkilö."
+        },
+        "buy": {
+          "name": "Osta",
+          "description": "Lisää kohde henkilön toiveiden tehtävälistalle."
+        }
+      }
+    },
+    "remove_from_wishlist": {
+      "name": "Poista toivelistalta",
+      "description": "Poista kohde toivelistalta.",
+      "fields": {
+        "item_id": {
+          "name": "Kohde",
+          "description": "Kohteen ID."
+        }
+      }
+    },
+    "set_status": {
+      "name": "Aseta tila",
+      "description": "Aseta kohteen tila henkilölle. Muu kuin ylläpitäjä voi asettaa vain oman tilansa.",
+      "fields": {
+        "item_id": {
+          "name": "Kohde",
+          "description": "Kohteen ID."
+        },
+        "person_id": {
+          "name": "Henkilö",
+          "description": "Henkilön ID tai entiteetti. Oletus on käyttäjän henkilö."
+        },
+        "status": {
+          "name": "Tila",
+          "description": "Kohteen tila henkilölle."
+        },
+        "rating": {
+          "name": "Arvosana",
+          "description": "Arvosana 1–5."
+        },
+        "started": {
+          "name": "Aloitettu",
+          "description": "Aloituspäivä."
+        },
+        "finished": {
+          "name": "Valmis",
+          "description": "Päivä, jona henkilö sai kohteen valmiiksi."
+        },
+        "times": {
+          "name": "Kerrat",
+          "description": "Kuinka monta kertaa henkilö on saanut kohteen valmiiksi."
+        },
+        "private_notes": {
+          "name": "Yksityiset muistiinpanot",
+          "description": "Muistiinpanot, jotka vain henkilö voi lukea."
+        }
+      }
+    },
+    "clear_status": {
+      "name": "Tyhjennä tila",
+      "description": "Poista henkilön tila, arvio ja muistiinpanot kohteelta. Muu kuin ylläpitäjä voi tyhjentää vain oman tilansa.",
+      "fields": {
+        "item_id": {
+          "name": "Kohde",
+          "description": "Kohteen ID."
+        },
+        "person_id": {
+          "name": "Henkilö",
+          "description": "Henkilön ID tai entiteetti. Oletus on käyttäjän henkilö."
+        }
+      }
+    },
+    "set_person_settings": {
+      "name": "Aseta henkilön asetukset",
+      "description": "Aseta henkilön media-asetukset. Muu kuin ylläpitäjä voi asettaa vain oman jakamisensa ja tavoitteensa.",
+      "fields": {
+        "person_id": {
+          "name": "Henkilö",
+          "description": "Henkilön ID tai entiteetti. Oletus on käyttäjän henkilö."
+        },
+        "share_status": {
+          "name": "Jaa tila",
+          "description": "Muut käyttäjät näkevät tilan. Kun asetus on pois päältä, henkilön anturit ja tehtävälista eivät ole käytettävissä."
+        },
+        "yearly_goal": {
+          "name": "Vuositavoite",
+          "description": "Tänä vuonna valmiiksi saatavien kohteiden määrä."
+        },
+        "wishlist_todo": {
+          "name": "Toivelista",
+          "description": "Tehtävälista ostettaville kohteille. Vain ylläpitäjä voi asettaa sen."
+        }
+      }
+    },
+    "export_data": {
+      "name": "Vie tiedot",
+      "description": "Palauta kaikki tiedot. Muiden henkilöiden yksityiset muistiinpanot jäävät pois."
+    },
+    "import_data": {
+      "name": "Tuo tiedot",
+      "description": "Tuo viennin tiedot. Vastaavat tietueet päivitetään, ja kaikki muut tietueet pysyvät.",
+      "fields": {
+        "document": {
+          "name": "Asiakirja",
+          "description": "Vientipalvelun vastaus tai sen tiedot."
+        },
+        "dry_run": {
+          "name": "Koeajo",
+          "description": "Raportoi vain tuonnin muutokset."
+        }
+      }
+    },
+    "list_items": {
+      "name": "Luettele kohteet",
+      "description": "Palauta suodattimiin sopivat kohteet.",
+      "fields": {
+        "query": {
+          "name": "Haku",
+          "description": "Teksti nimessä, tekijöissä, genreissä tai tunnisteissa."
+        },
+        "kind": {
+          "name": "Laji",
+          "description": "Kohteen laji. Käytä arvoa \"other\" musiikille, peleille ja kaikelle muulle."
+        },
+        "barcode": {
+          "name": "Viivakoodi",
+          "description": "EAN- tai UPC-koodi."
+        },
+        "room_id": {
+          "name": "Huone",
+          "description": "Huoneen ID."
+        },
+        "shelf_id": {
+          "name": "Hyllytaso",
+          "description": "Hyllytason ID."
+        },
+        "format": {
+          "name": "Muoto",
+          "description": "Kappaleen muoto."
+        },
+        "owned": {
+          "name": "Omistettu",
+          "description": "Vain kohteet, joilla on kappale, tai vain kohteet ilman kappaletta."
+        },
+        "wishlist": {
+          "name": "Toivelista",
+          "description": "Vain toivelistalla olevat kohteet tai vain kohteet, jotka eivät ole toivelistalla."
+        },
+        "status": {
+          "name": "Tila",
+          "description": "Kohteen tila henkilölle."
+        },
+        "person_id": {
+          "name": "Henkilö",
+          "description": "Henkilön ID tai entiteetti. Oletus on käyttäjän henkilö."
+        },
+        "limit": {
+          "name": "Raja",
+          "description": "Kohteiden enimmäismäärä."
+        }
+      }
+    },
+    "get_item": {
+      "name": "Hae kohde",
+      "description": "Palauta kohde sekä sen kappaleet ja lainat.",
+      "fields": {
+        "item_id": {
+          "name": "Kohde",
+          "description": "Kohteen ID."
+        }
+      }
+    },
+    "list_places": {
+      "name": "Luettele paikat",
+      "description": "Palauta huoneet, kirjahyllyt ja hyllytasot."
+    },
+    "list_loans": {
+      "name": "Luettele lainat",
+      "description": "Palauta lainat.",
+      "fields": {
+        "open": {
+          "name": "Avoin",
+          "description": "Vain avoimet lainat tai vain palautetut lainat."
+        },
+        "direction": {
+          "name": "Suunta",
+          "description": "\"out\" uloslainatulle kohteelle, \"in\" lainaksi saadulle kohteelle."
+        }
+      }
+    },
+    "list_people": {
+      "name": "Luettele henkilöt",
+      "description": "Palauta henkilöt ja heidän media-asetuksensa."
+    }
   }
 }

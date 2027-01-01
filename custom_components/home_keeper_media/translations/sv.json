@@ -20,5 +20,900 @@
       "title": "Home Keeper är inte konfigurerat",
       "description": "Home Keeper Media kräver en inläst Home Keeper-integration. Lägg till eller aktivera Home Keeper-integrationen."
     }
+  },
+  "entity": {
+    "sensor": {
+      "items": {
+        "name": "Medier"
+      },
+      "loans_out": {
+        "name": "Utlånade"
+      },
+      "loans_overdue": {
+        "name": "Försenade lån"
+      },
+      "finished_this_year": {
+        "name": "{person}: klara i år"
+      },
+      "in_progress": {
+        "name": "{person}: pågår"
+      }
+    },
+    "todo": {
+      "up_next": {
+        "name": "{person}: härnäst"
+      }
+    }
+  },
+  "selector": {
+    "loan_task": {
+      "options": {
+        "out": "Få tillbaka {title} från {party}",
+        "in": "Lämna tillbaka {title} till {party}",
+        "prompt": "När uppgiften slutförs återlämnas lånet."
+      }
+    }
+  },
+  "exceptions": {
+    "not_loaded": {
+      "message": "Home Keeper Media är inte inläst."
+    },
+    "save_failed": {
+      "message": "Ändringen sparades inte. Titta i loggen för Home Assistant."
+    },
+    "no_person": {
+      "message": "Ingen person är kopplad till den här användaren. Ange en person, eller koppla en person till användaren."
+    },
+    "person_not_found": {
+      "message": "Ingen person har ID {id}."
+    },
+    "todo_entity_not_found": {
+      "message": "{entity_id} är inte en att göra-lista från en annan integration."
+    },
+    "todo_not_allowed": {
+      "message": "Bara {person} eller en adminanvändare kan ändra denna att göra-lista."
+    },
+    "invalid_field": {
+      "message": "Värdet för {field} är ogiltigt."
+    },
+    "field_required": {
+      "message": "{field} krävs."
+    },
+    "field_too_long": {
+      "message": "{field} är för lång. Maximum är {max}."
+    },
+    "out_of_range": {
+      "message": "{field} måste vara från {low} till {high}."
+    },
+    "invalid_date": {
+      "message": "{field} måste vara ett datum i formen YYYY-MM-DD."
+    },
+    "invalid_choice": {
+      "message": "{field} måste vara ett av: {options}."
+    },
+    "invalid_barcode": {
+      "message": "Streckkoden är inte giltig. Kontrollera varje siffra."
+    },
+    "unknown_field": {
+      "message": "Det finns inget fält {field}."
+    },
+    "unknown_kind": {
+      "message": "Typen \"{kind}\" är okänd. Använd en av dessa: {kinds}."
+    },
+    "room_not_found": {
+      "message": "Inget rum har ID {id}."
+    },
+    "bookcase_not_found": {
+      "message": "Ingen bokhylla har ID {id}."
+    },
+    "shelf_not_found": {
+      "message": "Inget hyllplan har ID {id}."
+    },
+    "item_not_found": {
+      "message": "Inget medium har ID {id}."
+    },
+    "copy_not_found": {
+      "message": "Inget exemplar har ID {id}."
+    },
+    "loan_not_found": {
+      "message": "Inget lån har ID {id}."
+    },
+    "photo_not_found": {
+      "message": "Inget foto har ID {id}."
+    },
+    "status_not_found": {
+      "message": "Personen har ingen status för det här mediet."
+    },
+    "places_shared": {
+      "message": "Home Keeper Library sköter rummen och hyllplanen. Försök igen när det har startat."
+    },
+    "room_not_empty": {
+      "message": "Rummet har {count} bokhyllor. Använd force för att ta bort dem också."
+    },
+    "bookcase_not_empty": {
+      "message": "Bokhyllan har {count} hyllplan. Använd force för att ta bort dem också."
+    },
+    "shelf_not_empty": {
+      "message": "Hyllplanet har {count} exemplar. Använd force för att flytta dem till inget hyllplan."
+    },
+    "digital_no_shelf": {
+      "message": "Bara ett fysiskt exemplar kan stå på ett hyllplan. Ändra formatet eller ta bort hyllplanet."
+    },
+    "digital_no_loan": {
+      "message": "Bara ett fysiskt exemplar kan lånas ut."
+    },
+    "copy_already_lent": {
+      "message": "Exemplaret är utlånat. Återlämna lånet först."
+    },
+    "due_before_start": {
+      "message": "Förfallodatumet är före startdatumet."
+    },
+    "returned_before_start": {
+      "message": "Återlämningsdatumet är före startdatumet."
+    },
+    "loan_already_returned": {
+      "message": "Lånet är redan återlämnat."
+    },
+    "not_on_wishlist": {
+      "message": "Mediet finns inte på någon önskelista."
+    },
+    "document_damaged": {
+      "message": "De sparade uppgifterna är skadade i {section}. Filen förblir som den är. Återställ den från en säkerhetskopia och läs sedan in Home Keeper Media igen."
+    },
+    "document_unknown_kind": {
+      "message": "De sparade uppgifterna har ett medium av typen \"{kind}\". Den här versionen känner till: {kinds}. Uppdatera Home Keeper Media."
+    },
+    "document_newer": {
+      "message": "De sparade uppgifterna har format {format}. Den här versionen läser format {known} eller lägre. Uppdatera Home Keeper Media."
+    },
+    "import_damaged": {
+      "message": "Dokumentet är skadat i {section}."
+    },
+    "import_newer": {
+      "message": "Dokumentet har format {format}. Den här versionen läser format {known} eller lägre."
+    },
+    "import_double": {
+      "message": "Dokumentet har posten {id} mer än 1 gång."
+    },
+    "import_no_record": {
+      "message": "{field} {id} finns varken i dokumentet eller i hemmet."
+    },
+    "import_other_item": {
+      "message": "Posten {id} hör till ett annat medium."
+    }
+  },
+  "services": {
+    "add_room": {
+      "name": "Lägg till rum",
+      "description": "Lägg till ett rum.",
+      "fields": {
+        "name": {
+          "name": "Namn",
+          "description": "Visningsnamnet."
+        },
+        "area_id": {
+          "name": "Område",
+          "description": "Rummets område i Home Assistant."
+        },
+        "order": {
+          "name": "Ordning",
+          "description": "Sorteringspositionen. Lägre kommer först."
+        }
+      }
+    },
+    "update_room": {
+      "name": "Ändra rum",
+      "description": "Ändra ett rum.",
+      "fields": {
+        "room_id": {
+          "name": "Rum",
+          "description": "Rummets ID."
+        },
+        "name": {
+          "name": "Namn",
+          "description": "Visningsnamnet."
+        },
+        "area_id": {
+          "name": "Område",
+          "description": "Rummets område i Home Assistant."
+        },
+        "order": {
+          "name": "Ordning",
+          "description": "Sorteringspositionen. Lägre kommer först."
+        }
+      }
+    },
+    "delete_room": {
+      "name": "Ta bort rum",
+      "description": "Ta bort ett rum. Ett rum med bokhyllor behöver force.",
+      "fields": {
+        "room_id": {
+          "name": "Rum",
+          "description": "Rummets ID."
+        },
+        "force": {
+          "name": "Tvinga",
+          "description": "Ta även bort innehållet. Exemplaren flyttas till inget hyllplan."
+        }
+      }
+    },
+    "add_bookcase": {
+      "name": "Lägg till bokhylla",
+      "description": "Lägg till en bokhylla i ett rum.",
+      "fields": {
+        "room_id": {
+          "name": "Rum",
+          "description": "Rummets ID."
+        },
+        "name": {
+          "name": "Namn",
+          "description": "Visningsnamnet."
+        },
+        "note": {
+          "name": "Anteckning",
+          "description": "En kort anteckning."
+        },
+        "order": {
+          "name": "Ordning",
+          "description": "Sorteringspositionen. Lägre kommer först."
+        }
+      }
+    },
+    "update_bookcase": {
+      "name": "Ändra bokhylla",
+      "description": "Ändra en bokhylla eller flytta den till ett annat rum.",
+      "fields": {
+        "bookcase_id": {
+          "name": "Bokhylla",
+          "description": "Bokhyllans ID."
+        },
+        "room_id": {
+          "name": "Rum",
+          "description": "Rummets ID."
+        },
+        "name": {
+          "name": "Namn",
+          "description": "Visningsnamnet."
+        },
+        "note": {
+          "name": "Anteckning",
+          "description": "En kort anteckning."
+        },
+        "order": {
+          "name": "Ordning",
+          "description": "Sorteringspositionen. Lägre kommer först."
+        }
+      }
+    },
+    "delete_bookcase": {
+      "name": "Ta bort bokhylla",
+      "description": "Ta bort en bokhylla. En bokhylla med hyllplan behöver force.",
+      "fields": {
+        "bookcase_id": {
+          "name": "Bokhylla",
+          "description": "Bokhyllans ID."
+        },
+        "force": {
+          "name": "Tvinga",
+          "description": "Ta även bort innehållet. Exemplaren flyttas till inget hyllplan."
+        }
+      }
+    },
+    "add_shelf": {
+      "name": "Lägg till hyllplan",
+      "description": "Lägg till ett hyllplan i en bokhylla.",
+      "fields": {
+        "bookcase_id": {
+          "name": "Bokhylla",
+          "description": "Bokhyllans ID."
+        },
+        "name": {
+          "name": "Namn",
+          "description": "Visningsnamnet."
+        },
+        "order": {
+          "name": "Ordning",
+          "description": "Sorteringspositionen. Lägre kommer först."
+        }
+      }
+    },
+    "update_shelf": {
+      "name": "Ändra hyllplan",
+      "description": "Ändra ett hyllplan eller flytta det till en annan bokhylla.",
+      "fields": {
+        "shelf_id": {
+          "name": "Hyllplan",
+          "description": "Hyllplanets ID."
+        },
+        "bookcase_id": {
+          "name": "Bokhylla",
+          "description": "Bokhyllans ID."
+        },
+        "name": {
+          "name": "Namn",
+          "description": "Visningsnamnet."
+        },
+        "order": {
+          "name": "Ordning",
+          "description": "Sorteringspositionen. Lägre kommer först."
+        }
+      }
+    },
+    "delete_shelf": {
+      "name": "Ta bort hyllplan",
+      "description": "Ta bort ett hyllplan. Ett hyllplan med exemplar kräver force.",
+      "fields": {
+        "shelf_id": {
+          "name": "Hyllplan",
+          "description": "Hyllplanets ID."
+        },
+        "force": {
+          "name": "Tvinga",
+          "description": "Ta även bort innehållet. Exemplaren flyttas till inget hyllplan."
+        }
+      }
+    },
+    "add_item": {
+      "name": "Lägg till medium",
+      "description": "Lägg till ett medium. Samma anrop kan lägga till ett exemplar på ett hyllplan.",
+      "fields": {
+        "title": {
+          "name": "Titel",
+          "description": "Mediets titel."
+        },
+        "kind": {
+          "name": "Typ",
+          "description": "Mediets typ. Använd \"other\" för musik, spel och allt annat."
+        },
+        "creators": {
+          "name": "Skapare",
+          "description": "Vem som har gjort mediet, till exempel artisterna."
+        },
+        "year": {
+          "name": "År",
+          "description": "Året för den första utgivningen."
+        },
+        "barcode": {
+          "name": "Streckkod",
+          "description": "EAN- eller UPC-koden."
+        },
+        "description": {
+          "name": "Beskrivning",
+          "description": "Mediets beskrivning."
+        },
+        "genres": {
+          "name": "Genrer",
+          "description": "Mediets genrer."
+        },
+        "tags": {
+          "name": "Taggar",
+          "description": "Mediets taggar."
+        },
+        "notes": {
+          "name": "Anteckningar",
+          "description": "Anteckningar som varje användare kan läsa."
+        },
+        "refs": {
+          "name": "Katalog-ID",
+          "description": "Mediets ID i varje katalog."
+        },
+        "movie": {
+          "name": "Filmdetaljer",
+          "description": "Fälten original_title, runtime, directors och cast."
+        },
+        "other": {
+          "name": "Andra detaljer",
+          "description": "Fältet label, till exempel \"Vinyl\" eller \"Brädspel\"."
+        },
+        "copy": {
+          "name": "Nytt exemplar",
+          "description": "Fälten för ett exemplar som läggs till med mediet, till exempel shelf_id och format."
+        }
+      }
+    },
+    "update_item": {
+      "name": "Uppdatera medium",
+      "description": "Ändra detaljerna för ett medium.",
+      "fields": {
+        "item_id": {
+          "name": "Medium",
+          "description": "Mediets ID."
+        },
+        "title": {
+          "name": "Titel",
+          "description": "Mediets titel."
+        },
+        "kind": {
+          "name": "Typ",
+          "description": "Mediets typ. Använd \"other\" för musik, spel och allt annat."
+        },
+        "creators": {
+          "name": "Skapare",
+          "description": "Vem som har gjort mediet, till exempel artisterna."
+        },
+        "year": {
+          "name": "År",
+          "description": "Året för den första utgivningen."
+        },
+        "barcode": {
+          "name": "Streckkod",
+          "description": "EAN- eller UPC-koden."
+        },
+        "description": {
+          "name": "Beskrivning",
+          "description": "Mediets beskrivning."
+        },
+        "genres": {
+          "name": "Genrer",
+          "description": "Mediets genrer."
+        },
+        "tags": {
+          "name": "Taggar",
+          "description": "Mediets taggar."
+        },
+        "notes": {
+          "name": "Anteckningar",
+          "description": "Anteckningar som varje användare kan läsa."
+        },
+        "refs": {
+          "name": "Katalog-ID",
+          "description": "Mediets ID i varje katalog."
+        },
+        "movie": {
+          "name": "Filmdetaljer",
+          "description": "Fälten original_title, runtime, directors och cast."
+        },
+        "other": {
+          "name": "Andra detaljer",
+          "description": "Fältet label, till exempel \"Vinyl\" eller \"Brädspel\"."
+        }
+      }
+    },
+    "delete_item": {
+      "name": "Ta bort medium",
+      "description": "Ta bort ett medium med dess exemplar, lån och statusar.",
+      "fields": {
+        "item_id": {
+          "name": "Medium",
+          "description": "Mediets ID."
+        }
+      }
+    },
+    "add_copy": {
+      "name": "Lägg till exemplar",
+      "description": "Lägg till ett exemplar av ett medium. Det första exemplaret tar bort mediet från önskelistan.",
+      "fields": {
+        "item_id": {
+          "name": "Medium",
+          "description": "Mediets ID."
+        },
+        "shelf_id": {
+          "name": "Hyllplan",
+          "description": "Hyllplanets ID. Tomt för inget hyllplan."
+        },
+        "format": {
+          "name": "Format",
+          "description": "Exemplarets format."
+        },
+        "edition": {
+          "name": "Utgåva",
+          "description": "Exemplarets utgåva."
+        },
+        "condition": {
+          "name": "Skick",
+          "description": "Exemplarets skick."
+        },
+        "acquired": {
+          "name": "Anskaffad",
+          "description": "Datumet då exemplaret anskaffades."
+        },
+        "acquired_from": {
+          "name": "Anskaffad från",
+          "description": "Butiken eller personen."
+        },
+        "price": {
+          "name": "Pris",
+          "description": "Det betalda priset."
+        },
+        "value": {
+          "name": "Värde",
+          "description": "Exemplarets nuvarande värde."
+        },
+        "note": {
+          "name": "Anteckning",
+          "description": "En kort anteckning."
+        }
+      }
+    },
+    "update_copy": {
+      "name": "Ändra exemplar",
+      "description": "Ändra ett exemplar.",
+      "fields": {
+        "copy_id": {
+          "name": "Exemplar",
+          "description": "Exemplarets ID."
+        },
+        "shelf_id": {
+          "name": "Hyllplan",
+          "description": "Hyllplanets ID. Tomt för inget hyllplan."
+        },
+        "format": {
+          "name": "Format",
+          "description": "Exemplarets format."
+        },
+        "edition": {
+          "name": "Utgåva",
+          "description": "Exemplarets utgåva."
+        },
+        "condition": {
+          "name": "Skick",
+          "description": "Exemplarets skick."
+        },
+        "acquired": {
+          "name": "Anskaffad",
+          "description": "Datumet då exemplaret anskaffades."
+        },
+        "acquired_from": {
+          "name": "Anskaffad från",
+          "description": "Butiken eller personen."
+        },
+        "price": {
+          "name": "Pris",
+          "description": "Det betalda priset."
+        },
+        "value": {
+          "name": "Värde",
+          "description": "Exemplarets nuvarande värde."
+        },
+        "note": {
+          "name": "Anteckning",
+          "description": "En kort anteckning."
+        }
+      }
+    },
+    "move_copy": {
+      "name": "Flytta exemplar",
+      "description": "Flytta ett exemplar till ett hyllplan.",
+      "fields": {
+        "copy_id": {
+          "name": "Exemplar",
+          "description": "Exemplarets ID."
+        },
+        "shelf_id": {
+          "name": "Hyllplan",
+          "description": "Hyllplanets ID. Tomt för inget hyllplan."
+        }
+      }
+    },
+    "delete_copy": {
+      "name": "Ta bort exemplar",
+      "description": "Ta bort ett exemplar och dess lån.",
+      "fields": {
+        "copy_id": {
+          "name": "Exemplar",
+          "description": "Exemplarets ID."
+        }
+      }
+    },
+    "lend_copy": {
+      "name": "Låna ut exemplar",
+      "description": "Låna ut ett exemplar till en annan person.",
+      "fields": {
+        "copy_id": {
+          "name": "Exemplar",
+          "description": "Exemplarets ID."
+        },
+        "party": {
+          "name": "Annan person",
+          "description": "Namnet på lånets andra person."
+        },
+        "started": {
+          "name": "Påbörjad",
+          "description": "Startdatumet."
+        },
+        "due": {
+          "name": "Förfaller",
+          "description": "Förfallodatumet."
+        },
+        "note": {
+          "name": "Anteckning",
+          "description": "En kort anteckning."
+        },
+        "format": {
+          "name": "Format",
+          "description": "Exemplarets format."
+        }
+      }
+    },
+    "borrow_item": {
+      "name": "Lägg till lånat medium",
+      "description": "Registrera ett medium som en person har lånat.",
+      "fields": {
+        "item_id": {
+          "name": "Medium",
+          "description": "Mediets ID."
+        },
+        "person_id": {
+          "name": "Person",
+          "description": "Personens ID eller entitet. Standard är användarens person."
+        },
+        "party": {
+          "name": "Annan person",
+          "description": "Namnet på lånets andra person."
+        },
+        "started": {
+          "name": "Påbörjad",
+          "description": "Startdatumet."
+        },
+        "due": {
+          "name": "Förfaller",
+          "description": "Förfallodatumet."
+        },
+        "note": {
+          "name": "Anteckning",
+          "description": "En kort anteckning."
+        },
+        "format": {
+          "name": "Format",
+          "description": "Exemplarets format."
+        }
+      }
+    },
+    "return_loan": {
+      "name": "Återlämna lån",
+      "description": "Registrera att ett lån har återlämnats.",
+      "fields": {
+        "loan_id": {
+          "name": "Lån",
+          "description": "Lånets ID."
+        },
+        "returned": {
+          "name": "Återlämnad",
+          "description": "Återlämningsdatumet. Standard är i dag."
+        }
+      }
+    },
+    "update_loan": {
+      "name": "Ändra lån",
+      "description": "Ändra ett lån.",
+      "fields": {
+        "loan_id": {
+          "name": "Lån",
+          "description": "Lånets ID."
+        },
+        "party": {
+          "name": "Annan person",
+          "description": "Namnet på lånets andra person."
+        },
+        "started": {
+          "name": "Påbörjad",
+          "description": "Startdatumet."
+        },
+        "due": {
+          "name": "Förfaller",
+          "description": "Förfallodatumet."
+        },
+        "note": {
+          "name": "Anteckning",
+          "description": "En kort anteckning."
+        },
+        "format": {
+          "name": "Format",
+          "description": "Exemplarets format."
+        }
+      }
+    },
+    "delete_loan": {
+      "name": "Ta bort lån",
+      "description": "Ta bort ett lån och dess Home Keeper-uppgift.",
+      "fields": {
+        "loan_id": {
+          "name": "Lån",
+          "description": "Lånets ID."
+        }
+      }
+    },
+    "add_to_wishlist": {
+      "name": "Lägg till på önskelistan",
+      "description": "Sätt ett medium på en persons önskelista, eller ändra dess post.",
+      "fields": {
+        "item_id": {
+          "name": "Medium",
+          "description": "Mediets ID."
+        },
+        "person_id": {
+          "name": "Person",
+          "description": "Personens ID eller entitet. Standard är användarens person."
+        },
+        "buy": {
+          "name": "Köp",
+          "description": "Sätt mediet på personens att göra-lista för önskningar."
+        }
+      }
+    },
+    "remove_from_wishlist": {
+      "name": "Ta bort från önskelistan",
+      "description": "Ta bort ett medium från önskelistan.",
+      "fields": {
+        "item_id": {
+          "name": "Medium",
+          "description": "Mediets ID."
+        }
+      }
+    },
+    "set_status": {
+      "name": "Ange status",
+      "description": "Ange en persons status för ett medium. En användare som inte är admin kan bara ange sin egen status.",
+      "fields": {
+        "item_id": {
+          "name": "Medium",
+          "description": "Mediets ID."
+        },
+        "person_id": {
+          "name": "Person",
+          "description": "Personens ID eller entitet. Standard är användarens person."
+        },
+        "status": {
+          "name": "Status",
+          "description": "Personens status för mediet."
+        },
+        "rating": {
+          "name": "Betyg",
+          "description": "Ett betyg från 1 till 5."
+        },
+        "started": {
+          "name": "Påbörjad",
+          "description": "Startdatumet."
+        },
+        "finished": {
+          "name": "Klar",
+          "description": "Datumet då personen blev klar med mediet."
+        },
+        "times": {
+          "name": "Antal gånger",
+          "description": "Hur många gånger personen har blivit klar med mediet."
+        },
+        "private_notes": {
+          "name": "Privata anteckningar",
+          "description": "Anteckningar som bara personen kan läsa."
+        }
+      }
+    },
+    "clear_status": {
+      "name": "Rensa status",
+      "description": "Ta bort en persons status, betyg och anteckningar för ett medium. En användare som inte är admin kan bara rensa sin egen status.",
+      "fields": {
+        "item_id": {
+          "name": "Medium",
+          "description": "Mediets ID."
+        },
+        "person_id": {
+          "name": "Person",
+          "description": "Personens ID eller entitet. Standard är användarens person."
+        }
+      }
+    },
+    "set_person_settings": {
+      "name": "Ange personinställningar",
+      "description": "Ange en persons medieinställningar. En användare som inte är admin kan bara ange sin egen delning och sitt eget mål.",
+      "fields": {
+        "person_id": {
+          "name": "Person",
+          "description": "Personens ID eller entitet. Standard är användarens person."
+        },
+        "share_status": {
+          "name": "Dela status",
+          "description": "Andra användare ser statusen. När den är av är personens sensorer och att göra-lista inte tillgängliga."
+        },
+        "yearly_goal": {
+          "name": "Årsmål",
+          "description": "Antalet medier att bli klar med i år."
+        },
+        "wishlist_todo": {
+          "name": "Önskelista",
+          "description": "Att göra-listan för medierna som ska köpas. Bara en adminanvändare kan ange den."
+        }
+      }
+    },
+    "export_data": {
+      "name": "Exportera data",
+      "description": "Returnera alla uppgifter. Andra personers privata anteckningar är utelämnade."
+    },
+    "import_data": {
+      "name": "Importera data",
+      "description": "Importera uppgifterna från en export. Poster som passar uppdateras, och alla andra poster finns kvar.",
+      "fields": {
+        "document": {
+          "name": "Dokument",
+          "description": "Svaret från exporttjänsten, eller dess uppgifter."
+        },
+        "dry_run": {
+          "name": "Testkörning",
+          "description": "Rapportera bara importens ändringar."
+        }
+      }
+    },
+    "list_items": {
+      "name": "Lista medier",
+      "description": "Returnera medierna som passar filtren.",
+      "fields": {
+        "query": {
+          "name": "Sök",
+          "description": "Text i titeln, skaparna, genrerna eller taggarna."
+        },
+        "kind": {
+          "name": "Typ",
+          "description": "Mediets typ. Använd \"other\" för musik, spel och allt annat."
+        },
+        "barcode": {
+          "name": "Streckkod",
+          "description": "EAN- eller UPC-koden."
+        },
+        "room_id": {
+          "name": "Rum",
+          "description": "Rummets ID."
+        },
+        "shelf_id": {
+          "name": "Hyllplan",
+          "description": "Hyllplanets ID."
+        },
+        "format": {
+          "name": "Format",
+          "description": "Exemplarets format."
+        },
+        "owned": {
+          "name": "Ägd",
+          "description": "Bara medier med ett exemplar, eller bara medier utan exemplar."
+        },
+        "wishlist": {
+          "name": "Önskelista",
+          "description": "Bara medier på en önskelista, eller bara medier på ingen önskelista."
+        },
+        "status": {
+          "name": "Status",
+          "description": "Personens status för mediet."
+        },
+        "person_id": {
+          "name": "Person",
+          "description": "Personens ID eller entitet. Standard är användarens person."
+        },
+        "limit": {
+          "name": "Gräns",
+          "description": "Högsta antalet medier."
+        }
+      }
+    },
+    "get_item": {
+      "name": "Hämta medium",
+      "description": "Returnera ett medium med dess exemplar och lån.",
+      "fields": {
+        "item_id": {
+          "name": "Medium",
+          "description": "Mediets ID."
+        }
+      }
+    },
+    "list_places": {
+      "name": "Lista platser",
+      "description": "Returnera rummen, bokhyllorna och hyllplanen."
+    },
+    "list_loans": {
+      "name": "Lista lån",
+      "description": "Returnera lånen.",
+      "fields": {
+        "open": {
+          "name": "Öppet",
+          "description": "Bara öppna lån, eller bara återlämnade lån."
+        },
+        "direction": {
+          "name": "Riktning",
+          "description": "\"out\" för ett utlånat medium, \"in\" för ett lånat medium."
+        }
+      }
+    },
+    "list_people": {
+      "name": "Lista personer",
+      "description": "Returnera personerna och deras medieinställningar."
+    }
   }
 }

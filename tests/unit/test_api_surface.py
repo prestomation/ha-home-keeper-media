@@ -12,19 +12,37 @@ def _names(rows) -> list[str]:
     return [row.name for row in rows]
 
 
-def test_every_service_is_declared() -> None:
-    found = [name for source in scan.sources() for name in scan.services(source)]
-    assert sorted(found) == sorted(_names(api_surface.SERVICES))
+def test_every_service_comes_from_the_table() -> None:
+    assert [name for source in scan.sources() for name in scan.services(source)] == []
+    loops = {
+        path.name: len(scan.table_loops(path.read_text(encoding="utf-8")))
+        for path in scan.FILES
+    }
+    assert {name: n for name, n in loops.items() if n} == {
+        "services.py": 1,
+        "websocket_api.py": 1,
+    }
 
 
 def test_every_websocket_command_is_declared() -> None:
     found = [n for source in scan.sources() for n in scan.websocket_commands(source)]
-    assert sorted(found) == sorted(_names(api_surface.WEBSOCKET_COMMANDS))
+    twins = [f"{scan.DOMAIN}/{name}" for name in _names(api_surface.SERVICES)]
+    assert sorted(found + twins) == sorted(_names(api_surface.WEBSOCKET_COMMANDS))
 
 
 def test_every_event_is_declared() -> None:
-    found = {name for source in scan.sources() for name in scan.events(source)}
+    assert {name for source in scan.sources() for name in scan.events(source)} == set()
+    found = {name for source in scan.sources() for name in scan.core_events(source)}
     assert found == set(_names(api_surface.EVENTS))
+
+
+def test_no_name_is_declared_2_times() -> None:
+    for rows in (
+        api_surface.SERVICES,
+        api_surface.WEBSOCKET_COMMANDS,
+        api_surface.EVENTS,
+    ):
+        assert len(set(_names(rows))) == len(rows)
 
 
 def test_every_name_has_the_domain() -> None:
@@ -45,6 +63,13 @@ def test_the_scan_sees_each_surface() -> None:
     assert scan.services(source) == {"add_item": False, "import_data": True}
     assert scan.websocket_commands(source) == {"home_keeper_media/list": False}
     assert scan.events(source) == {"home_keeper_media_item_added"}
+    core = "draft.fire(f'{NOUNS[section]}_added', id=1)\ndraft.fire('copy_moved')\n"
+    assert scan.core_events(core) == {
+        "home_keeper_media_room_added",
+        "home_keeper_media_bookcase_added",
+        "home_keeper_media_shelf_added",
+        "home_keeper_media_copy_moved",
+    }
 
 
 @pytest.mark.parametrize(
@@ -52,6 +77,8 @@ def test_the_scan_sees_each_surface() -> None:
     [
         "hass.services.async_register(DOMAIN, NAME, handler)",
         "hass.bus.async_fire(event_type, {})",
+        "for spec in SERVICES:\n    hass.services.async_register(DOMAIN, other, run)",
+        "for spec in MORE:\n    hass.services.async_register(DOMAIN, spec.name, run)",
     ],
 )
 def test_a_name_that_the_scan_cannot_read_is_an_error(source: str) -> None:

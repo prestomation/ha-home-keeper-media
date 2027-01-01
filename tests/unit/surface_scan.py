@@ -1,7 +1,9 @@
 """Reads the surfaces of the integration from its source, with no Home Assistant.
 
-It reads names that are a literal or an ``f"{DOMAIN}/…"`` string. A name of any other
-shape raises ``ValueError``, so a surface cannot hide from the checks.
+It reads names that are a literal or an ``f"{DOMAIN}/…"`` string. It also knows the 2
+loops that register each row of ``api_surface.SERVICES``, and the 1 place that fires an
+event of the core. A name of any other shape raises ``ValueError``, so a surface cannot
+hide from the checks.
 """
 
 from __future__ import annotations
@@ -13,6 +15,9 @@ from pathlib import Path
 DOMAIN = "home_keeper_media"
 COMPONENT = Path(__file__).resolve().parents[2] / "custom_components" / DOMAIN
 FILES = sorted(COMPONENT.rglob("*.py"))
+
+#: The places, which share their transitions.
+PLACES = ("room", "bookcase", "shelf")
 
 #: A call to one of these in the handler is the admin gate of a service.
 SERVICE_GATES = {"async_register_admin_service"}
@@ -42,10 +47,35 @@ def _calls(source: str) -> Iterator[ast.Call]:
             yield node
 
 
+def table_loops(source: str) -> list[ast.For]:
+    """Each ``for spec in SERVICES:`` loop."""
+    return [
+        node
+        for node in ast.walk(ast.parse(source))
+        if isinstance(node, ast.For)
+        and (ast.unparse(node.target), ast.unparse(node.iter)) == ("spec", "SERVICES")
+    ]
+
+
+def _in_table_loop(source: str) -> set[int]:
+    """The line of each call in a loop that registers ``spec.name`` of the table."""
+    return {
+        call.lineno
+        for loop in table_loops(source)
+        for call in ast.walk(loop)
+        if isinstance(call, ast.Call)
+        and len(call.args) > 1
+        and ast.unparse(call.args[1]) == "spec.name"
+    }
+
+
 def services(source: str) -> dict[str, bool]:
-    """``{service: admin only}`` for each registration."""
+    """``{service: admin only}`` for each registration outside the table."""
     found: dict[str, bool] = {}
+    table = _in_table_loop(source)
     for call in _calls(source):
+        if call.lineno in table:
+            continue
         admin = _called(call) in SERVICE_GATES
         if admin:
             found[_name(call.args[2])] = True
@@ -76,13 +106,33 @@ def websocket_commands(source: str) -> dict[str, bool]:
     return found
 
 
+#: The store fires each event of a change of the core with this name.
+CORE_EVENT = "f'{DOMAIN}_{event.name}'"
+
+
 def events(source: str) -> set[str]:
-    """The name of each bus event that the source fires."""
+    """The name of each bus event that the source fires, without those of the core."""
     return {
         _name(call.args[0])
         for call in _calls(source)
         if ast.unparse(call.func).endswith(("bus.async_fire", "bus.fire"))
+        and ast.unparse(call.args[0]) != CORE_EVENT
     }
+
+
+def core_events(source: str) -> set[str]:
+    """The name of each event that a transition or the store makes."""
+    found: set[str] = set()
+    for call in _calls(source):
+        if ast.unparse(call.func) not in ("draft.fire", "Event"):
+            continue
+        name = ast.unparse(call.args[0])
+        if name.startswith("f'{NOUNS[section]}_"):
+            verb = name.removeprefix("f'{NOUNS[section]}_").removesuffix("'")
+            found |= {f"{DOMAIN}_{noun}_{verb}" for noun in PLACES}
+        elif name != "name":  # `Draft.fire` itself
+            found.add(f"{DOMAIN}_{_name(call.args[0])}")
+    return found
 
 
 def sources() -> list[str]:

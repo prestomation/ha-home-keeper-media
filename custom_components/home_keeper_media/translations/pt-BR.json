@@ -20,5 +20,900 @@
       "title": "O Home Keeper não está configurado",
       "description": "O Home Keeper Media precisa de uma integração Home Keeper carregada. Adicione ou ative a integração Home Keeper."
     }
+  },
+  "entity": {
+    "sensor": {
+      "items": {
+        "name": "Itens"
+      },
+      "loans_out": {
+        "name": "Empréstimos fora"
+      },
+      "loans_overdue": {
+        "name": "Empréstimos vencidos"
+      },
+      "finished_this_year": {
+        "name": "{person}: terminados este ano"
+      },
+      "in_progress": {
+        "name": "{person}: em andamento"
+      }
+    },
+    "todo": {
+      "up_next": {
+        "name": "{person}: a seguir"
+      }
+    }
+  },
+  "selector": {
+    "loan_task": {
+      "options": {
+        "out": "Pegar {title} de volta de {party}",
+        "in": "Devolver {title} para {party}",
+        "prompt": "Concluir a tarefa devolve o empréstimo."
+      }
+    }
+  },
+  "exceptions": {
+    "not_loaded": {
+      "message": "Home Keeper Media não está carregado."
+    },
+    "save_failed": {
+      "message": "A alteração não foi salva. Veja o registro do Home Assistant."
+    },
+    "no_person": {
+      "message": "Nenhuma pessoa está vinculada a este usuário. Informe uma pessoa ou vincule uma pessoa ao usuário."
+    },
+    "person_not_found": {
+      "message": "Nenhuma pessoa tem o ID {id}."
+    },
+    "todo_entity_not_found": {
+      "message": "{entity_id} não é uma lista de tarefas de outra integração."
+    },
+    "todo_not_allowed": {
+      "message": "Só {person} ou um usuário administrador pode alterar esta lista de tarefas."
+    },
+    "invalid_field": {
+      "message": "O valor de {field} não é válido."
+    },
+    "field_required": {
+      "message": "{field} é obrigatório."
+    },
+    "field_too_long": {
+      "message": "{field} é longo demais. O máximo é {max}."
+    },
+    "out_of_range": {
+      "message": "{field} deve estar entre {low} e {high}."
+    },
+    "invalid_date": {
+      "message": "{field} deve ser uma data no formato YYYY-MM-DD."
+    },
+    "invalid_choice": {
+      "message": "{field} deve ser um destes valores: {options}."
+    },
+    "invalid_barcode": {
+      "message": "O código de barras não é válido. Confira cada dígito."
+    },
+    "unknown_field": {
+      "message": "Não existe o campo {field}."
+    },
+    "unknown_kind": {
+      "message": "O tipo \"{kind}\" é desconhecido. Use um destes: {kinds}."
+    },
+    "room_not_found": {
+      "message": "Nenhum cômodo tem o ID {id}."
+    },
+    "bookcase_not_found": {
+      "message": "Nenhuma estante tem o ID {id}."
+    },
+    "shelf_not_found": {
+      "message": "Nenhuma prateleira tem o ID {id}."
+    },
+    "item_not_found": {
+      "message": "Nenhum item tem o ID {id}."
+    },
+    "copy_not_found": {
+      "message": "Nenhum exemplar tem o ID {id}."
+    },
+    "loan_not_found": {
+      "message": "Nenhum empréstimo tem o ID {id}."
+    },
+    "photo_not_found": {
+      "message": "Nenhuma foto tem o ID {id}."
+    },
+    "status_not_found": {
+      "message": "A pessoa não tem um status para este item."
+    },
+    "places_shared": {
+      "message": "Home Keeper Library cuida dos cômodos e das prateleiras. Tente de novo depois que ele iniciar."
+    },
+    "room_not_empty": {
+      "message": "O cômodo tem {count} estantes. Use force para excluí-las também."
+    },
+    "bookcase_not_empty": {
+      "message": "A estante tem {count} prateleiras. Use force para excluí-las também."
+    },
+    "shelf_not_empty": {
+      "message": "A prateleira tem {count} exemplares. Use force para deixá-los sem prateleira."
+    },
+    "digital_no_shelf": {
+      "message": "Só um exemplar físico pode ficar em uma prateleira. Mude o formato ou remova a prateleira."
+    },
+    "digital_no_loan": {
+      "message": "Só um exemplar físico pode ser emprestado."
+    },
+    "copy_already_lent": {
+      "message": "O exemplar está emprestado. Devolva primeiro o empréstimo."
+    },
+    "due_before_start": {
+      "message": "A data de vencimento é anterior à data de início."
+    },
+    "returned_before_start": {
+      "message": "A data de devolução é anterior à data de início."
+    },
+    "loan_already_returned": {
+      "message": "O empréstimo já foi devolvido."
+    },
+    "not_on_wishlist": {
+      "message": "O item não está em nenhuma lista de desejos."
+    },
+    "document_damaged": {
+      "message": "Os dados salvos estão danificados em {section}. O arquivo fica como está. Restaure-o de um backup e recarregue Home Keeper Media."
+    },
+    "document_unknown_kind": {
+      "message": "Os dados salvos têm um item do tipo \"{kind}\". Esta versão conhece: {kinds}. Atualize Home Keeper Media."
+    },
+    "document_newer": {
+      "message": "Os dados salvos têm o formato {format}. Esta versão lê o formato {known} ou inferior. Atualize Home Keeper Media."
+    },
+    "import_damaged": {
+      "message": "O documento está danificado em {section}."
+    },
+    "import_newer": {
+      "message": "O documento tem o formato {format}. Esta versão lê o formato {known} ou inferior."
+    },
+    "import_double": {
+      "message": "O documento tem o registro {id} mais de 1 vez."
+    },
+    "import_no_record": {
+      "message": "{field} {id} não está no documento nem na casa."
+    },
+    "import_other_item": {
+      "message": "O registro {id} pertence a outro item."
+    }
+  },
+  "services": {
+    "add_room": {
+      "name": "Adicionar cômodo",
+      "description": "Adicionar um cômodo.",
+      "fields": {
+        "name": {
+          "name": "Nome",
+          "description": "O nome exibido."
+        },
+        "area_id": {
+          "name": "Área",
+          "description": "A área do Home Assistant do cômodo."
+        },
+        "order": {
+          "name": "Ordem",
+          "description": "A posição de ordenação. O menor vem primeiro."
+        }
+      }
+    },
+    "update_room": {
+      "name": "Alterar cômodo",
+      "description": "Alterar um cômodo.",
+      "fields": {
+        "room_id": {
+          "name": "Cômodo",
+          "description": "O ID do cômodo."
+        },
+        "name": {
+          "name": "Nome",
+          "description": "O nome exibido."
+        },
+        "area_id": {
+          "name": "Área",
+          "description": "A área do Home Assistant do cômodo."
+        },
+        "order": {
+          "name": "Ordem",
+          "description": "A posição de ordenação. O menor vem primeiro."
+        }
+      }
+    },
+    "delete_room": {
+      "name": "Excluir cômodo",
+      "description": "Excluir um cômodo. Um cômodo com estantes precisa de force.",
+      "fields": {
+        "room_id": {
+          "name": "Cômodo",
+          "description": "O ID do cômodo."
+        },
+        "force": {
+          "name": "Forçar",
+          "description": "Excluir também o conteúdo. Os exemplares ficam sem prateleira."
+        }
+      }
+    },
+    "add_bookcase": {
+      "name": "Adicionar estante",
+      "description": "Adicionar uma estante a um cômodo.",
+      "fields": {
+        "room_id": {
+          "name": "Cômodo",
+          "description": "O ID do cômodo."
+        },
+        "name": {
+          "name": "Nome",
+          "description": "O nome exibido."
+        },
+        "note": {
+          "name": "Nota",
+          "description": "Uma nota curta."
+        },
+        "order": {
+          "name": "Ordem",
+          "description": "A posição de ordenação. O menor vem primeiro."
+        }
+      }
+    },
+    "update_bookcase": {
+      "name": "Alterar estante",
+      "description": "Alterar uma estante ou movê-la para outro cômodo.",
+      "fields": {
+        "bookcase_id": {
+          "name": "Estante",
+          "description": "O ID da estante."
+        },
+        "room_id": {
+          "name": "Cômodo",
+          "description": "O ID do cômodo."
+        },
+        "name": {
+          "name": "Nome",
+          "description": "O nome exibido."
+        },
+        "note": {
+          "name": "Nota",
+          "description": "Uma nota curta."
+        },
+        "order": {
+          "name": "Ordem",
+          "description": "A posição de ordenação. O menor vem primeiro."
+        }
+      }
+    },
+    "delete_bookcase": {
+      "name": "Excluir estante",
+      "description": "Excluir uma estante. Uma estante com prateleiras precisa de force.",
+      "fields": {
+        "bookcase_id": {
+          "name": "Estante",
+          "description": "O ID da estante."
+        },
+        "force": {
+          "name": "Forçar",
+          "description": "Excluir também o conteúdo. Os exemplares ficam sem prateleira."
+        }
+      }
+    },
+    "add_shelf": {
+      "name": "Adicionar prateleira",
+      "description": "Adicionar uma prateleira a uma estante.",
+      "fields": {
+        "bookcase_id": {
+          "name": "Estante",
+          "description": "O ID da estante."
+        },
+        "name": {
+          "name": "Nome",
+          "description": "O nome exibido."
+        },
+        "order": {
+          "name": "Ordem",
+          "description": "A posição de ordenação. O menor vem primeiro."
+        }
+      }
+    },
+    "update_shelf": {
+      "name": "Alterar prateleira",
+      "description": "Alterar uma prateleira ou movê-la para outra estante.",
+      "fields": {
+        "shelf_id": {
+          "name": "Prateleira",
+          "description": "O ID da prateleira."
+        },
+        "bookcase_id": {
+          "name": "Estante",
+          "description": "O ID da estante."
+        },
+        "name": {
+          "name": "Nome",
+          "description": "O nome exibido."
+        },
+        "order": {
+          "name": "Ordem",
+          "description": "A posição de ordenação. O menor vem primeiro."
+        }
+      }
+    },
+    "delete_shelf": {
+      "name": "Excluir prateleira",
+      "description": "Excluir uma prateleira. Uma prateleira com exemplares precisa de force.",
+      "fields": {
+        "shelf_id": {
+          "name": "Prateleira",
+          "description": "O ID da prateleira."
+        },
+        "force": {
+          "name": "Forçar",
+          "description": "Excluir também o conteúdo. Os exemplares ficam sem prateleira."
+        }
+      }
+    },
+    "add_item": {
+      "name": "Adicionar item",
+      "description": "Adicionar um item. A mesma chamada pode adicionar um exemplar em uma prateleira.",
+      "fields": {
+        "title": {
+          "name": "Título",
+          "description": "O título do item."
+        },
+        "kind": {
+          "name": "Tipo",
+          "description": "O tipo do item. Use \"other\" para música, jogos e todo o resto."
+        },
+        "creators": {
+          "name": "Criadores",
+          "description": "Quem fez o item, por exemplo os artistas."
+        },
+        "year": {
+          "name": "Ano",
+          "description": "O ano do primeiro lançamento."
+        },
+        "barcode": {
+          "name": "Código de barras",
+          "description": "O código EAN ou UPC."
+        },
+        "description": {
+          "name": "Descrição",
+          "description": "A descrição do item."
+        },
+        "genres": {
+          "name": "Gêneros",
+          "description": "Os gêneros do item."
+        },
+        "tags": {
+          "name": "Etiquetas",
+          "description": "As etiquetas do item."
+        },
+        "notes": {
+          "name": "Notas",
+          "description": "Notas que cada usuário pode ler."
+        },
+        "refs": {
+          "name": "IDs de catálogo",
+          "description": "O ID do item em cada catálogo."
+        },
+        "movie": {
+          "name": "Detalhes do filme",
+          "description": "Os campos original_title, runtime, directors e cast."
+        },
+        "other": {
+          "name": "Outros detalhes",
+          "description": "O campo label, por exemplo \"Vinil\" ou \"Jogo de tabuleiro\"."
+        },
+        "copy": {
+          "name": "Novo exemplar",
+          "description": "Os campos de um exemplar para adicionar com o item, por exemplo shelf_id e format."
+        }
+      }
+    },
+    "update_item": {
+      "name": "Atualizar item",
+      "description": "Alterar os detalhes de um item.",
+      "fields": {
+        "item_id": {
+          "name": "Item da coleção",
+          "description": "O ID do item."
+        },
+        "title": {
+          "name": "Título",
+          "description": "O título do item."
+        },
+        "kind": {
+          "name": "Tipo",
+          "description": "O tipo do item. Use \"other\" para música, jogos e todo o resto."
+        },
+        "creators": {
+          "name": "Criadores",
+          "description": "Quem fez o item, por exemplo os artistas."
+        },
+        "year": {
+          "name": "Ano",
+          "description": "O ano do primeiro lançamento."
+        },
+        "barcode": {
+          "name": "Código de barras",
+          "description": "O código EAN ou UPC."
+        },
+        "description": {
+          "name": "Descrição",
+          "description": "A descrição do item."
+        },
+        "genres": {
+          "name": "Gêneros",
+          "description": "Os gêneros do item."
+        },
+        "tags": {
+          "name": "Etiquetas",
+          "description": "As etiquetas do item."
+        },
+        "notes": {
+          "name": "Notas",
+          "description": "Notas que cada usuário pode ler."
+        },
+        "refs": {
+          "name": "IDs de catálogo",
+          "description": "O ID do item em cada catálogo."
+        },
+        "movie": {
+          "name": "Detalhes do filme",
+          "description": "Os campos original_title, runtime, directors e cast."
+        },
+        "other": {
+          "name": "Outros detalhes",
+          "description": "O campo label, por exemplo \"Vinil\" ou \"Jogo de tabuleiro\"."
+        }
+      }
+    },
+    "delete_item": {
+      "name": "Excluir item",
+      "description": "Excluir um item com seus exemplares, empréstimos e status.",
+      "fields": {
+        "item_id": {
+          "name": "Item da coleção",
+          "description": "O ID do item."
+        }
+      }
+    },
+    "add_copy": {
+      "name": "Adicionar exemplar",
+      "description": "Adicionar um exemplar de um item. O primeiro exemplar tira o item da lista de desejos.",
+      "fields": {
+        "item_id": {
+          "name": "Item da coleção",
+          "description": "O ID do item."
+        },
+        "shelf_id": {
+          "name": "Prateleira",
+          "description": "O ID da prateleira. Vazio para nenhuma prateleira."
+        },
+        "format": {
+          "name": "Formato",
+          "description": "O formato do exemplar."
+        },
+        "edition": {
+          "name": "Edição",
+          "description": "A edição do exemplar."
+        },
+        "condition": {
+          "name": "Conservação",
+          "description": "O estado de conservação do exemplar."
+        },
+        "acquired": {
+          "name": "Adquirido",
+          "description": "A data em que o exemplar foi adquirido."
+        },
+        "acquired_from": {
+          "name": "Adquirido de",
+          "description": "A loja ou a pessoa."
+        },
+        "price": {
+          "name": "Preço",
+          "description": "O preço pago."
+        },
+        "value": {
+          "name": "Valor",
+          "description": "O valor atual do exemplar."
+        },
+        "note": {
+          "name": "Nota",
+          "description": "Uma nota curta."
+        }
+      }
+    },
+    "update_copy": {
+      "name": "Alterar exemplar",
+      "description": "Alterar um exemplar.",
+      "fields": {
+        "copy_id": {
+          "name": "Exemplar",
+          "description": "O ID do exemplar."
+        },
+        "shelf_id": {
+          "name": "Prateleira",
+          "description": "O ID da prateleira. Vazio para nenhuma prateleira."
+        },
+        "format": {
+          "name": "Formato",
+          "description": "O formato do exemplar."
+        },
+        "edition": {
+          "name": "Edição",
+          "description": "A edição do exemplar."
+        },
+        "condition": {
+          "name": "Conservação",
+          "description": "O estado de conservação do exemplar."
+        },
+        "acquired": {
+          "name": "Adquirido",
+          "description": "A data em que o exemplar foi adquirido."
+        },
+        "acquired_from": {
+          "name": "Adquirido de",
+          "description": "A loja ou a pessoa."
+        },
+        "price": {
+          "name": "Preço",
+          "description": "O preço pago."
+        },
+        "value": {
+          "name": "Valor",
+          "description": "O valor atual do exemplar."
+        },
+        "note": {
+          "name": "Nota",
+          "description": "Uma nota curta."
+        }
+      }
+    },
+    "move_copy": {
+      "name": "Mover exemplar",
+      "description": "Mover um exemplar para uma prateleira.",
+      "fields": {
+        "copy_id": {
+          "name": "Exemplar",
+          "description": "O ID do exemplar."
+        },
+        "shelf_id": {
+          "name": "Prateleira",
+          "description": "O ID da prateleira. Vazio para nenhuma prateleira."
+        }
+      }
+    },
+    "delete_copy": {
+      "name": "Excluir exemplar",
+      "description": "Excluir um exemplar e seus empréstimos.",
+      "fields": {
+        "copy_id": {
+          "name": "Exemplar",
+          "description": "O ID do exemplar."
+        }
+      }
+    },
+    "lend_copy": {
+      "name": "Emprestar exemplar",
+      "description": "Emprestar um exemplar para outra pessoa.",
+      "fields": {
+        "copy_id": {
+          "name": "Exemplar",
+          "description": "O ID do exemplar."
+        },
+        "party": {
+          "name": "Outra pessoa",
+          "description": "O nome da outra pessoa do empréstimo."
+        },
+        "started": {
+          "name": "Iniciado",
+          "description": "A data de início."
+        },
+        "due": {
+          "name": "Vencimento",
+          "description": "A data de vencimento."
+        },
+        "note": {
+          "name": "Nota",
+          "description": "Uma nota curta."
+        },
+        "format": {
+          "name": "Formato",
+          "description": "O formato do exemplar."
+        }
+      }
+    },
+    "borrow_item": {
+      "name": "Adicionar item emprestado",
+      "description": "Registrar um item que uma pessoa pegou emprestado.",
+      "fields": {
+        "item_id": {
+          "name": "Item da coleção",
+          "description": "O ID do item."
+        },
+        "person_id": {
+          "name": "Pessoa",
+          "description": "O ID ou a entidade da pessoa. O padrão é a pessoa do usuário."
+        },
+        "party": {
+          "name": "Outra pessoa",
+          "description": "O nome da outra pessoa do empréstimo."
+        },
+        "started": {
+          "name": "Iniciado",
+          "description": "A data de início."
+        },
+        "due": {
+          "name": "Vencimento",
+          "description": "A data de vencimento."
+        },
+        "note": {
+          "name": "Nota",
+          "description": "Uma nota curta."
+        },
+        "format": {
+          "name": "Formato",
+          "description": "O formato do exemplar."
+        }
+      }
+    },
+    "return_loan": {
+      "name": "Devolver empréstimo",
+      "description": "Registrar a devolução de um empréstimo.",
+      "fields": {
+        "loan_id": {
+          "name": "Empréstimo",
+          "description": "O ID do empréstimo."
+        },
+        "returned": {
+          "name": "Devolvido",
+          "description": "A data de devolução. O padrão é hoje."
+        }
+      }
+    },
+    "update_loan": {
+      "name": "Alterar empréstimo",
+      "description": "Alterar um empréstimo.",
+      "fields": {
+        "loan_id": {
+          "name": "Empréstimo",
+          "description": "O ID do empréstimo."
+        },
+        "party": {
+          "name": "Outra pessoa",
+          "description": "O nome da outra pessoa do empréstimo."
+        },
+        "started": {
+          "name": "Iniciado",
+          "description": "A data de início."
+        },
+        "due": {
+          "name": "Vencimento",
+          "description": "A data de vencimento."
+        },
+        "note": {
+          "name": "Nota",
+          "description": "Uma nota curta."
+        },
+        "format": {
+          "name": "Formato",
+          "description": "O formato do exemplar."
+        }
+      }
+    },
+    "delete_loan": {
+      "name": "Excluir empréstimo",
+      "description": "Excluir um empréstimo e sua tarefa do Home Keeper.",
+      "fields": {
+        "loan_id": {
+          "name": "Empréstimo",
+          "description": "O ID do empréstimo."
+        }
+      }
+    },
+    "add_to_wishlist": {
+      "name": "Adicionar aos desejos",
+      "description": "Colocar um item na lista de desejos de uma pessoa ou alterar a entrada.",
+      "fields": {
+        "item_id": {
+          "name": "Item da coleção",
+          "description": "O ID do item."
+        },
+        "person_id": {
+          "name": "Pessoa",
+          "description": "O ID ou a entidade da pessoa. O padrão é a pessoa do usuário."
+        },
+        "buy": {
+          "name": "Comprar",
+          "description": "Colocar o item na lista de tarefas de desejos da pessoa."
+        }
+      }
+    },
+    "remove_from_wishlist": {
+      "name": "Remover dos desejos",
+      "description": "Tirar um item da lista de desejos.",
+      "fields": {
+        "item_id": {
+          "name": "Item da coleção",
+          "description": "O ID do item."
+        }
+      }
+    },
+    "set_status": {
+      "name": "Definir status",
+      "description": "Definir o status de um item para uma pessoa. Um usuário não administrador só pode definir o próprio status.",
+      "fields": {
+        "item_id": {
+          "name": "Item da coleção",
+          "description": "O ID do item."
+        },
+        "person_id": {
+          "name": "Pessoa",
+          "description": "O ID ou a entidade da pessoa. O padrão é a pessoa do usuário."
+        },
+        "status": {
+          "name": "Status",
+          "description": "O status do item para a pessoa."
+        },
+        "rating": {
+          "name": "Nota",
+          "description": "Uma nota de 1 a 5."
+        },
+        "started": {
+          "name": "Iniciado",
+          "description": "A data de início."
+        },
+        "finished": {
+          "name": "Terminado",
+          "description": "A data em que a pessoa terminou o item."
+        },
+        "times": {
+          "name": "Vezes",
+          "description": "Quantas vezes a pessoa terminou o item."
+        },
+        "private_notes": {
+          "name": "Notas privadas",
+          "description": "Notas que só a pessoa pode ler."
+        }
+      }
+    },
+    "clear_status": {
+      "name": "Limpar status",
+      "description": "Excluir o status, a avaliação e as notas de uma pessoa para um item. Um usuário não administrador só pode limpar o próprio status.",
+      "fields": {
+        "item_id": {
+          "name": "Item da coleção",
+          "description": "O ID do item."
+        },
+        "person_id": {
+          "name": "Pessoa",
+          "description": "O ID ou a entidade da pessoa. O padrão é a pessoa do usuário."
+        }
+      }
+    },
+    "set_person_settings": {
+      "name": "Definir configurações da pessoa",
+      "description": "Definir as configurações de mídia de uma pessoa. Um usuário não administrador só pode definir o próprio compartilhamento e a própria meta.",
+      "fields": {
+        "person_id": {
+          "name": "Pessoa",
+          "description": "O ID ou a entidade da pessoa. O padrão é a pessoa do usuário."
+        },
+        "share_status": {
+          "name": "Compartilhar status",
+          "description": "Os outros usuários veem o status. Quando desligado, os sensores e a lista de tarefas da pessoa ficam indisponíveis."
+        },
+        "yearly_goal": {
+          "name": "Meta anual",
+          "description": "O número de itens para terminar este ano."
+        },
+        "wishlist_todo": {
+          "name": "Lista de desejos",
+          "description": "A lista de tarefas para os itens a comprar. Só um usuário administrador pode defini-la."
+        }
+      }
+    },
+    "export_data": {
+      "name": "Exportar dados",
+      "description": "Retornar todos os dados. As notas privadas de outras pessoas ficam de fora."
+    },
+    "import_data": {
+      "name": "Importar dados",
+      "description": "Importar os dados de uma exportação. Os registros correspondentes são atualizados e todos os outros ficam.",
+      "fields": {
+        "document": {
+          "name": "Documento",
+          "description": "A resposta do serviço de exportação, ou seus dados."
+        },
+        "dry_run": {
+          "name": "Teste",
+          "description": "Só informar as mudanças da importação."
+        }
+      }
+    },
+    "list_items": {
+      "name": "Listar itens",
+      "description": "Retornar os itens que correspondem aos filtros.",
+      "fields": {
+        "query": {
+          "name": "Pesquisa",
+          "description": "Texto no título, nos criadores, nos gêneros ou nas etiquetas."
+        },
+        "kind": {
+          "name": "Tipo",
+          "description": "O tipo do item. Use \"other\" para música, jogos e todo o resto."
+        },
+        "barcode": {
+          "name": "Código de barras",
+          "description": "O código EAN ou UPC."
+        },
+        "room_id": {
+          "name": "Cômodo",
+          "description": "O ID do cômodo."
+        },
+        "shelf_id": {
+          "name": "Prateleira",
+          "description": "O ID da prateleira."
+        },
+        "format": {
+          "name": "Formato",
+          "description": "O formato do exemplar."
+        },
+        "owned": {
+          "name": "Possuído",
+          "description": "Só itens com um exemplar, ou só itens sem exemplar."
+        },
+        "wishlist": {
+          "name": "Lista de desejos",
+          "description": "Só itens em uma lista de desejos, ou só itens em nenhuma lista."
+        },
+        "status": {
+          "name": "Status",
+          "description": "O status do item para a pessoa."
+        },
+        "person_id": {
+          "name": "Pessoa",
+          "description": "O ID ou a entidade da pessoa. O padrão é a pessoa do usuário."
+        },
+        "limit": {
+          "name": "Limite",
+          "description": "O número máximo de itens."
+        }
+      }
+    },
+    "get_item": {
+      "name": "Obter item",
+      "description": "Retornar um item com seus exemplares e empréstimos.",
+      "fields": {
+        "item_id": {
+          "name": "Item da coleção",
+          "description": "O ID do item."
+        }
+      }
+    },
+    "list_places": {
+      "name": "Listar lugares",
+      "description": "Devolver os cômodos, as estantes e as prateleiras."
+    },
+    "list_loans": {
+      "name": "Listar empréstimos",
+      "description": "Devolver os empréstimos.",
+      "fields": {
+        "open": {
+          "name": "Aberto",
+          "description": "Só empréstimos abertos, ou só empréstimos devolvidos."
+        },
+        "direction": {
+          "name": "Direção",
+          "description": "\"out\" para um item emprestado a alguém, \"in\" para um item que se pegou emprestado."
+        }
+      }
+    },
+    "list_people": {
+      "name": "Listar pessoas",
+      "description": "Retornar as pessoas e suas configurações de mídia."
+    }
   }
 }

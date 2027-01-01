@@ -1,0 +1,167 @@
+"""The sensors and the to-do list of each person."""
+
+from __future__ import annotations
+
+from datetime import timedelta
+
+import pytest
+from conftest import add_person, settle
+from ha_harness import async_fire_time_changed
+from homeassistant.core import Context
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
+from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import entity_registry as er
+from homeassistant.util import dt as dt_util
+
+from custom_components.home_keeper_media.const import DOMAIN
+
+
+@pytest.fixture
+async def people(hass, home, alex, sam) -> None:
+    await settle(hass)
+
+
+def find(hass, platform: str, key: str) -> str:
+    entity_id = er.async_get(hass).async_get_entity_id(platform, DOMAIN, key)
+    assert entity_id is not None, key
+    return entity_id
+
+
+def state(hass, key: str):
+    return hass.states.get(find(hass, "sensor", key))
+
+
+async def todo(hass, user, service: str, person: str = "alex", **data):
+    return await hass.services.async_call(
+        "todo",
+        service,
+        data | {"entity_id": find(hass, "todo", f"{person}_up_next")},
+        blocking=True,
+        return_response=service == "get_items",
+        context=Context(user_id=user.id if user else None),
+    )
+
+
+async def wanted(hass, person: str = "alex") -> list[str]:
+    reply = await todo(hass, None, "get_items", person)
+    ((_, row),) = reply.items()
+    return [item["summary"] for item in row["items"]]
+
+
+async def test_the_entities_and_their_devices(hass, people, media_entry) -> None:
+    registry = er.async_get(hass)
+    rows = er.async_entries_for_config_entry(registry, media_entry.entry_id)
+    assert {(row.domain, row.unique_id) for row in rows} == {
+        ("sensor", "items"),
+        ("sensor", "loans_out"),
+        ("sensor", "loans_overdue"),
+        *(
+            (domain, f"{person}_{key}")
+            for person in ("alex", "sam")
+            for domain, key in (
+                ("sensor", "finished_this_year"),
+                ("sensor", "in_progress"),
+                ("todo", "up_next"),
+            )
+        ),
+    }
+    assert all(row.has_entity_name and row.translation_key for row in rows)
+    devices = dr.async_entries_for_config_entry(
+        dr.async_get(hass), media_entry.entry_id
+    )
+    assert [device.name for device in devices] == ["Home Keeper Media"]
+
+
+async def test_the_counts(hass, people, home, call) -> None:
+    assert state(hass, "items").state == "1"
+    day = dt_util.now().date() - timedelta(days=1)
+    dates = {"started": "2026-01-01", "due": day.isoformat()}
+    await call("lend_copy", copy_id=home["copy"], party="Kim", **dates)
+    assert state(hass, "loans_out").state == "1"
+    assert state(hass, "loans_overdue").state == "1"
+
+
+async def test_a_loan_gets_overdue_at_midnight(hass, people, home, call) -> None:
+    now = dt_util.now()
+    due = now.date().isoformat()
+    await call("lend_copy", copy_id=home["copy"], party="Kim", due=due)
+    assert state(hass, "loans_overdue").state == "0"
+    next_day = dt_util.start_of_local_day(now) + timedelta(days=1, minutes=1)
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(dt_util, "now", lambda *_: next_day)
+        async_fire_time_changed(hass, next_day)
+        await hass.async_block_till_done()
+        assert state(hass, "loans_overdue").state == "1"
+
+
+async def test_the_sensors_of_a_person(hass, people, home, alex, call) -> None:
+    item = {"item_id": home["item"]}
+    await call("set_status", alex, **item, status="started")
+    sensor = state(hass, "alex_in_progress")
+    assert (sensor.state, sensor.attributes["titles"]) == ("1", ["Night Ferry"])
+    await call("set_person_settings", alex, yearly_goal=20)
+    await call("set_status", alex, **item, status="done")
+    sensor = state(hass, "alex_finished_this_year")
+    assert sensor.state == "1"
+    assert sensor.attributes["goal"] == 20
+    assert sensor.attributes["year"] == dt_util.now().year
+    assert state(hass, "sam_finished_this_year").state == "0"
+    assert state(hass, "alex_in_progress").state == "0"
+
+
+async def test_the_list_of_a_person(hass, people, home, media, sam, call) -> None:
+    await todo(hass, sam, "add_item", "sam", item="night ferry")
+    await todo(hass, sam, "add_item", "sam", item="Dusk")
+    assert await wanted(hass, "sam") == ["Night Ferry", "Dusk"]
+    assert len(media.store.state["items"]) == 2
+    await todo(hass, sam, "update_item", "sam", item="Dusk", status="completed")
+    assert await wanted(hass, "sam") == ["Night Ferry"]
+    await todo(hass, sam, "remove_item", "sam", item="Night Ferry")
+    assert await wanted(hass, "sam") == []
+    assert home["item"] not in media.store.state["statuses"]["sam"]
+
+
+async def test_a_wish_to_see_it_again(hass, people, home, media, alex, call) -> None:
+    item = {"item_id": home["item"]}
+    await call("set_status", alex, **item, status="done", finished="2026-02-03")
+    await call("set_status", alex, **item, status="want")
+    await todo(hass, alex, "remove_item", item="Night Ferry")
+    row = media.store.state["statuses"]["alex"][home["item"]]
+    assert (row["status"], row["times"], row["finished"]) == ("done", 1, "2026-02-03")
+
+
+async def test_only_the_person_and_an_admin_change_a_list(
+    hass, people, media, alex, sam
+) -> None:
+    for service, data in (("add_item", {"item": "Dusk"}),):
+        with pytest.raises(HomeAssistantError) as caught:
+            await todo(hass, sam, service, "alex", **data)
+        assert caught.value.translation_key == "todo_not_allowed"
+        assert caught.value.translation_placeholders == {"person": "Alex"}
+    await todo(hass, alex, "add_item", "sam", item="Dusk")
+    await todo(hass, None, "add_item", "sam", item="Dawn")
+    assert await wanted(hass, "sam") == ["Dusk", "Dawn"]
+    for service, data in (
+        ("update_item", {"item": "Dusk", "status": "completed"}),
+        ("remove_item", {"item": "Dusk"}),
+    ):
+        await todo(hass, alex, "add_item", item="Dusk")
+        with pytest.raises(HomeAssistantError):
+            await todo(hass, sam, service, "alex", **data)
+    assert await wanted(hass) == ["Dusk"]
+
+
+async def test_a_wrong_title_gives_a_translated_error(hass, people, alex) -> None:
+    with pytest.raises(ServiceValidationError) as caught:
+        await todo(hass, alex, "add_item", item="x" * 5000)
+    assert caught.value.translation_domain == DOMAIN
+
+
+async def test_a_person_comes_and_goes(hass, people, media_entry) -> None:
+    add_person(hass, "kim")
+    await settle(hass)
+    assert find(hass, "todo", "kim_up_next")
+    hass.states.async_remove("person.kim")
+    await settle(hass)
+    entity_id = find(hass, "todo", "kim_up_next")
+    assert hass.states.get(entity_id).state == "unavailable"

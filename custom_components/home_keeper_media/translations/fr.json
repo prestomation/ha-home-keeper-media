@@ -20,5 +20,900 @@
       "title": "Home Keeper n'est pas configuré",
       "description": "Home Keeper Media a besoin d'une intégration Home Keeper chargée. Ajoutez ou activez l'intégration Home Keeper."
     }
+  },
+  "entity": {
+    "sensor": {
+      "items": {
+        "name": "Médias"
+      },
+      "loans_out": {
+        "name": "Prêts en cours"
+      },
+      "loans_overdue": {
+        "name": "Prêts en retard"
+      },
+      "finished_this_year": {
+        "name": "{person} : terminés cette année"
+      },
+      "in_progress": {
+        "name": "{person} : en cours"
+      }
+    },
+    "todo": {
+      "up_next": {
+        "name": "{person} : à suivre"
+      }
+    }
+  },
+  "selector": {
+    "loan_task": {
+      "options": {
+        "out": "Récupérer {title} auprès de {party}",
+        "in": "Rendre {title} à {party}",
+        "prompt": "Terminer la tâche rend le prêt."
+      }
+    }
+  },
+  "exceptions": {
+    "not_loaded": {
+      "message": "Home Keeper Media n'est pas chargé."
+    },
+    "save_failed": {
+      "message": "La modification n'a pas été enregistrée. Consultez le journal de Home Assistant."
+    },
+    "no_person": {
+      "message": "Aucune personne n'est liée à cet utilisateur. Indiquez une personne, ou liez une personne à l'utilisateur."
+    },
+    "person_not_found": {
+      "message": "Aucune personne n'a l'ID {id}."
+    },
+    "todo_entity_not_found": {
+      "message": "{entity_id} n'est pas une liste de tâches d'une autre intégration."
+    },
+    "todo_not_allowed": {
+      "message": "Seul {person} ou un administrateur peut modifier cette liste de tâches."
+    },
+    "invalid_field": {
+      "message": "La valeur de {field} n'est pas valide."
+    },
+    "field_required": {
+      "message": "{field} est obligatoire."
+    },
+    "field_too_long": {
+      "message": "{field} est trop long. Le maximum est {max}."
+    },
+    "out_of_range": {
+      "message": "{field} doit être entre {low} et {high}."
+    },
+    "invalid_date": {
+      "message": "{field} doit être une date au format YYYY-MM-DD."
+    },
+    "invalid_choice": {
+      "message": "{field} doit être l'une de ces valeurs : {options}."
+    },
+    "invalid_barcode": {
+      "message": "Le code-barres n'est pas valide. Vérifiez chaque chiffre."
+    },
+    "unknown_field": {
+      "message": "Il n'y a pas de champ {field}."
+    },
+    "unknown_kind": {
+      "message": "Le type « {kind} » est inconnu. Utilisez l'un de ceux-ci : {kinds}."
+    },
+    "room_not_found": {
+      "message": "Aucune pièce n'a l'ID {id}."
+    },
+    "bookcase_not_found": {
+      "message": "Aucune bibliothèque n'a l'ID {id}."
+    },
+    "shelf_not_found": {
+      "message": "Aucune étagère n'a l'ID {id}."
+    },
+    "item_not_found": {
+      "message": "Aucun média n'a l'ID {id}."
+    },
+    "copy_not_found": {
+      "message": "Aucun exemplaire n'a l'ID {id}."
+    },
+    "loan_not_found": {
+      "message": "Aucun prêt n'a l'ID {id}."
+    },
+    "photo_not_found": {
+      "message": "Aucune photo n'a l'ID {id}."
+    },
+    "status_not_found": {
+      "message": "La personne n'a pas de statut pour ce média."
+    },
+    "places_shared": {
+      "message": "Home Keeper Library gère les pièces et les étagères. Réessayez après son démarrage."
+    },
+    "room_not_empty": {
+      "message": "La pièce a {count} bibliothèques. Utilisez force pour les supprimer aussi."
+    },
+    "bookcase_not_empty": {
+      "message": "La bibliothèque a {count} étagères. Utilisez force pour les supprimer aussi."
+    },
+    "shelf_not_empty": {
+      "message": "L'étagère a {count} exemplaires. Utilisez force pour les mettre sans étagère."
+    },
+    "digital_no_shelf": {
+      "message": "Seul un exemplaire physique peut être sur une étagère. Changez le format ou retirez l'étagère."
+    },
+    "digital_no_loan": {
+      "message": "Seul un exemplaire physique peut être prêté."
+    },
+    "copy_already_lent": {
+      "message": "L'exemplaire est prêté. Rendez d'abord le prêt."
+    },
+    "due_before_start": {
+      "message": "La date d'échéance est avant la date de début."
+    },
+    "returned_before_start": {
+      "message": "La date de retour est avant la date de début."
+    },
+    "loan_already_returned": {
+      "message": "Le prêt est déjà rendu."
+    },
+    "not_on_wishlist": {
+      "message": "Le média n'est sur aucune liste de souhaits."
+    },
+    "document_damaged": {
+      "message": "Les données enregistrées sont endommagées dans {section}. Le fichier reste tel quel. Restaurez-le depuis une sauvegarde, puis rechargez Home Keeper Media."
+    },
+    "document_unknown_kind": {
+      "message": "Les données enregistrées ont un média du type « {kind} ». Cette version connaît : {kinds}. Mettez à jour Home Keeper Media."
+    },
+    "document_newer": {
+      "message": "Les données enregistrées ont le format {format}. Cette version lit le format {known} ou inférieur. Mettez à jour Home Keeper Media."
+    },
+    "import_damaged": {
+      "message": "Le document est endommagé dans {section}."
+    },
+    "import_newer": {
+      "message": "Le document a le format {format}. Cette version lit le format {known} ou inférieur."
+    },
+    "import_double": {
+      "message": "Le document contient l'enregistrement {id} plus d'une fois."
+    },
+    "import_no_record": {
+      "message": "{field} {id} n'est ni dans le document ni dans la maison."
+    },
+    "import_other_item": {
+      "message": "L'enregistrement {id} appartient à un autre média."
+    }
+  },
+  "services": {
+    "add_room": {
+      "name": "Ajouter une pièce",
+      "description": "Ajouter une pièce.",
+      "fields": {
+        "name": {
+          "name": "Nom",
+          "description": "Le nom affiché."
+        },
+        "area_id": {
+          "name": "Zone",
+          "description": "La zone Home Assistant de la pièce."
+        },
+        "order": {
+          "name": "Ordre",
+          "description": "La position de tri. La plus petite vient en premier."
+        }
+      }
+    },
+    "update_room": {
+      "name": "Modifier une pièce",
+      "description": "Modifier une pièce.",
+      "fields": {
+        "room_id": {
+          "name": "Pièce",
+          "description": "L'ID de la pièce."
+        },
+        "name": {
+          "name": "Nom",
+          "description": "Le nom affiché."
+        },
+        "area_id": {
+          "name": "Zone",
+          "description": "La zone Home Assistant de la pièce."
+        },
+        "order": {
+          "name": "Ordre",
+          "description": "La position de tri. La plus petite vient en premier."
+        }
+      }
+    },
+    "delete_room": {
+      "name": "Supprimer une pièce",
+      "description": "Supprimer une pièce. Une pièce avec des bibliothèques demande force.",
+      "fields": {
+        "room_id": {
+          "name": "Pièce",
+          "description": "L'ID de la pièce."
+        },
+        "force": {
+          "name": "Forcer",
+          "description": "Supprimer aussi le contenu. Les exemplaires restent sans étagère."
+        }
+      }
+    },
+    "add_bookcase": {
+      "name": "Ajouter une bibliothèque",
+      "description": "Ajouter un meuble bibliothèque à une pièce.",
+      "fields": {
+        "room_id": {
+          "name": "Pièce",
+          "description": "L'ID de la pièce."
+        },
+        "name": {
+          "name": "Nom",
+          "description": "Le nom affiché."
+        },
+        "note": {
+          "name": "Note",
+          "description": "Une courte note."
+        },
+        "order": {
+          "name": "Ordre",
+          "description": "La position de tri. La plus petite vient en premier."
+        }
+      }
+    },
+    "update_bookcase": {
+      "name": "Modifier une bibliothèque",
+      "description": "Modifier un meuble bibliothèque ou le déplacer dans une autre pièce.",
+      "fields": {
+        "bookcase_id": {
+          "name": "Bibliothèque",
+          "description": "L'ID du meuble bibliothèque."
+        },
+        "room_id": {
+          "name": "Pièce",
+          "description": "L'ID de la pièce."
+        },
+        "name": {
+          "name": "Nom",
+          "description": "Le nom affiché."
+        },
+        "note": {
+          "name": "Note",
+          "description": "Une courte note."
+        },
+        "order": {
+          "name": "Ordre",
+          "description": "La position de tri. La plus petite vient en premier."
+        }
+      }
+    },
+    "delete_bookcase": {
+      "name": "Supprimer une bibliothèque",
+      "description": "Supprimer un meuble bibliothèque. Un meuble avec des étagères demande force.",
+      "fields": {
+        "bookcase_id": {
+          "name": "Bibliothèque",
+          "description": "L'ID du meuble bibliothèque."
+        },
+        "force": {
+          "name": "Forcer",
+          "description": "Supprimer aussi le contenu. Les exemplaires restent sans étagère."
+        }
+      }
+    },
+    "add_shelf": {
+      "name": "Ajouter une étagère",
+      "description": "Ajouter une étagère à un meuble bibliothèque.",
+      "fields": {
+        "bookcase_id": {
+          "name": "Bibliothèque",
+          "description": "L'ID du meuble bibliothèque."
+        },
+        "name": {
+          "name": "Nom",
+          "description": "Le nom affiché."
+        },
+        "order": {
+          "name": "Ordre",
+          "description": "La position de tri. La plus petite vient en premier."
+        }
+      }
+    },
+    "update_shelf": {
+      "name": "Modifier une étagère",
+      "description": "Modifier une étagère ou la déplacer dans un autre meuble.",
+      "fields": {
+        "shelf_id": {
+          "name": "Étagère",
+          "description": "L'ID de l'étagère."
+        },
+        "bookcase_id": {
+          "name": "Bibliothèque",
+          "description": "L'ID du meuble bibliothèque."
+        },
+        "name": {
+          "name": "Nom",
+          "description": "Le nom affiché."
+        },
+        "order": {
+          "name": "Ordre",
+          "description": "La position de tri. La plus petite vient en premier."
+        }
+      }
+    },
+    "delete_shelf": {
+      "name": "Supprimer une étagère",
+      "description": "Supprimer une étagère. Une étagère avec des exemplaires nécessite force.",
+      "fields": {
+        "shelf_id": {
+          "name": "Étagère",
+          "description": "L'ID de l'étagère."
+        },
+        "force": {
+          "name": "Forcer",
+          "description": "Supprimer aussi le contenu. Les exemplaires restent sans étagère."
+        }
+      }
+    },
+    "add_item": {
+      "name": "Ajouter un média",
+      "description": "Ajouter un média. Le même appel peut ajouter un exemplaire sur une étagère.",
+      "fields": {
+        "title": {
+          "name": "Titre",
+          "description": "Le titre du média."
+        },
+        "kind": {
+          "name": "Type",
+          "description": "Le type du média. Utilisez « other » pour la musique, les jeux et tout le reste."
+        },
+        "creators": {
+          "name": "Créateurs",
+          "description": "Qui a fait le média, par exemple les artistes."
+        },
+        "year": {
+          "name": "Année",
+          "description": "L'année de la première sortie."
+        },
+        "barcode": {
+          "name": "Code-barres",
+          "description": "Le code EAN ou UPC."
+        },
+        "description": {
+          "name": "Résumé",
+          "description": "La description du média."
+        },
+        "genres": {
+          "name": "Genres",
+          "description": "Les genres du média."
+        },
+        "tags": {
+          "name": "Étiquettes",
+          "description": "Les étiquettes du média."
+        },
+        "notes": {
+          "name": "Notes",
+          "description": "Des notes que chaque utilisateur peut lire."
+        },
+        "refs": {
+          "name": "ID de catalogue",
+          "description": "L'ID du média dans chaque catalogue."
+        },
+        "movie": {
+          "name": "Détails du film",
+          "description": "Les champs original_title, runtime, directors et cast."
+        },
+        "other": {
+          "name": "Autres détails",
+          "description": "Le champ label, par exemple « Vinyle » ou « Jeu de société »."
+        },
+        "copy": {
+          "name": "Nouvel exemplaire",
+          "description": "Les champs d'un exemplaire à ajouter avec le média, par exemple shelf_id et format."
+        }
+      }
+    },
+    "update_item": {
+      "name": "Modifier un média",
+      "description": "Modifier les détails d'un média.",
+      "fields": {
+        "item_id": {
+          "name": "Média",
+          "description": "L'ID du média."
+        },
+        "title": {
+          "name": "Titre",
+          "description": "Le titre du média."
+        },
+        "kind": {
+          "name": "Type",
+          "description": "Le type du média. Utilisez « other » pour la musique, les jeux et tout le reste."
+        },
+        "creators": {
+          "name": "Créateurs",
+          "description": "Qui a fait le média, par exemple les artistes."
+        },
+        "year": {
+          "name": "Année",
+          "description": "L'année de la première sortie."
+        },
+        "barcode": {
+          "name": "Code-barres",
+          "description": "Le code EAN ou UPC."
+        },
+        "description": {
+          "name": "Résumé",
+          "description": "La description du média."
+        },
+        "genres": {
+          "name": "Genres",
+          "description": "Les genres du média."
+        },
+        "tags": {
+          "name": "Étiquettes",
+          "description": "Les étiquettes du média."
+        },
+        "notes": {
+          "name": "Notes",
+          "description": "Des notes que chaque utilisateur peut lire."
+        },
+        "refs": {
+          "name": "ID de catalogue",
+          "description": "L'ID du média dans chaque catalogue."
+        },
+        "movie": {
+          "name": "Détails du film",
+          "description": "Les champs original_title, runtime, directors et cast."
+        },
+        "other": {
+          "name": "Autres détails",
+          "description": "Le champ label, par exemple « Vinyle » ou « Jeu de société »."
+        }
+      }
+    },
+    "delete_item": {
+      "name": "Supprimer un média",
+      "description": "Supprimer un média avec ses exemplaires, ses prêts et ses statuts.",
+      "fields": {
+        "item_id": {
+          "name": "Média",
+          "description": "L'ID du média."
+        }
+      }
+    },
+    "add_copy": {
+      "name": "Ajouter un exemplaire",
+      "description": "Ajouter un exemplaire d'un média. Le premier exemplaire retire le média de la liste de souhaits.",
+      "fields": {
+        "item_id": {
+          "name": "Média",
+          "description": "L'ID du média."
+        },
+        "shelf_id": {
+          "name": "Étagère",
+          "description": "L'ID de l'étagère. Vide pour aucune étagère."
+        },
+        "format": {
+          "name": "Format",
+          "description": "Le format de l'exemplaire."
+        },
+        "edition": {
+          "name": "Édition",
+          "description": "L'édition de l'exemplaire."
+        },
+        "condition": {
+          "name": "État",
+          "description": "L'état de l'exemplaire."
+        },
+        "acquired": {
+          "name": "Acquis le",
+          "description": "La date d'acquisition de l'exemplaire."
+        },
+        "acquired_from": {
+          "name": "Acquis auprès de",
+          "description": "Le magasin ou la personne."
+        },
+        "price": {
+          "name": "Prix",
+          "description": "Le prix payé."
+        },
+        "value": {
+          "name": "Valeur",
+          "description": "La valeur actuelle de l'exemplaire."
+        },
+        "note": {
+          "name": "Note",
+          "description": "Une courte note."
+        }
+      }
+    },
+    "update_copy": {
+      "name": "Modifier un exemplaire",
+      "description": "Modifier un exemplaire.",
+      "fields": {
+        "copy_id": {
+          "name": "Exemplaire",
+          "description": "L'ID de l'exemplaire."
+        },
+        "shelf_id": {
+          "name": "Étagère",
+          "description": "L'ID de l'étagère. Vide pour aucune étagère."
+        },
+        "format": {
+          "name": "Format",
+          "description": "Le format de l'exemplaire."
+        },
+        "edition": {
+          "name": "Édition",
+          "description": "L'édition de l'exemplaire."
+        },
+        "condition": {
+          "name": "État",
+          "description": "L'état de l'exemplaire."
+        },
+        "acquired": {
+          "name": "Acquis le",
+          "description": "La date d'acquisition de l'exemplaire."
+        },
+        "acquired_from": {
+          "name": "Acquis auprès de",
+          "description": "Le magasin ou la personne."
+        },
+        "price": {
+          "name": "Prix",
+          "description": "Le prix payé."
+        },
+        "value": {
+          "name": "Valeur",
+          "description": "La valeur actuelle de l'exemplaire."
+        },
+        "note": {
+          "name": "Note",
+          "description": "Une courte note."
+        }
+      }
+    },
+    "move_copy": {
+      "name": "Déplacer un exemplaire",
+      "description": "Déplacer un exemplaire sur une étagère.",
+      "fields": {
+        "copy_id": {
+          "name": "Exemplaire",
+          "description": "L'ID de l'exemplaire."
+        },
+        "shelf_id": {
+          "name": "Étagère",
+          "description": "L'ID de l'étagère. Vide pour aucune étagère."
+        }
+      }
+    },
+    "delete_copy": {
+      "name": "Supprimer un exemplaire",
+      "description": "Supprimer un exemplaire et ses prêts.",
+      "fields": {
+        "copy_id": {
+          "name": "Exemplaire",
+          "description": "L'ID de l'exemplaire."
+        }
+      }
+    },
+    "lend_copy": {
+      "name": "Prêter un exemplaire",
+      "description": "Prêter un exemplaire à une autre personne.",
+      "fields": {
+        "copy_id": {
+          "name": "Exemplaire",
+          "description": "L'ID de l'exemplaire."
+        },
+        "party": {
+          "name": "Autre personne",
+          "description": "Le nom de l'autre personne du prêt."
+        },
+        "started": {
+          "name": "Commencé",
+          "description": "La date de début."
+        },
+        "due": {
+          "name": "Échéance",
+          "description": "La date d'échéance."
+        },
+        "note": {
+          "name": "Note",
+          "description": "Une courte note."
+        },
+        "format": {
+          "name": "Format",
+          "description": "Le format de l'exemplaire."
+        }
+      }
+    },
+    "borrow_item": {
+      "name": "Ajouter un média emprunté",
+      "description": "Enregistrer un média qu'une personne a emprunté.",
+      "fields": {
+        "item_id": {
+          "name": "Média",
+          "description": "L'ID du média."
+        },
+        "person_id": {
+          "name": "Personne",
+          "description": "L'ID ou l'entité de la personne. Par défaut, la personne de l'utilisateur."
+        },
+        "party": {
+          "name": "Autre personne",
+          "description": "Le nom de l'autre personne du prêt."
+        },
+        "started": {
+          "name": "Commencé",
+          "description": "La date de début."
+        },
+        "due": {
+          "name": "Échéance",
+          "description": "La date d'échéance."
+        },
+        "note": {
+          "name": "Note",
+          "description": "Une courte note."
+        },
+        "format": {
+          "name": "Format",
+          "description": "Le format de l'exemplaire."
+        }
+      }
+    },
+    "return_loan": {
+      "name": "Rendre un prêt",
+      "description": "Enregistrer le retour d'un prêt.",
+      "fields": {
+        "loan_id": {
+          "name": "Prêt",
+          "description": "L'ID du prêt."
+        },
+        "returned": {
+          "name": "Rendu",
+          "description": "La date de retour. Par défaut, aujourd'hui."
+        }
+      }
+    },
+    "update_loan": {
+      "name": "Modifier un prêt",
+      "description": "Modifier un prêt.",
+      "fields": {
+        "loan_id": {
+          "name": "Prêt",
+          "description": "L'ID du prêt."
+        },
+        "party": {
+          "name": "Autre personne",
+          "description": "Le nom de l'autre personne du prêt."
+        },
+        "started": {
+          "name": "Commencé",
+          "description": "La date de début."
+        },
+        "due": {
+          "name": "Échéance",
+          "description": "La date d'échéance."
+        },
+        "note": {
+          "name": "Note",
+          "description": "Une courte note."
+        },
+        "format": {
+          "name": "Format",
+          "description": "Le format de l'exemplaire."
+        }
+      }
+    },
+    "delete_loan": {
+      "name": "Supprimer un prêt",
+      "description": "Supprimer un prêt et sa tâche Home Keeper.",
+      "fields": {
+        "loan_id": {
+          "name": "Prêt",
+          "description": "L'ID du prêt."
+        }
+      }
+    },
+    "add_to_wishlist": {
+      "name": "Ajouter aux souhaits",
+      "description": "Mettre un média sur la liste de souhaits d'une personne, ou modifier son entrée.",
+      "fields": {
+        "item_id": {
+          "name": "Média",
+          "description": "L'ID du média."
+        },
+        "person_id": {
+          "name": "Personne",
+          "description": "L'ID ou l'entité de la personne. Par défaut, la personne de l'utilisateur."
+        },
+        "buy": {
+          "name": "Acheter",
+          "description": "Mettre le média sur la liste de tâches des souhaits de la personne."
+        }
+      }
+    },
+    "remove_from_wishlist": {
+      "name": "Retirer des souhaits",
+      "description": "Retirer un média de la liste de souhaits.",
+      "fields": {
+        "item_id": {
+          "name": "Média",
+          "description": "L'ID du média."
+        }
+      }
+    },
+    "set_status": {
+      "name": "Définir le statut",
+      "description": "Définir le statut d'un média pour une personne. Un utilisateur non administrateur peut définir seulement son propre statut.",
+      "fields": {
+        "item_id": {
+          "name": "Média",
+          "description": "L'ID du média."
+        },
+        "person_id": {
+          "name": "Personne",
+          "description": "L'ID ou l'entité de la personne. Par défaut, la personne de l'utilisateur."
+        },
+        "status": {
+          "name": "Statut",
+          "description": "Le statut du média pour la personne."
+        },
+        "rating": {
+          "name": "Note sur 5",
+          "description": "Une note de 1 à 5."
+        },
+        "started": {
+          "name": "Commencé",
+          "description": "La date de début."
+        },
+        "finished": {
+          "name": "Terminé",
+          "description": "La date à laquelle la personne a terminé le média."
+        },
+        "times": {
+          "name": "Nombre de fois",
+          "description": "Combien de fois la personne a terminé le média."
+        },
+        "private_notes": {
+          "name": "Notes privées",
+          "description": "Des notes que seule la personne peut lire."
+        }
+      }
+    },
+    "clear_status": {
+      "name": "Effacer le statut",
+      "description": "Supprimer le statut, la note et les notes d'une personne pour un média. Un utilisateur non administrateur peut effacer seulement son propre statut.",
+      "fields": {
+        "item_id": {
+          "name": "Média",
+          "description": "L'ID du média."
+        },
+        "person_id": {
+          "name": "Personne",
+          "description": "L'ID ou l'entité de la personne. Par défaut, la personne de l'utilisateur."
+        }
+      }
+    },
+    "set_person_settings": {
+      "name": "Définir les réglages d'une personne",
+      "description": "Définir les réglages médias d'une personne. Un utilisateur non administrateur peut définir seulement son propre partage et son propre objectif.",
+      "fields": {
+        "person_id": {
+          "name": "Personne",
+          "description": "L'ID ou l'entité de la personne. Par défaut, la personne de l'utilisateur."
+        },
+        "share_status": {
+          "name": "Partager le statut",
+          "description": "Les autres utilisateurs voient le statut. Si désactivé, les capteurs et la liste de tâches de la personne sont indisponibles."
+        },
+        "yearly_goal": {
+          "name": "Objectif annuel",
+          "description": "Le nombre de médias à terminer cette année."
+        },
+        "wishlist_todo": {
+          "name": "Liste des souhaits",
+          "description": "La liste de tâches pour les médias à acheter. Seul un administrateur peut la définir."
+        }
+      }
+    },
+    "export_data": {
+      "name": "Exporter les données",
+      "description": "Renvoyer toutes les données. Les notes privées des autres personnes n'y figurent pas."
+    },
+    "import_data": {
+      "name": "Importer les données",
+      "description": "Importer les données d'un export. Les enregistrements correspondants sont mis à jour, et tous les autres restent.",
+      "fields": {
+        "document": {
+          "name": "Document",
+          "description": "La réponse du service d'export, ou ses données."
+        },
+        "dry_run": {
+          "name": "Essai",
+          "description": "Signaler seulement les changements de l'import."
+        }
+      }
+    },
+    "list_items": {
+      "name": "Lister les médias",
+      "description": "Renvoyer les médias qui correspondent aux filtres.",
+      "fields": {
+        "query": {
+          "name": "Recherche",
+          "description": "Du texte dans le titre, les créateurs, les genres ou les étiquettes."
+        },
+        "kind": {
+          "name": "Type",
+          "description": "Le type du média. Utilisez « other » pour la musique, les jeux et tout le reste."
+        },
+        "barcode": {
+          "name": "Code-barres",
+          "description": "Le code EAN ou UPC."
+        },
+        "room_id": {
+          "name": "Pièce",
+          "description": "L'ID de la pièce."
+        },
+        "shelf_id": {
+          "name": "Étagère",
+          "description": "L'ID de l'étagère."
+        },
+        "format": {
+          "name": "Format",
+          "description": "Le format de l'exemplaire."
+        },
+        "owned": {
+          "name": "Possédé",
+          "description": "Seulement les médias avec un exemplaire, ou seulement ceux sans exemplaire."
+        },
+        "wishlist": {
+          "name": "Liste de souhaits",
+          "description": "Seulement les médias sur une liste de souhaits, ou seulement ceux qui n'y sont pas."
+        },
+        "status": {
+          "name": "Statut",
+          "description": "Le statut du média pour la personne."
+        },
+        "person_id": {
+          "name": "Personne",
+          "description": "L'ID ou l'entité de la personne. Par défaut, la personne de l'utilisateur."
+        },
+        "limit": {
+          "name": "Limite",
+          "description": "Le nombre maximal de médias."
+        }
+      }
+    },
+    "get_item": {
+      "name": "Obtenir un média",
+      "description": "Renvoyer un média avec ses exemplaires et ses prêts.",
+      "fields": {
+        "item_id": {
+          "name": "Média",
+          "description": "L'ID du média."
+        }
+      }
+    },
+    "list_places": {
+      "name": "Lister les emplacements",
+      "description": "Renvoyer les pièces, les bibliothèques et les étagères."
+    },
+    "list_loans": {
+      "name": "Lister les prêts",
+      "description": "Renvoyer les prêts.",
+      "fields": {
+        "open": {
+          "name": "Ouvert",
+          "description": "Seulement les prêts en cours, ou seulement les prêts rendus."
+        },
+        "direction": {
+          "name": "Sens",
+          "description": "« out » pour un média prêté, « in » pour un média emprunté."
+        }
+      }
+    },
+    "list_people": {
+      "name": "Lister les personnes",
+      "description": "Renvoyer les personnes et leurs réglages médias."
+    }
   }
 }

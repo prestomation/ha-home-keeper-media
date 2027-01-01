@@ -16,6 +16,7 @@ import uuid
 
 import hypothesis.strategies as st
 from core_support import (
+    check_events,
     copy_fields,
     hex_context,
     item_fields,
@@ -104,6 +105,7 @@ class MediaMachine(RuleBasedStateMachine):
             return None
         assert self.state == before
         assert bool(change.events) or change.state == before
+        check_events(change)
         self.state = change.state
         return change
 

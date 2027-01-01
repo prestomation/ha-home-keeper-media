@@ -1,0 +1,246 @@
+"""The link to Home Keeper Library, which owns the rooms and shelves when it is ready.
+
+``core/places.py`` decides what to do. This module sees the state of the library, reads
+its places with ``list_locations`` and sends own places with ``import_data``.
+
+**Loop guard.** An import into the library fires events of the library, and each one
+asks for a refresh. That refresh is a mirror, and a mirror writes only to the document
+here. With equal places it changes nothing, so the loop ends after 1 refresh.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import logging
+from functools import partial
+from typing import Any
+
+import voluptuous as vol
+from homeassistant.config_entries import (
+    SIGNAL_CONFIG_ENTRY_CHANGED,
+    ConfigEntry,
+    ConfigEntryChange,
+    ConfigEntryState,
+)
+from homeassistant.core import Context, Event, HomeAssistant, callback
+from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers.dispatcher import async_dispatcher_connect
+from homeassistant.loader import IntegrationNotFound, async_get_integration
+
+from .const import LIBRARY_DOMAIN, SIGNAL_CHANGED
+from .core import places
+from .core.models import PLACE_SECTIONS, Record, State
+from .core.transitions import NOUNS, Change
+from .runner import Runner
+from .store import MediaStore
+
+_LOGGER = logging.getLogger(__name__)
+
+#: The events of the library after which its places can be different.
+EVENTS = (
+    *(
+        f"{LIBRARY_DOMAIN}_{NOUNS[section]}_{verb}"
+        for section in PLACE_SECTIONS
+        for verb in ("added", "updated", "removed")
+    ),
+    f"{LIBRARY_DOMAIN}_import_completed",
+    f"{LIBRARY_DOMAIN}_data_imported",
+)
+SERVICES = ("list_locations", "import_data")
+# The library has this many seconds for an answer. Then the next try starts later.
+CALL_TIMEOUT = 60.0
+RETRY_DELAY = 60.0
+# A place that the user adds during a merge needs 1 more round.
+MERGE_ROUNDS = 3
+
+#: What a call of the library, or a reply with another shape, can raise.
+_FAILURES = (HomeAssistantError, LookupError, TimeoutError, TypeError, vol.Invalid)
+
+
+def _places(reply: Any) -> places.Places:
+    """The 3 sections from a ``list_locations`` reply, which is a tree."""
+    out: places.Places = {section: {} for section in PLACE_SECTIONS}
+    for room in reply["rooms"]:
+        out["rooms"][room["id"]] = room
+        for bookcase in room["bookcases"]:
+            out["bookcases"][bookcase["id"]] = bookcase
+            for shelf in bookcase["shelves"]:
+                out["shelves"][shelf["id"]] = shelf
+    return places.clean(out)
+
+
+def _share(
+    library: places.Places,
+    owner: str,
+    missing: dict[str, list[Record]],
+    state: State,
+    _ctx: Any,
+) -> Change:
+    """Use the places of the library, or put what it lacks in *missing*.
+
+    It runs inside the store, so no change comes between the plan and the new document.
+    """
+    if state["shelf_owner"] == owner:
+        return places.mirror(state, library)
+    plan = places.plan_merge(state, library)
+    if plan.complete:
+        return places.adopt(state, library, owner, plan)
+    missing.update(plan.missing)
+    return Change(state, {}, ())
+
+
+class LibraryLink:
+    """Follows the library, and keeps the places of both the same."""
+
+    def __init__(
+        self, hass: HomeAssistant, entry: ConfigEntry, store: MediaStore
+    ) -> None:
+        self._hass = hass
+        self._entry = entry
+        self._store = store
+        self._failed = False
+        self._runner = Runner(hass, entry, self._async_refresh)
+
+    @callback
+    def async_start(self) -> None:
+        """Look at the library soon, and again after each of its changes.
+
+        The setup of this integration does not wait, because the library can be slow.
+        """
+        entry = self._entry
+        entry.async_on_unload(
+            async_dispatcher_connect(
+                self._hass, SIGNAL_CONFIG_ENTRY_CHANGED, self._async_entry_changed
+            )
+        )
+        entry.async_on_unload(
+            async_dispatcher_connect(
+                self._hass, SIGNAL_CHANGED, self._async_document_changed
+            )
+        )
+        for name in EVENTS:
+            entry.async_on_unload(
+                self._hass.bus.async_listen(name, self._async_library_event)
+            )
+        self._runner.async_request()
+
+    @callback
+    def _async_entry_changed(
+        self, _change: ConfigEntryChange, entry: ConfigEntry
+    ) -> None:
+        if entry.domain == LIBRARY_DOMAIN:
+            self._runner.async_request()
+
+    @callback
+    def _async_document_changed(self, change: Change) -> None:
+        # An import can add a place, and the document then has own places again.
+        if change.state["shelf_owner"] is None and self._library().status == "ready":
+            self._runner.async_request()
+
+    @callback
+    def _async_library_event(self, _event: Event[Any]) -> None:
+        self._runner.async_request()
+
+    # ── The state of the library ─────────────────────────────────────────────
+
+    def _library(self) -> places.Library:
+        entries = self._hass.config_entries.async_entries(
+            LIBRARY_DOMAIN, include_ignore=False, include_disabled=False
+        )
+        if not entries:
+            return places.Library("absent")
+        if entries[0].state is not ConfigEntryState.LOADED:
+            return places.Library("loading")
+        has_service = self._hass.services.has_service
+        if not all(has_service(LIBRARY_DOMAIN, name) for name in SERVICES):
+            return places.Library("too_old")
+        return places.Library("ready", entries[0].entry_id)
+
+    @property
+    def status(self) -> str:
+        """Who owns the places: ``own``, ``shared``, or ``waiting`` for the library."""
+        if self._store.state["shelf_owner"] is None:
+            return "own"
+        step = places.next_step(self._store.state, self._library())
+        return "shared" if step == "mirror" else "waiting"
+
+    # ── Keep the places the same ─────────────────────────────────────────────
+
+    async def _async_refresh(self) -> None:
+        """Do the next step for the library as it is now."""
+        library = self._library()
+        if library.status == "loading" and not await self._async_installed():
+            library = places.Library("absent")
+        step = places.next_step(self._store.state, library)
+        try:
+            if step == "release":
+                await self._store.async_apply(lambda state, _: places.release(state))
+            elif library.entry_id and step in ("merge", "mirror"):
+                await self._async_share(library.entry_id)
+        except _FAILURES as err:
+            self._async_try_later(err)
+        else:
+            self._failed = False
+
+    async def _async_installed(self) -> bool:
+        """Whether the files of the library are there. Its entry can outlive them."""
+        try:
+            await async_get_integration(self._hass, LIBRARY_DOMAIN)
+        except IntegrationNotFound:
+            return False
+        return True
+
+    @callback
+    def _async_try_later(self, err: Exception) -> None:
+        level = logging.DEBUG if self._failed else logging.WARNING
+        self._failed = True
+        _LOGGER.log(
+            level,
+            "Cannot use the rooms and shelves of Home Keeper Library. "
+            "The next try is in %d seconds: %r",
+            RETRY_DELAY,
+            err,
+        )
+        self._runner.async_request(RETRY_DELAY)
+
+    async def _async_share(self, owner: str) -> None:
+        for _ in range(MERGE_ROUNDS):
+            library = _places(await self._async_call("list_locations", {}))
+            missing: dict[str, list[Record]] = {}
+
+            await self._store.async_apply(partial(_share, library, owner, missing))
+            if not missing:
+                return
+            document = {"format": 1, **missing}
+            reply = await self._async_call("import_data", {"document": document})
+            if not reply["ok"]:
+                raise LookupError(f"the import has problems: {reply['problems']}")
+        raise LookupError("the library still lacks places after the import")
+
+    async def _async_call(self, service: str, data: dict[str, Any]) -> Any:
+        async with asyncio.timeout(CALL_TIMEOUT):
+            return await self._hass.services.async_call(
+                LIBRARY_DOMAIN, service, data, blocking=True, return_response=True
+            )
+
+    # ── Changes of a place ───────────────────────────────────────────────────
+
+    async def async_change(
+        self, service: str, data: dict[str, Any], context: Context | None
+    ) -> Any:
+        """Let the library change a place, and read its places again.
+
+        Call it only while :attr:`status` is ``shared``. An error of the library goes to
+        the caller as it is. The call has the user of the caller, so the library checks
+        the user too.
+        """
+        reply = await self._hass.services.async_call(
+            LIBRARY_DOMAIN,
+            service,
+            data,
+            blocking=True,
+            return_response=True,
+            context=context,
+        )
+        await self._runner.async_run()
+        return reply

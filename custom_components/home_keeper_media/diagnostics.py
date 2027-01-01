@@ -1,4 +1,4 @@
-"""Diagnostics of Home Keeper Media: the entry version and the Home Keeper state."""
+"""Diagnostics of Home Keeper Media: versions, states and counts, with no titles."""
 
 from __future__ import annotations
 
@@ -6,14 +6,20 @@ from typing import Any
 
 from homeassistant.core import HomeAssistant
 
-from . import MediaConfigEntry
+from .core.models import MAP_SECTIONS
+from .runtime import MediaConfigEntry
 
 
 async def async_get_config_entry_diagnostics(
     hass: HomeAssistant, entry: MediaConfigEntry
 ) -> dict[str, Any]:
     """The diagnostics of the config entry. ``home_keeper`` is ``ready`` or a reason."""
+    data = entry.runtime_data
+    state = data.store.state
     return {
         "entry": {"version": entry.version, "minor_version": entry.minor_version},
-        "home_keeper": entry.runtime_data.reason or "ready",
+        "home_keeper": data.home_keeper.reason or "ready",
+        "library": data.library.status,
+        "format": state["format"],
+        "counts": {name: len(state[name]) for name in MAP_SECTIONS},
     }

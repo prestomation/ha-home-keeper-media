@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import ast
 import json
+import re
 from pathlib import Path
 
 _COMPONENT = (
@@ -74,3 +75,46 @@ def test_translation_keys_exist_in_strings() -> None:
     assert not missing, (
         f"translation_key(s) missing from strings.json exceptions: {missing}"
     )
+
+
+def _media_errors() -> list[tuple[str, set[str]]]:
+    """``(key, placeholders)`` of each ``MediaError(...)`` in the source."""
+    nouns = ("room", "bookcase", "shelf", "item", "copy", "loan")
+    found: list[tuple[str, set[str]]] = []
+    for path in sorted(_COMPONENT.rglob("*.py")):
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if not isinstance(node, ast.Call) or ast.unparse(node.func) != "MediaError":
+                continue
+            names = {str(kw.arg) for kw in node.keywords}
+            key = node.args[0]
+            if isinstance(key, ast.Constant):
+                found.append((key.value, names))
+                continue
+            text = ast.unparse(key)
+            assert text.startswith("f'{NOUNS[section]}_"), text
+            tail = text.removeprefix("f'{NOUNS[section]}").removesuffix("'")
+            some = nouns if tail == "_not_found" else nouns[:3]
+            found += [(f"{noun}{tail}", names) for noun in some]
+    return found
+
+
+def test_each_media_error_has_a_text_with_its_placeholders() -> None:
+    texts = json.loads((_COMPONENT / "strings.json").read_text(encoding="utf-8"))[
+        "exceptions"
+    ]
+    errors = _media_errors()
+    assert {"import_double", "document_unknown_kind", "copy_not_found"} <= {
+        key for key, _ in errors
+    }
+    for key, names in errors:
+        assert set(re.findall(r"{(\w+)}", texts[key]["message"])) == names, key
+
+
+def test_each_text_has_a_use() -> None:
+    source = "".join(p.read_text(encoding="utf-8") for p in _COMPONENT.rglob("*.py"))
+    used = {key for key, _ in _media_errors()}
+    texts = json.loads((_COMPONENT / "strings.json").read_text(encoding="utf-8"))
+    unused = [
+        k for k in texts["exceptions"] if k not in used and f'"{k}"' not in source
+    ]
+    assert unused == []

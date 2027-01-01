@@ -24,6 +24,13 @@ LOOP_STEP_OPT_OUTS = {
 }
 #: Every test that allows a warning log, as ``file::test``.
 ALLOWED_LOGS = {
+    "test_library_link.py::test_a_library_that_fails_gets_a_new_try",
+    "test_library_link.py::test_a_reply_with_another_shape_changes_nothing",
+    "test_library_link.py::test_a_slow_library_stops_nothing",
+    "test_library_link.py::test_an_import_that_adds_nothing_ends",
+    "test_loan_sync.py::test_an_error_of_home_keeper_stops_no_loan",
+    "test_loan_sync.py::test_remove_works_when_home_keeper_fails",
+    "test_store.py::test_a_failed_save_changes_nothing",
     "test_opt_outs.py::test_the_log_check_sees_an_allowed_warning",
 }
 
