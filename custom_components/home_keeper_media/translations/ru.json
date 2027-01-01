@@ -19,6 +19,10 @@
     "home_keeper_not_set_up": {
       "title": "Home Keeper не настроен",
       "description": "Для Home Keeper Media нужна загруженная интеграция Home Keeper. Добавьте или включите интеграцию Home Keeper."
+    },
+    "todo_list_missing": {
+      "title": "Нет списка дел",
+      "description": "Home Keeper Media добавляет покупки в этот список дел: {lists}. Сейчас его нет в Home Assistant. Добавьте список снова или выберите другой с помощью действия `home_keeper_media.set_person_settings`."
     }
   },
   "entity": {
@@ -160,6 +164,9 @@
     "document_damaged": {
       "message": "Сохранённые данные повреждены в {section}. Файл остаётся без изменений. Восстановите его из резервной копии и перезагрузите Home Keeper Media."
     },
+    "document_missing": {
+      "message": "Файл с сохранёнными данными отсутствует: {file}. Восстановите его из резервной копии и перезагрузите Home Keeper Media. Чтобы начать с нуля, удалите Home Keeper Media и добавьте снова."
+    },
     "document_unknown_kind": {
       "message": "В сохранённых данных есть объект вида «{kind}». Эта версия знает: {kinds}. Обновите Home Keeper Media."
     },
@@ -176,7 +183,10 @@
       "message": "В документе есть запись {id} больше 1 раза."
     },
     "import_no_record": {
-      "message": "{field} {id} нет ни в документе, ни в доме."
+      "message": "{field} {id} нет в документе."
+    },
+    "import_share_kept": {
+      "message": "{id} не показывает свой статус. Импорт сохраняет эту настройку."
     },
     "import_other_item": {
       "message": "Запись {id} относится к другому объекту."
@@ -692,6 +702,10 @@
         "due": {
           "name": "Срок",
           "description": "Срок возврата."
+        },
+        "returned": {
+          "name": "Возвращено",
+          "description": "Дата возврата. Пустое значение снова открывает выдачу."
         },
         "note": {
           "name": "Заметка",

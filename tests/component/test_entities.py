@@ -130,6 +130,34 @@ async def test_a_wish_to_see_it_again(hass, people, home, media, alex, call) -> 
     assert (row["status"], row["times"], row["finished"]) == ("done", 1, "2026-02-03")
 
 
+async def test_a_deleted_wish_keeps_the_rest(hass, people, home, media, alex, call):
+    data = {"rating": 4, "private_notes": "my notes", "started": "2026-01-02"}
+    await call("set_status", alex, item_id=home["item"], status="want", **data)
+    await todo(hass, alex, "remove_item", item="Night Ferry")
+    row = media.store.state["statuses"]["alex"][home["item"]]
+    assert row["status"] is None
+    assert {name: row[name] for name in data} == data
+    assert await wanted(hass) == []
+
+
+async def test_many_to_do_items_in_short_steps(
+    hass, people, media, alex, call, loop_steps
+) -> None:
+    """The budget for 1 step of the event loop is in ``conftest.py``."""
+    ids = [f"{n:032x}" for n in range(5000)]
+    items = [{"id": key, "title": f"The Long Title {key}"} for key in ids]
+    wants = [{"person_id": "alex", "item_id": key, "status": "want"} for key in ids]
+    data = {"format": 1, "items": items, "statuses": wants}
+    await call("import_data", document=data)
+    await settle(hass)
+    # Home Assistant looks for each to-do item in the full list.
+    await loop_steps.start_over()
+    await todo(hass, alex, "remove_item", item=ids[:100])
+    assert len(media.store.state["statuses"]["alex"]) == 4900
+    await todo(hass, alex, "add_item", item="Something else")
+    assert await wanted(hass) != []
+
+
 async def test_only_the_person_and_an_admin_change_a_list(
     hass, people, media, alex, sam
 ) -> None:
@@ -165,6 +193,51 @@ async def test_a_person_comes_and_goes(hass, people, media_entry) -> None:
     await settle(hass)
     entity_id = find(hass, "todo", "kim_up_next")
     assert hass.states.get(entity_id).state == "unavailable"
+
+
+KEYS = (("sensor", "in_progress"), ("todo", "up_next"))
+
+
+@pytest.mark.parametrize("new_name", ["Alex", "Robin"])
+async def test_a_person_with_a_new_entity_id(hass, people, new_name) -> None:
+    """An older Home Assistant removes the person and adds it again."""
+    attributes = dict(hass.states.get("person.alex").attributes)
+    hass.states.async_remove("person.alex")
+    await settle(hass)
+    for platform, key in KEYS:
+        shown = hass.states.get(find(hass, platform, f"alex_{key}"))
+        assert shown.state == "unavailable"
+    attributes["friendly_name"] = new_name
+    hass.states.async_set("person.robin", "home", attributes)
+    await settle(hass)
+    for platform, key in KEYS:
+        shown = hass.states.get(find(hass, platform, f"alex_{key}"))
+        assert shown.state == "0"
+        assert f"{new_name} " in shown.name
+
+
+async def test_a_person_with_a_new_name(hass, people, media_entry, call, alex, home):
+    registry = er.async_get(hass)
+    own = find(hass, "todo", "alex_up_next")
+    registry.async_update_entity(own, name="My list")
+    attributes = dict(hass.states.get("person.alex").attributes)
+    attributes["friendly_name"] = "Robin"
+    hass.states.async_set("person.alex", "home", attributes)
+    await settle(hass)
+    assert "Robin in progress" in state(hass, "alex_in_progress").name
+    assert "My list" in hass.states.get(own).name
+    await call("set_status", alex, item_id=home["item"], status="started")
+    assert state(hass, "alex_in_progress").state == "1"
+    assert "Sam in progress" in state(hass, "sam_in_progress").name
+
+
+async def test_a_person_who_moves_writes_no_entity(hass, people) -> None:
+    sensor = find(hass, "sensor", "alex_in_progress")
+    before = hass.states.get(sensor).last_reported
+    attributes = dict(hass.states.get("person.alex").attributes)
+    hass.states.async_set("person.alex", "not_home", attributes)
+    await settle(hass)
+    assert hass.states.get(sensor).last_reported == before
 
 
 async def test_a_person_who_does_not_share(

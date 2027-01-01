@@ -86,7 +86,7 @@ FIELDS: dict[str, dict[Any, Any]] = {
     "lend_copy": _ids("copy_id") | _LOAN,
     "borrow_item": _ids("item_id") | _PERSON | _LOAN,
     "return_loan": _ids("loan_id") | _fields(["returned"]),
-    "update_loan": _ids("loan_id") | _LOAN,
+    "update_loan": _ids("loan_id") | _LOAN | _fields(["returned"]),
     "delete_loan": _ids("loan_id"),
     "add_to_wishlist": _ids("item_id") | _PERSON | {vol.Optional("buy"): _BOOL},
     "remove_from_wishlist": _ids("item_id"),
@@ -321,7 +321,11 @@ async def _set_status(req: Request) -> Record:
 
 
 async def _clear_status(req: Request) -> Record:
-    item_id, person = req.data["item_id"], req.person()
+    item_id, person = req.data["item_id"], req.data.get("person_id")
+    # An admin can also clear what a person left who is not in Home Assistant now.
+    is_left = person in req.media.store.state["statuses"]
+    if person is None or not (req.caller.is_admin and is_left):
+        person = req.person()
     await req.apply(lambda s, _: transitions.clear_status(s, item_id, person))
     return {"item_id": item_id, "person_id": person, "status": None}
 
@@ -366,7 +370,7 @@ async def _import_data(req: Request) -> Record:
         # The full reply of ``export_data``.
         document = document["data"]
     plan = await req.media.store.async_import(
-        document, dry_run=dry_run, context=req.context
+        document, dry_run=dry_run, lists=todo_lists(req.hass), context=req.context
     )
     problems = [
         {
@@ -379,7 +383,7 @@ async def _import_data(req: Request) -> Record:
                 **problem.error.placeholders,
             ),
         }
-        for problem in plan.problems
+        for problem in plan.problems + plan.kept
     ]
     dropped = Counter(problem.section for problem in plan.problems)
     counts = {

@@ -494,6 +494,9 @@ update_loan:
     due:
       selector:
         date:
+    returned:
+      selector:
+        date:
     note:
       selector:
         text:

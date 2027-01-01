@@ -19,6 +19,10 @@
     "home_keeper_not_set_up": {
       "title": "Home Keeper er ikke sat op",
       "description": "Home Keeper Media kræver en indlæst Home Keeper-integration. Tilføj eller aktivér Home Keeper-integrationen."
+    },
+    "todo_list_missing": {
+      "title": "En opgaveliste mangler",
+      "description": "Home Keeper Media sætter ting, der skal købes, på denne opgaveliste: {lists}. Home Assistant har den ikke nu. Tilføj listen igen, eller vælg en anden med handlingen `home_keeper_media.set_person_settings`."
     }
   },
   "entity": {
@@ -160,6 +164,9 @@
     "document_damaged": {
       "message": "De gemte data er beskadiget i {section}. Filen forbliver, som den er. Gendan den fra en backup, og genindlæs derefter Home Keeper Media."
     },
+    "document_missing": {
+      "message": "Filen med de gemte data er væk: {file}. Gendan den fra en backup, og genindlæs derefter Home Keeper Media. Fjern Home Keeper Media, og tilføj den igen for at starte forfra."
+    },
     "document_unknown_kind": {
       "message": "De gemte data har et medie af typen \"{kind}\". Denne version kender: {kinds}. Opdater Home Keeper Media."
     },
@@ -176,7 +183,10 @@
       "message": "Dokumentet har posten {id} mere end 1 gang."
     },
     "import_no_record": {
-      "message": "{field} {id} er hverken i dokumentet eller i hjemmet."
+      "message": "{field} {id} er ikke i dokumentet."
+    },
+    "import_share_kept": {
+      "message": "{id} deler ikke sin status. Importen beholder den indstilling."
     },
     "import_other_item": {
       "message": "Posten {id} hører til et andet medie."
@@ -692,6 +702,10 @@
         "due": {
           "name": "Forfald",
           "description": "Forfaldsdatoen."
+        },
+        "returned": {
+          "name": "Afleveret",
+          "description": "Afleveringsdatoen. En tom værdi åbner udlånet igen."
         },
         "note": {
           "name": "Note",

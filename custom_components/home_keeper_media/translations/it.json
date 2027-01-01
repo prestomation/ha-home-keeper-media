@@ -19,6 +19,10 @@
     "home_keeper_not_set_up": {
       "title": "Home Keeper non è configurato",
       "description": "Home Keeper Media richiede un'integrazione Home Keeper caricata. Aggiungi o attiva l'integrazione Home Keeper."
+    },
+    "todo_list_missing": {
+      "title": "Manca un elenco di cose da fare",
+      "description": "Home Keeper Media mette le cose da comprare in questo elenco di cose da fare: {lists}. Home Assistant ora non lo ha. Aggiungi di nuovo l'elenco o scegline un altro con l'azione `home_keeper_media.set_person_settings`."
     }
   },
   "entity": {
@@ -160,6 +164,9 @@
     "document_damaged": {
       "message": "I dati salvati sono danneggiati in {section}. Il file resta com'è. Ripristinalo da un backup, poi ricarica Home Keeper Media."
     },
+    "document_missing": {
+      "message": "Manca il file con i dati salvati: {file}. Ripristinalo da un backup, poi ricarica Home Keeper Media. Per iniziare da zero, rimuovi Home Keeper Media e aggiungilo di nuovo."
+    },
     "document_unknown_kind": {
       "message": "I dati salvati hanno un elemento del tipo «{kind}». Questa versione conosce: {kinds}. Aggiorna Home Keeper Media."
     },
@@ -176,7 +183,10 @@
       "message": "Il documento contiene il record {id} più di 1 volta."
     },
     "import_no_record": {
-      "message": "{field} {id} non è nel documento né nella casa."
+      "message": "{field} {id} non è nel documento."
+    },
+    "import_share_kept": {
+      "message": "{id} non condivide il proprio stato. L'importazione mantiene questa impostazione."
     },
     "import_other_item": {
       "message": "Il record {id} appartiene a un altro elemento."
@@ -692,6 +702,10 @@
         "due": {
           "name": "Scadenza",
           "description": "La data di scadenza."
+        },
+        "returned": {
+          "name": "Restituito",
+          "description": "La data di restituzione. Un valore vuoto riapre il prestito."
         },
         "note": {
           "name": "Nota",

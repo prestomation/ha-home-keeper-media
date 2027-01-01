@@ -9,6 +9,7 @@ import yaml
 from conftest import add_person, settle
 from ha_harness import async_capture_events
 from homeassistant.exceptions import ServiceValidationError, Unauthorized
+from homeassistant.helpers import entity_registry as er
 
 from custom_components.home_keeper_media import services
 from custom_components.home_keeper_media.api_surface import EVENTS, SERVICES
@@ -267,6 +268,46 @@ async def test_export_and_import(hass, media_entry, home, alex, call) -> None:
     with pytest.raises(ServiceValidationError) as caught:
         await call("import_data", document={"format": 9})
     assert refused(caught) == ("import_newer", {"format": "9", "known": "1"})
+
+
+async def test_an_import_checks_the_settings_of_a_person(
+    hass, media, alex, sam, call
+) -> None:
+    await settle(hass)
+    hass.states.async_set("todo.shop", "0")
+    own = er.async_get(hass).async_get_entity_id("todo", DOMAIN, "alex_up_next")
+    await call("set_person_settings", sam, share_status=False)
+
+    def document(todo: str) -> dict:
+        people = [{"person_id": "sam", "share_status": True, "wishlist_todo": todo}]
+        return {"format": 1, "people": people}
+
+    for todo in (own, "not an entity"):
+        reply = await call("import_data", alex, document=document(todo), dry_run=True)
+        assert reply["counts"] == {}
+        assert [(p["path"], p["key"]) for p in reply["problems"]] == [
+            ("people[0]", "import_share_kept"),
+            ("people[0]", "todo_entity_not_found"),
+        ]
+    await call("import_data", alex, document=document("todo.shop"))
+    sams = media.store.state["people"]["sam"]
+    assert (sams["share_status"], sams["wishlist_todo"]) == (False, "todo.shop")
+
+
+async def test_an_admin_clears_the_row_of_a_person_who_is_gone(
+    hass, media, home, alex, sam, call
+) -> None:
+    add_person(hass, "kim")
+    row = {"item_id": home["item"], "person_id": "kim"}
+    await call("set_status", alex, **row, status="done")
+    hass.states.async_remove("person.kim")
+    with pytest.raises(Unauthorized):
+        await call("clear_status", sam, **row)
+    assert (await call("clear_status", alex, **row))["status"] is None
+    assert media.store.state["statuses"] == {}
+    with pytest.raises(ServiceValidationError) as caught:
+        await call("clear_status", alex, **row)
+    assert caught.value.translation_key == "person_not_found"
 
 
 async def test_each_event_has_its_fields(hass, media, home, alex, sam, call) -> None:

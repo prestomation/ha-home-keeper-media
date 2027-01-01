@@ -19,6 +19,10 @@
     "home_keeper_not_set_up": {
       "title": "未设置 Home Keeper",
       "description": "Home Keeper Media 需要已加载的 Home Keeper 集成。请添加或启用 Home Keeper 集成。"
+    },
+    "todo_list_missing": {
+      "title": "缺少待办事项列表",
+      "description": "Home Keeper Media 会把要买的东西放入此待办事项列表：{lists}。Home Assistant 中现在没有它。请重新添加该列表，或使用操作 `home_keeper_media.set_person_settings` 选择另一个列表。"
     }
   },
   "entity": {
@@ -160,6 +164,9 @@
     "document_damaged": {
       "message": "存储的数据在 {section} 处损坏。文件保持原样。请从备份中恢复它，然后重新加载 Home Keeper Media。"
     },
+    "document_missing": {
+      "message": "存储数据的文件不见了：{file}。请从备份中恢复它，然后重新加载 Home Keeper Media。如果要从空白开始，请移除 Home Keeper Media，然后重新添加。"
+    },
     "document_unknown_kind": {
       "message": "存储的数据中有类型为“{kind}”的条目。此版本支持：{kinds}。请更新 Home Keeper Media。"
     },
@@ -176,7 +183,10 @@
       "message": "文档中的记录 {id} 出现了不止 1 次。"
     },
     "import_no_record": {
-      "message": "{field} {id} 既不在文档中，也不在家中。"
+      "message": "{field} {id} 不在文档中。"
+    },
+    "import_share_kept": {
+      "message": "{id} 不共享自己的状态。导入会保留该设置。"
     },
     "import_other_item": {
       "message": "记录 {id} 属于另一个条目。"
@@ -692,6 +702,10 @@
         "due": {
           "name": "到期日",
           "description": "到期日期。"
+        },
+        "returned": {
+          "name": "归还日期",
+          "description": "归还日期。空值会重新打开借阅。"
         },
         "note": {
           "name": "备注",

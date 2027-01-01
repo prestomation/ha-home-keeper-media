@@ -19,6 +19,10 @@
     "home_keeper_not_set_up": {
       "title": "Home Keeper n'est pas configuré",
       "description": "Home Keeper Media a besoin d'une intégration Home Keeper chargée. Ajoutez ou activez l'intégration Home Keeper."
+    },
+    "todo_list_missing": {
+      "title": "Une liste de tâches est absente",
+      "description": "Home Keeper Media met les choses à acheter dans cette liste de tâches : {lists}. Home Assistant ne l'a pas en ce moment. Ajoutez de nouveau la liste, ou choisissez-en une autre avec l'action `home_keeper_media.set_person_settings`."
     }
   },
   "entity": {
@@ -160,6 +164,9 @@
     "document_damaged": {
       "message": "Les données enregistrées sont endommagées dans {section}. Le fichier reste tel quel. Restaurez-le depuis une sauvegarde, puis rechargez Home Keeper Media."
     },
+    "document_missing": {
+      "message": "Le fichier des données enregistrées est absent : {file}. Restaurez-le depuis une sauvegarde, puis rechargez Home Keeper Media. Pour repartir de zéro, supprimez Home Keeper Media et ajoutez-le de nouveau."
+    },
     "document_unknown_kind": {
       "message": "Les données enregistrées ont un média du type « {kind} ». Cette version connaît : {kinds}. Mettez à jour Home Keeper Media."
     },
@@ -176,7 +183,10 @@
       "message": "Le document contient l'enregistrement {id} plus d'une fois."
     },
     "import_no_record": {
-      "message": "{field} {id} n'est ni dans le document ni dans la maison."
+      "message": "{field} {id} n'est pas dans le document."
+    },
+    "import_share_kept": {
+      "message": "{id} ne partage pas son statut. L'importation garde ce réglage."
     },
     "import_other_item": {
       "message": "L'enregistrement {id} appartient à un autre média."
@@ -692,6 +702,10 @@
         "due": {
           "name": "Échéance",
           "description": "La date d'échéance."
+        },
+        "returned": {
+          "name": "Rendu",
+          "description": "La date de retour. Une valeur vide rouvre le prêt."
         },
         "note": {
           "name": "Note",

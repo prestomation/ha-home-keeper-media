@@ -19,6 +19,10 @@
     "home_keeper_not_set_up": {
       "title": "Home Keeper není nastaven",
       "description": "Home Keeper Media vyžaduje načtenou integraci Home Keeper. Přidejte nebo povolte integraci Home Keeper."
+    },
+    "todo_list_missing": {
+      "title": "Chybí seznam úkolů",
+      "description": "Home Keeper Media dává věci ke koupi na tento seznam úkolů: {lists}. Home Assistant ho teď nemá. Přidejte seznam znovu, nebo vyberte jiný pomocí akce `home_keeper_media.set_person_settings`."
     }
   },
   "entity": {
@@ -160,6 +164,9 @@
     "document_damaged": {
       "message": "Uložená data jsou poškozená v {section}. Soubor zůstává beze změny. Obnovte ho ze zálohy a pak znovu načtěte Home Keeper Media."
     },
+    "document_missing": {
+      "message": "Soubor s uloženými daty chybí: {file}. Obnovte ho ze zálohy a pak znovu načtěte Home Keeper Media. Chcete-li začít s prázdnými daty, odeberte Home Keeper Media a znovu ho přidejte."
+    },
     "document_unknown_kind": {
       "message": "Uložená data mají položku druhu „{kind}“. Tato verze zná: {kinds}. Aktualizujte Home Keeper Media."
     },
@@ -176,7 +183,10 @@
       "message": "Dokument obsahuje záznam {id} více než 1krát."
     },
     "import_no_record": {
-      "message": "{field} {id} není v dokumentu ani v domácnosti."
+      "message": "{field} {id} není v dokumentu."
+    },
+    "import_share_kept": {
+      "message": "{id} nesdílí svůj stav. Import toto nastavení ponechá."
     },
     "import_other_item": {
       "message": "Záznam {id} patří jiné položce."
@@ -692,6 +702,10 @@
         "due": {
           "name": "Termín",
           "description": "Termín vrácení."
+        },
+        "returned": {
+          "name": "Vráceno",
+          "description": "Datum vrácení. Prázdná hodnota výpůjčku znovu otevře."
         },
         "note": {
           "name": "Poznámka",

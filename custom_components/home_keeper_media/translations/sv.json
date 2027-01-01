@@ -19,6 +19,10 @@
     "home_keeper_not_set_up": {
       "title": "Home Keeper är inte konfigurerat",
       "description": "Home Keeper Media kräver en inläst Home Keeper-integration. Lägg till eller aktivera Home Keeper-integrationen."
+    },
+    "todo_list_missing": {
+      "title": "En att göra-lista saknas",
+      "description": "Home Keeper Media sätter saker att köpa på den här att göra-listan: {lists}. Home Assistant har den inte nu. Lägg till listan igen eller välj en annan med åtgärden `home_keeper_media.set_person_settings`."
     }
   },
   "entity": {
@@ -160,6 +164,9 @@
     "document_damaged": {
       "message": "De sparade uppgifterna är skadade i {section}. Filen förblir som den är. Återställ den från en säkerhetskopia och läs sedan in Home Keeper Media igen."
     },
+    "document_missing": {
+      "message": "Filen med de sparade uppgifterna är borta: {file}. Återställ den från en säkerhetskopia och läs sedan in Home Keeper Media igen. Ta bort Home Keeper Media och lägg till det igen för att börja om från början."
+    },
     "document_unknown_kind": {
       "message": "De sparade uppgifterna har ett medium av typen \"{kind}\". Den här versionen känner till: {kinds}. Uppdatera Home Keeper Media."
     },
@@ -176,7 +183,10 @@
       "message": "Dokumentet har posten {id} mer än 1 gång."
     },
     "import_no_record": {
-      "message": "{field} {id} finns varken i dokumentet eller i hemmet."
+      "message": "{field} {id} finns inte i dokumentet."
+    },
+    "import_share_kept": {
+      "message": "{id} delar inte sin status. Importen behåller den inställningen."
     },
     "import_other_item": {
       "message": "Posten {id} hör till ett annat medium."
@@ -692,6 +702,10 @@
         "due": {
           "name": "Förfaller",
           "description": "Förfallodatumet."
+        },
+        "returned": {
+          "name": "Återlämnad",
+          "description": "Återlämningsdatumet. Ett tomt värde öppnar lånet igen."
         },
         "note": {
           "name": "Anteckning",

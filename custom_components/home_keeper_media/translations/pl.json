@@ -19,6 +19,10 @@
     "home_keeper_not_set_up": {
       "title": "Home Keeper nie jest skonfigurowany",
       "description": "Home Keeper Media wymaga załadowanej integracji Home Keeper. Dodaj lub włącz integrację Home Keeper."
+    },
+    "todo_list_missing": {
+      "title": "Brakuje listy zadań",
+      "description": "Home Keeper Media umieszcza rzeczy do kupienia na tej liście zadań: {lists}. Home Assistant teraz jej nie ma. Dodaj listę ponownie albo wybierz inną za pomocą akcji `home_keeper_media.set_person_settings`."
     }
   },
   "entity": {
@@ -160,6 +164,9 @@
     "document_damaged": {
       "message": "Zapisane dane są uszkodzone w {section}. Plik pozostaje bez zmian. Przywróć go z kopii zapasowej, a potem przeładuj Home Keeper Media."
     },
+    "document_missing": {
+      "message": "Brakuje pliku z zapisanymi danymi: {file}. Przywróć go z kopii zapasowej, a potem przeładuj Home Keeper Media. Aby zacząć od zera, usuń Home Keeper Media i dodaj ponownie."
+    },
     "document_unknown_kind": {
       "message": "Zapisane dane mają pozycję rodzaju „{kind}”. Ta wersja zna: {kinds}. Zaktualizuj Home Keeper Media."
     },
@@ -176,7 +183,10 @@
       "message": "Dokument ma rekord {id} więcej niż 1 raz."
     },
     "import_no_record": {
-      "message": "{field} {id} nie ma w dokumencie ani w domu."
+      "message": "{field} {id} nie ma w dokumencie."
+    },
+    "import_share_kept": {
+      "message": "{id} nie udostępnia swojego statusu. Import zachowuje to ustawienie."
     },
     "import_other_item": {
       "message": "Rekord {id} należy do innej pozycji."
@@ -692,6 +702,10 @@
         "due": {
           "name": "Termin",
           "description": "Termin zwrotu."
+        },
+        "returned": {
+          "name": "Zwrócono",
+          "description": "Data zwrotu. Pusta wartość ponownie otwiera wypożyczenie."
         },
         "note": {
           "name": "Notatka",

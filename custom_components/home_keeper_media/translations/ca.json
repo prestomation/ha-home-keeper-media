@@ -19,6 +19,10 @@
     "home_keeper_not_set_up": {
       "title": "Home Keeper no està configurat",
       "description": "Home Keeper Media necessita una integració Home Keeper carregada. Afegeix o activa la integració Home Keeper."
+    },
+    "todo_list_missing": {
+      "title": "Falta una llista de tasques",
+      "description": "Home Keeper Media posa les coses per comprar en aquesta llista de tasques: {lists}. Ara Home Assistant no la té. Torna a afegir la llista o tria'n una altra amb l'acció `home_keeper_media.set_person_settings`."
     }
   },
   "entity": {
@@ -160,6 +164,9 @@
     "document_damaged": {
       "message": "Les dades desades estan malmeses a {section}. El fitxer es queda com està. Restaura'l des d'una còpia de seguretat i torna a carregar Home Keeper Media."
     },
+    "document_missing": {
+      "message": "El fitxer amb les dades desades no hi és: {file}. Restaura'l des d'una còpia de seguretat i torna a carregar Home Keeper Media. Per començar de zero, elimina Home Keeper Media i torna'l a afegir."
+    },
     "document_unknown_kind": {
       "message": "Les dades desades tenen un element del tipus «{kind}». Aquesta versió coneix: {kinds}. Actualitza Home Keeper Media."
     },
@@ -176,7 +183,10 @@
       "message": "El document té el registre {id} més d'1 vegada."
     },
     "import_no_record": {
-      "message": "{field} {id} no és ni al document ni a la casa."
+      "message": "{field} {id} no és al document."
+    },
+    "import_share_kept": {
+      "message": "{id} no comparteix el seu estat. La importació manté aquesta opció."
     },
     "import_other_item": {
       "message": "El registre {id} pertany a un altre element."
@@ -692,6 +702,10 @@
         "due": {
           "name": "Venciment",
           "description": "La data de venciment."
+        },
+        "returned": {
+          "name": "Retornat",
+          "description": "La data de retorn. Un valor buit torna a obrir el préstec."
         },
         "note": {
           "name": "Nota",

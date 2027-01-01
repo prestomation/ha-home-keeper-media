@@ -19,6 +19,10 @@
     "home_keeper_not_set_up": {
       "title": "Home Keeper no está configurado",
       "description": "Home Keeper Media necesita una integración Home Keeper cargada. Añade o activa la integración Home Keeper."
+    },
+    "todo_list_missing": {
+      "title": "Falta una lista de tareas",
+      "description": "Home Keeper Media pone las cosas que comprar en esta lista de tareas: {lists}. Home Assistant no la tiene ahora. Añade la lista de nuevo o elige otra con la acción `home_keeper_media.set_person_settings`."
     }
   },
   "entity": {
@@ -160,6 +164,9 @@
     "document_damaged": {
       "message": "Los datos guardados están dañados en {section}. El archivo queda como está. Restáuralo desde una copia de seguridad y recarga Home Keeper Media."
     },
+    "document_missing": {
+      "message": "Falta el archivo con los datos guardados: {file}. Restáuralo desde una copia de seguridad y recarga Home Keeper Media. Para empezar de cero, elimina Home Keeper Media y vuelve a añadirlo."
+    },
     "document_unknown_kind": {
       "message": "Los datos guardados tienen un elemento del tipo «{kind}». Esta versión conoce: {kinds}. Actualiza Home Keeper Media."
     },
@@ -176,7 +183,10 @@
       "message": "El documento tiene el registro {id} más de 1 vez."
     },
     "import_no_record": {
-      "message": "{field} {id} no está en el documento ni en la casa."
+      "message": "{field} {id} no está en el documento."
+    },
+    "import_share_kept": {
+      "message": "{id} no comparte su estado. La importación mantiene ese ajuste."
     },
     "import_other_item": {
       "message": "El registro {id} pertenece a otro elemento."
@@ -692,6 +702,10 @@
         "due": {
           "name": "Vencimiento",
           "description": "La fecha de vencimiento."
+        },
+        "returned": {
+          "name": "Devuelto",
+          "description": "La fecha de devolución. Un valor vacío vuelve a abrir el préstamo."
         },
         "note": {
           "name": "Nota",
