@@ -176,6 +176,10 @@ def problems(state: State) -> list[str]:
             loan["due"] is None or loan["due"] >= loan["started"],
             f"loans {key}: due before the start",
         )
+        rule(
+            loan["returned"] is None or loan["returned"] >= loan["started"],
+            f"loans {key}: returned before the start",
+        )
         if loan["direction"] == "in":
             rule(loan["copy_id"] is None, f"loans {key}: a borrowed item with a copy")
             continue

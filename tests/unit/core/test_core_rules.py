@@ -58,6 +58,7 @@ BROKEN = {
     "loans n7: no item": ("loans", "n7", {"item_id": "x"}),
     "loans n7: no copy": ("loans", "n7", {"copy_id": "x"}),
     "loans n7: due before the start": ("loans", "n7", {"due": "2020-01-01"}),
+    "loans n7: returned before the start": ("loans", "n7", {"returned": "2020-01-01"}),
     "loans n7: a borrowed item with a copy": ("loans", "n7", {"direction": "in"}),
 }
 
