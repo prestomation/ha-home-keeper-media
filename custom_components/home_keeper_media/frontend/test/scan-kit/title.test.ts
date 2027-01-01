@@ -19,6 +19,7 @@ describe('normalizeText', () => {
   it.each([
     ['Amélie', 'amelie'], ['Schindler’s List', 'schindlers list'], ['Fast & Furious', 'fast and furious'],
     ['Straße', 'strasse'], ['  WALL·E  ', 'wall e'], ['Smørrebrød', 'smorrebrod'], ['Romeo + Juliet', 'romeo and juliet'],
+    ['İstanbul', 'istanbul'],
   ])('%s', (text, want) => expect(normalizeText(text)).toBe(want));
   it('gives the same text the second time', async () => {
     await fc.assert(fc.property(fc.string({ unit: 'grapheme' }), (s) => normalizeText(normalizeText(s)) === normalizeText(s)));
@@ -27,8 +28,8 @@ describe('normalizeText', () => {
 
 describe('isNoise', () => {
   it.each(['Blu-ray Disc', 'WIDESCREEN', '2-Disc Special Edition', 'DVD', 'DOLBY DIGITAL 5.1', 'Rated PG-13', '12345',
-    'ABC 12345', 'www.example.com', '© 1999 Example', '1:42:10', 'X', '--', 'D2 34567-9'])('drops %s', (s) => expect(isNoise(s)).toBe(true));
-  it.each(['The Matrix', 'Blade Runner 2049', 'Apollo 13', 'The DVD Murders', 'Heat', 'WARGAMES 1983', 'The Of'])(
+    'ABC 12345', 'www.example.com', '© 1999 Example', '1:42:10', 'X', '--', 'D2 34567-9', 'Season 4 of 12', 'ABC-1234/5', 'HTTP://a.b', ' AB 1234 '])('drops %s', (s) => expect(isNoise(s)).toBe(true));
+  it.each(['The Matrix', 'Blade Runner 2049', 'Apollo 13', 'The DVD Murders', 'Heat', 'WARGAMES 1983', 'The Of', 'Up', 'Season 1234a x', 'Disc4you', 'Area 51 Files', 'Fox 2000 story', 'of the 12'])(
     'keeps %s', (s) => expect(isNoise(s)).toBe(false));
 });
 
@@ -62,6 +63,55 @@ describe('titleCandidates', () => {
   it('puts a very long block lower', () => {
     const long = titleCandidates([line('a tale told by one man who saw it all happen twice', 100, 50), line('Dune The Second Part', 900, 50)]);
     expect(long[0].text).toBe('Dune The Second Part');
+  });
+  it('joins rows only when they are near, over each other and about the same size', () => {
+    const joins = (more: Partial<TextLine>): boolean => {
+      const base = { text: 'ALPHA', conf: 1, x: 100, y: 100, w: 100, h: 40 };
+      const other = { text: 'BRAVO', conf: 1, x: 100, y: 150, w: 100, h: 40, ...more };
+      return titleCandidates([base, other]).some((c) => /ALPHA.*BRAVO|BRAVO.*ALPHA/.test(c.text));
+    };
+    // The next row: the gap is less than 0.75 of the height.
+    expect(joins({ y: 169 })).toBe(true);
+    expect(joins({ y: 170 })).toBe(false);
+    expect(joins({ y: 31 })).toBe(true);
+    expect(joins({ y: 30 })).toBe(false);
+    // The rows overlap by more than 0.3 of the width.
+    expect(joins({ x: 169 })).toBe(true);
+    expect(joins({ x: 170 })).toBe(false);
+    expect(joins({ x: 31 })).toBe(true);
+    expect(joins({ x: 30 })).toBe(false);
+    // The same row: the gap is less than 1.1 of the height.
+    expect(joins({ y: 100, x: 243 })).toBe(true);
+    expect(joins({ y: 100, x: 245 })).toBe(false);
+    expect(joins({ y: 119, x: 243 })).toBe(true);
+    expect(joins({ y: 121, x: 243 })).toBe(false);
+    // The smaller text has at least 0.3 of the height.
+    expect(joins({ h: 12, y: 130 })).toBe(true);
+    expect(joins({ h: 11, y: 130 })).toBe(false);
+  });
+  it('gives an exact score', () => {
+    const one = (text: string, more: Partial<TextLine> = {}): TextLine => ({ text, conf: 1, x: 100, y: 100, w: 100, h: 40, ...more });
+    const score = (lines: TextLine[], text: string): number | undefined => titleCandidates(lines, 9).find((c) => c.text === text)?.score;
+    const big = one('LARGEST', { y: 900, h: 80, w: 200 });
+    expect(score([one('ALPHA')], 'ALPHA')).toBeCloseTo(1.05);
+    expect(score([one('ALPHA', { conf: 0.8 })], 'ALPHA')).toBeCloseTo(1.05 * 0.64);
+    expect(score([one('ALPHA'), big], 'ALPHA')).toBeCloseTo(1.05 * 0.5 * 0.5);
+    // A short text, with fewer than 4 letters, and a text of more than 9 words.
+    expect(score([one('Pi 3')], 'Pi 3')).toBeCloseTo(1.05 * 0.6);
+    expect(score([one('Heat')], 'Heat')).toBeCloseTo(1.05);
+    expect(score([one('a b c d e f g h i')], 'a b c d e f g h i')).toBeCloseTo(1.05);
+    expect(score([one('a b c d e f g h i j')], 'a b c d e f g h i j')).toBeCloseTo(1.05 * 0.5);
+    // A block: the mean height counts the area of each line. 1 line of a block gets 0.9.
+    const block = [one('ALPHA'), one('BRAVO', { y: 135, h: 20, conf: 0.5 })];
+    expect(score(block, 'ALPHA BRAVO')).toBeCloseTo(0.95 * ((40 * 4000 + 20 * 2000) / 6000 / 40) * (5000 / 6000) ** 2);
+    expect(score([one('ALPHA'), one('BRAVO', { y: 145 })], 'BRAVO')).toBeCloseTo(0.9);
+  });
+  it('does not join more than 6 lines, and gives 6 candidates if there is no limit', () => {
+    const rows = (n: number): TextLine[] => Array.from({ length: n }, (_, i) => line(`Word${'abcdefgh'[i]}`, 100 + i * 50, 40));
+    const longest = (n: number): number => Math.max(...titleCandidates(rows(n), 99).map((c) => c.text.split(' ').length));
+    expect(longest(6)).toBe(6);
+    expect(longest(7)).toBe(1);
+    expect(titleCandidates(rows(8))).toHaveLength(6);
   });
   it('keeps the rules for all input', async () => {
     await fc.assert(fc.property(fc.array(anyLine, { maxLength: 15 }), fc.integer({ min: 0, max: 8 }), (lines, max) => {
@@ -99,5 +149,12 @@ describe('readingOrder and plainText', () => {
     const lines = [line('two', 200, 20), line('one', 100, 20), line('no', 300, 20, { conf: 0.1 })];
     expect(plainText(lines)).toBe('one\ntwo');
     expect(plainText(lines, 5)).toBe('one\nt');
+    expect(plainText([line('half', 1, 20, { conf: 0.5 })])).toBe('half');
+  });
+  it('puts lines in 1 row if they are less than half a line apart', () => {
+    const order = (y: number): string => readingOrder([line('B', 100, 40, { x: 300 }), line('A', y, 40, { x: 100 })]).map((l) => l.text).join('');
+    expect(order(119)).toBe('AB');
+    expect(order(120)).toBe('BA');
+    expect(order(81)).toBe('AB');
   });
 });

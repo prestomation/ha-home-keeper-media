@@ -1,6 +1,6 @@
 import * as fc from 'fast-check';
-import { expect, it } from 'vitest';
-import { fitSize, guideFrame } from '../../src/scan-kit/picture';
+import { expect, it, vi } from 'vitest';
+import { fitSize, grab, guideFrame, toJpeg } from '../../src/scan-kit/picture';
 import type { Side } from '../../src/scan-kit/types';
 
 const px = fc.integer({ min: 1, max: 5000 });
@@ -18,4 +18,26 @@ it('makes a picture smaller, never larger', () => {
   expect(fitSize(4000, 3000, 1280)).toEqual({ width: 1280, height: 960 });
   expect(fitSize(300, 200, 1280)).toEqual({ width: 300, height: 200 });
   expect(fitSize(9000, 1, 1280)).toEqual({ width: 1280, height: 1 });
+});
+it('takes the part of the camera picture in the guide frame', async () => {
+  const make = vi.fn(async () => ({}));
+  vi.stubGlobal('createImageBitmap', make);
+  const video = { videoWidth: 1000, videoHeight: 1000 } as HTMLVideoElement;
+  await grab(video, 'spine');
+  expect(make).toHaveBeenCalledWith(video, 426, 40, 147, 920);
+  vi.unstubAllGlobals();
+});
+it('makes a JPEG of the limited size, or gives an error', async () => {
+  const drawImage = vi.fn();
+  const blob = new Blob();
+  const canvas = { width: 0, height: 0, getContext: () => ({ drawImage }), toBlob: vi.fn((done: (b: Blob | null) => void) => done(blob)) };
+  vi.spyOn(document, 'createElement').mockReturnValue(canvas as unknown as HTMLElement);
+  const image = { width: 2560, height: 1000 } as ImageBitmap;
+  expect(await toJpeg(image)).toBe(blob);
+  expect([canvas.width, canvas.height]).toEqual([1280, 500]);
+  expect(drawImage).toHaveBeenCalledWith(image, 0, 0, 1280, 500);
+  expect(canvas.toBlob).toHaveBeenCalledWith(expect.any(Function), 'image/jpeg', 0.85);
+  canvas.toBlob.mockImplementation((done) => done(null));
+  await expect(toJpeg(image)).rejects.toThrow('No picture');
+  vi.restoreAllMocks();
 });
