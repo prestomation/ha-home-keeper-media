@@ -197,13 +197,16 @@ def main() -> int:
 
     base_changelog = _file_at(merge_base, "CHANGELOG.md")
     head_changelog = _file_at("HEAD", "CHANGELOG.md")
-    if base_changelog is None or head_changelog is None:
-        # No CHANGELOG.md on one side -- nothing for this guard to compare.
-        return 0
+    if head_changelog is None:
+        sys.exit("[changelog-release-gap] HEAD has no CHANGELOG.md")
 
     messages = [
+        # The first PR adds the file. An empty base then has no released section.
         check(
-            base_changelog, head_changelog, _tag_exists, _load_release_issues().section
+            base_changelog or "",
+            head_changelog,
+            _tag_exists,
+            _load_release_issues().section,
         ),
         check_versions(
             head_changelog,

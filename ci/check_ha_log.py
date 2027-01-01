@@ -2,8 +2,9 @@
 """Fail when a Home Assistant log shows problems in one custom integration.
 
 Usage:
-    python ci/check_ha_log.py --domain home_keeper ha.log
-    docker compose logs homeassistant | python ci/check_ha_log.py --domain home_keeper -
+    python ci/check_ha_log.py --domain home_keeper_media ha.log
+    docker compose logs homeassistant |
+        python ci/check_ha_log.py --domain home_keeper_media -
 
 Exit codes:
     0  no findings
@@ -29,7 +30,7 @@ follow it, such as a traceback):
 4. A "Template variable warning" or "Template variable error" record. Home
    Assistant writes it from ``homeassistant.helpers.template``, not from our
    logger, and it may quote only the template text, so it need not name the domain.
-   Our lanes run Home Keeper's templates and the test fixture's, so any such
+   Our lanes run only the templates of Home Keeper and the fixture, so any such
    record is a finding. It says that a template reads a missing variable or
    attribute, for example ``attributes.latest_version`` on an entity with none.
 

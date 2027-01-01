@@ -5,13 +5,17 @@ only 1 installation can use them, and the photos, because their files come apart
 
 The export has the fields that this version knows.
 
-The import is an upsert. It finds a record by its id. It also finds an item by its
-kind, its title, its year and who made it, and a place by its name below the same
-parent. A record that is in the file by its own id is never the match of another row.
-After a match without the id, an empty value in the file changes nothing.
+The import is an upsert. It finds a record by its id. A row with no good id gets an id
+from its text, which is the same in each import. An import deletes nothing.
 
-The import deletes nothing. A record that is not correct gives a problem, and the other
-records go on. An import of the same data again changes nothing.
+A row with a new id can still be a record that is here: an item with the same kind,
+title and year whose maker fits, or a place with the same name below the same parent.
+The import uses this match only if 1 row and 1 free record have the key. A record that
+another row finds by its id is not free. After such a match the import only fills the
+empty fields, so no value here is lost. In each other case the row is a new record.
+
+A row that is not correct gives a problem, and the other rows go on. An import of the
+same data again changes nothing.
 
 While the library owns the places, the import changes none of them. It can add places,
 and then the document has own places again, so :func:`~.places.next_step` asks for a
@@ -26,7 +30,6 @@ import uuid
 from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from functools import partial
 from typing import Any
 
 from . import rules
@@ -117,80 +120,112 @@ class ImportPlan:
     dropped: list[Dropped] = field(default_factory=list)
 
 
-def _has_value(value: Any) -> bool:
-    return value not in (None, "", [], {})
+@dataclass
+class _Row:
+    """A row of the file with the id that its record gets."""
+
+    section: str
+    index: int
+    data: Record
+    key: str
+    values: Record = field(default_factory=dict)
+    result: Record = field(default_factory=dict)
+
+
+def _fill(record: Record, values: Record) -> Record:
+    """*record* with the values of the file for its empty fields."""
+    out = dict(record)
+    for name, value in values.items():
+        if isinstance(value, dict) and isinstance(out.get(name), dict):
+            out[name] = _fill(out[name], value)
+        elif out.get(name) in (None, "", []):
+            out[name] = value
+    return out
 
 
 class _Import:
     def __init__(self, state: State, data: Record, ctx: Context) -> None:
         self.draft = Draft(state)
-        self.data = data
         self.ctx = ctx
         self.plan = ImportPlan(self.draft.state, dropped=self.draft.dropped)
         self.shared = state["shelf_owner"] is not None
         #: ``{section: {id in the file: id here}}``.
         self.ids: dict[str, dict[str, str]] = {name: {} for name in RECORD_SECTIONS}
-        #: The records that are not free for a match by name or title.
-        self.used: dict[str, set[str]] = {
-            name: self._in_file(name) for name in RECORD_SECTIONS
-        }
+        #: The items that a row found by the title.
+        self.found: set[str] = set()
+        self.seen: set[tuple[str, ...]] = set()
         self.rows_without_id: Counter[str] = Counter()
-        self.titles: dict[Any, list[str]] = {}
-        for key, item in state["items"].items():
-            self.titles.setdefault(rules.item_key(item), []).append(key)
-
-    def _in_file(self, section: str) -> set[str]:
-        rows = self.data.get(section, [])
-        if not isinstance(rows, list):
-            raise MediaError("import_damaged", section=section)
-        ids = [row.get("id") for row in rows if isinstance(row, dict)]
-        return {raw.strip() for raw in ids if isinstance(raw, str)}
+        self.data: dict[str, list[Any]] = {}
+        for section in _ORDER:
+            rows = data.get(section, [])
+            if not isinstance(rows, list):
+                raise MediaError("import_damaged", section=section)
+            self.data[section] = rows
 
     def run(self) -> ImportPlan:
         """Import each section, the parents first."""
         for section in PLACE_SECTIONS:
-            self.each(section, partial(self.place, section))
-        self.each("items", self.item)
-        self.each("copies", self.copy)
-        # An ended loan makes its copy free for an open loan in the same file.
-        self.each("loans", self.loan, last=lambda row: not row.get("returned"))
-        self.each("statuses", self.status)
-        self.each("people", self.person)
+            rows = self.each(self.rows(section), self.read_place)
+            self.match(rows, self.place_key, lambda row, old: True)
+            self.each(rows, self.place)
+        rows = self.each(self.rows("items"), self.read_item)
+        self.match(
+            rows, rules.item_key, lambda row, old: rules.can_be_same(row.result, old)
+        )
+        self.each(rows, self.item)
+        self.copies_and_loans()
+        self.each(self.rows("statuses"), self.status)
+        self.each(self.rows("people"), self.person)
         self.plan.problems.sort(key=lambda p: (_ORDER.index(p.section), p.index))
         return self.plan
 
-    def each(
-        self,
-        section: str,
-        one: Callable[[Record], None],
-        last: Callable[[Record], bool] = lambda row: False,
-    ) -> None:
-        good: list[tuple[int, Record]] = []
-        for index, row in enumerate(self.data.get(section, [])):
-            if isinstance(row, dict):
-                good.append((index, row))
+    # ── Rows ─────────────────────────────────────────────────────────────────
+
+    def rows(self, section: str) -> list[_Row]:
+        """The rows of a section, each one with its id. An id counts 1 time."""
+        out: list[_Row] = []
+        for index, data in enumerate(self.data[section]):
+            try:
+                if not isinstance(data, dict):
+                    raise MediaError("invalid_field", field=section)
+                key = self.key(section, data) if section in self.ids else ""
+                if key:
+                    self.only_once(section, key)
+            except MediaError as err:
+                self.plan.problems.append(Problem(section, index, err))
             else:
-                error = MediaError("invalid_field", field=section)
-                self.plan.problems.append(Problem(section, index, error))
-        for index, row in sorted(good, key=lambda pair: last(pair[1])):
+                out.append(_Row(section, index, data, key))
+        return out
+
+    def only_once(self, *key: str) -> None:
+        """Refuse a second row for the same record."""
+        if key in self.seen:
+            raise MediaError("import_double", id=key[1])
+        self.seen.add(key)
+
+    def each(self, rows: list[_Row], one: Callable[[_Row], None]) -> list[_Row]:
+        """Call *one* for each row, and give the rows with no problem."""
+        good, _, problems = self.attempt(rows, one)
+        self.plan.problems.extend(problems)
+        return good
+
+    @staticmethod
+    def attempt(
+        rows: list[_Row], one: Callable[[_Row], None]
+    ) -> tuple[list[_Row], list[_Row], list[Problem]]:
+        """The rows with no problem, the other rows, and the problems."""
+        good: list[_Row] = []
+        bad: list[_Row] = []
+        problems: list[Problem] = []
+        for row in rows:
             try:
                 one(row)
             except MediaError as err:
-                self.plan.problems.append(Problem(section, index, err))
-
-    def ref(self, section: str, row: Record, name: str) -> str:
-        """The id here of the record that *row* names."""
-        raw = text(row.get(name), name, MAX_SHORT, required=True)
-        if raw not in self.ids[section]:
-            raise MediaError("import_no_record", field=name, id=raw)
-        return self.ids[section][raw]
-
-    def count(self, section: str, old: Any, new: Any) -> bool:
-        if old == new:
-            return False
-        counts = self.plan.created if old is None else self.plan.updated
-        counts[section] = counts.get(section, 0) + 1
-        return True
+                bad.append(row)
+                problems.append(Problem(row.section, row.index, err))
+            else:
+                good.append(row)
+        return good, bad, problems
 
     def key(self, section: str, row: Record) -> str:
         """The id of the file, or an id that the same row always gets."""
@@ -205,125 +240,157 @@ class _Import:
             seed = f"{seed} {self.rows_without_id[seed]}"
         return uuid.uuid5(_SPACE, seed).hex
 
-    def store(self, section: str, row: Record, key: str, new: Record) -> None:
-        """Store *new* under *key*, and remember the id of the file."""
-        new["id"] = key
-        if self.count(section, self.draft.state[section].get(key), new):
-            self.draft.put(section, new)
-        self.used[section].add(key)
-        if raw := text(row.get("id"), "id", MAX_SHORT):
-            self.ids[section][raw] = key
+    def match(
+        self,
+        rows: list[_Row],
+        key_of: Callable[[Record], Any],
+        fits: Callable[[_Row, Record], bool],
+    ) -> None:
+        """Give a new row the record with the same key, if the match is not in doubt."""
+        if not rows:
+            return
+        records: dict[str, Record] = self.draft.state[rows[0].section]
+        used = {row.key for row in rows}
+        count = Counter(key_of(row.result) for row in rows)
+        free: dict[Any, list[str]] = {}
+        for key, record in records.items():
+            if key not in used:
+                free.setdefault(key_of(record), []).append(key)
+        for row in rows:
+            keys = free.get(key_of(row.result), [])
+            alone = count[key_of(row.result)] == 1 and len(keys) == 1
+            if row.key not in records and alone and fits(row, records[keys[0]]):
+                row.key = keys[0]
+                row.result = _fill(records[row.key], row.values)
+                self.found.add(row.key)
+
+    def ref(self, section: str, row: Record, name: str) -> str:
+        """The id here of the record that *row* names."""
+        raw = text(row.get(name), name, MAX_SHORT, required=True)
+        if raw not in self.ids[section]:
+            raise MediaError("import_no_record", field=name, id=raw)
+        return self.ids[section][raw]
+
+    def remember(self, row: _Row) -> None:
+        """Let a later row name this record by the id of the file."""
+        if raw := text(row.data.get("id"), "id", MAX_SHORT):
+            self.ids[row.section][raw] = row.key
+
+    def count(self, section: str, old: Any, new: Any) -> bool:
+        if old == new:
+            return False
+        counts = self.plan.created if old is None else self.plan.updated
+        counts[section] = counts.get(section, 0) + 1
+        return True
+
+    def store(self, row: _Row, new: Record) -> None:
+        new["id"] = row.key
+        if self.count(row.section, self.draft.state[row.section].get(row.key), new):
+            self.draft.put(row.section, new)
+        self.remember(row)
 
     @staticmethod
     def pick(checks: dict[str, Any], row: Record) -> Record:
         """The fields of *row* that this version knows, checked."""
         return check_fields(checks, {k: v for k, v in row.items() if k in checks})
 
-    def place(self, section: str, row: Record) -> None:
-        key = self.key(section, row)
-        places = self.draft.state[section]
-        old = places.get(key)
-        values = self.pick(PLACE_FIELDS[section], row)
+    # ── Places ───────────────────────────────────────────────────────────────
+
+    def read_place(self, row: _Row) -> None:
+        section = row.section
+        old = self.draft.state[section].get(row.key)
+        row.values = self.pick(PLACE_FIELDS[section], row.data)
         if section in PARENTS:
             name, parent = PARENTS[section]
-            values[name] = self.ref(parent, row, name)
-        if old is None:
-            if not values.get("name"):
-                raise MediaError("field_required", field="name")
-            if old := self.same_name(section, values):
-                key = old["id"]
-                keep = {k: v for k, v in values.items() if _has_value(v)}
-                values = keep | {"order": old["order"]}
-        if self.shared:
-            if old:
-                values = {}
-            else:
-                self.draft.state["shelf_owner"] = None
-        self.store(section, row, key, (old or blank_place(section)) | values)
-
-    def same_name(self, section: str, values: Record) -> Record | None:
-        """A place with this name below the same parent that no other row has."""
-        above = PARENTS[section][0] if section in PARENTS else None
-        for key, other in self.draft.state[section].items():
-            beside = above is None or other[above] == values[above]
-            same = name_key(other["name"]) == name_key(values["name"])
-            if beside and same and key not in self.used[section]:
-                return dict(other)
-        return None
-
-    def item(self, row: Record) -> None:
-        key = self.key("items", row)
-        old = self.draft.state["items"].get(key)
-        values = self.item_values(row)
-        if old is None:
-            new = self.with_values(blank_item(self.ctx.now), values)
-            self.check_title(new)
-            if row.get("created_at"):
-                new["created_at"] = timestamp(row["created_at"], "created_at")
-            if old := self.same_item(new):
-                key = old["id"]
-                values = {k: v for k, v in values.items() if _has_value(v)}
-                values["kinds"] = {
-                    name: {k: v for k, v in section.items() if _has_value(v)}
-                    for name, section in values.get("kinds", {}).items()
-                }
-        if old:
-            new = self.with_values(old, values)
-            self.check_title(new)
-            if new != old and "updated_at" not in values:
-                new["updated_at"] = self.ctx.now
-            person = (new["wishlist"] or {}).get("person_id")
-            if old["wishlist"] and old["wishlist"]["person_id"] != person:
-                self.draft.drop_local("todo", key)
-        self.store("items", row, key, new)
+            row.values[name] = self.ref(parent, row.data, name)
+        if old is None and not row.values.get("name"):
+            raise MediaError("field_required", field="name")
+        # The library wins for a place that is here.
+        values = {} if old and self.shared else row.values
+        row.result = (old or blank_place(section)) | values
 
     @staticmethod
-    def item_values(row: Record) -> Record:
-        """The checked values of the row, with the kinds in 1 field."""
+    def place_key(place: Record) -> tuple[Any, str]:
+        return place.get("room_id") or place.get("bookcase_id"), name_key(place["name"])
+
+    def place(self, row: _Row) -> None:
+        old = self.draft.state[row.section].get(row.key)
+        if old and self.shared:
+            row.result = dict(old)
+        elif self.shared:
+            self.draft.state["shelf_owner"] = None
+        self.store(row, row.result)
+
+    # ── Items ────────────────────────────────────────────────────────────────
+
+    def read_item(self, row: _Row) -> None:
+        data = row.data
         known = {"kind", *ITEM_FIELDS, *KINDS}
-        kind, values, kinds = check_item({k: v for k, v in row.items() if k in known})
-        values["kinds"] = kinds
+        kind, values, kinds = check_item({k: v for k, v in data.items() if k in known})
         if kind:
             values["kind"] = kind
-        if row.get("updated_at"):
-            values["updated_at"] = timestamp(row["updated_at"], "updated_at")
-        if "wishlist" in row:
-            wish = row["wishlist"]
+        if data.get("updated_at"):
+            values["updated_at"] = timestamp(data["updated_at"], "updated_at")
+        if "wishlist" in data:
+            wish = data["wishlist"]
             values["wishlist"] = None if wish is None else check_wishlist(wish)
-        return values
-
-    @staticmethod
-    def with_values(item: Record, values: Record) -> Record:
-        kinds = item["kinds"] | {
-            name: blank_kind(name) | item["kinds"].get(name, {}) | section
-            for name, section in values["kinds"].items()
+        old = self.draft.state["items"].get(row.key)
+        if old is None and data.get("created_at"):
+            values["created_at"] = timestamp(data["created_at"], "created_at")
+        base = old or blank_item(self.ctx.now)
+        row.values = values | {
+            "kinds": {
+                name: blank_kind(name) | base["kinds"].get(name, {}) | section
+                for name, section in kinds.items()
+            }
         }
-        return item | values | {"kinds": kinds}
-
-    @staticmethod
-    def check_title(item: Record) -> None:
+        item = base | row.values | {"kinds": base["kinds"] | row.values["kinds"]}
         if not item["title"]:
             raise MediaError("field_required", field="title")
         if item["kind"] == KIND_OTHER and not rules.label_of(item):
             raise MediaError("field_required", field="other.label")
+        row.result = item
 
-    def same_item(self, new: Record) -> Record | None:
-        """An item with the same title that no other row has."""
-        for key in self.titles.get(rules.item_key(new), []):
-            other = self.draft.state["items"][key]
-            if key not in self.used["items"] and rules.can_be_same(new, other):
-                return dict(other)
-        return None
+    def item(self, row: _Row) -> None:
+        new = row.result
+        old = self.draft.state["items"].get(row.key)
+        if old:
+            given = "updated_at" in row.values and row.key not in self.found
+            if new != old and not given:
+                new["updated_at"] = self.ctx.now
+            person = (new["wishlist"] or {}).get("person_id")
+            if old["wishlist"] and old["wishlist"]["person_id"] != person:
+                self.draft.drop_local("todo", row.key)
+        self.store(row, new)
 
-    def copy(self, row: Record) -> None:
-        key = self.key("copies", row)
-        old = self.draft.state["copies"].get(key)
-        new = (old or blank_copy(self.ctx.now)) | self.pick(COPY_FIELDS, row)
-        new["item_id"] = self.ref("items", row, "item_id")
-        if old is None and row.get("created_at"):
-            new["created_at"] = timestamp(row["created_at"], "created_at")
-        if row.get("shelf_id"):
-            new["shelf_id"] = self.ref("shelves", row, "shelf_id")
+    # ── Copies and loans ─────────────────────────────────────────────────────
+
+    def copies_and_loans(self) -> None:
+        """Import the rows again and again, until no more of them fits.
+
+        A row can need another one first. A copy can become digital only after its loan
+        ends, and a loan can start only after the loan before it ends.
+        """
+        copies, loans = self.rows("copies"), self.rows("loans")
+        while True:
+            before = len(copies) + len(loans)
+            _, copies, problems = self.attempt(copies, self.copy)
+            _, loans, more = self.attempt(loans, self.loan)
+            if len(copies) + len(loans) == before:
+                self.plan.problems.extend(problems + more)
+                return
+
+    def copy(self, row: _Row) -> None:
+        data = row.data
+        old = self.draft.state["copies"].get(row.key)
+        if old:
+            self.remember(row)
+        new = (old or blank_copy(self.ctx.now)) | self.pick(COPY_FIELDS, data)
+        new["item_id"] = self.ref("items", data, "item_id")
+        if old is None and data.get("created_at"):
+            new["created_at"] = timestamp(data["created_at"], "created_at")
+        if data.get("shelf_id"):
+            new["shelf_id"] = self.ref("shelves", data, "shelf_id")
         if new["format"] == FORMAT_DIGITAL:
             if new["shelf_id"]:
                 raise MediaError("digital_no_shelf")
@@ -331,27 +398,27 @@ class _Import:
                 raise MediaError("digital_no_loan")
         if old and old["item_id"] != new["item_id"]:
             raise MediaError("import_other_item", id=old["id"])
-        self.store("copies", row, key, new)
+        self.store(row, new)
 
-    def loan(self, row: Record) -> None:
-        key = self.key("loans", row)
-        old = self.draft.state["loans"].get(key)
-        new = (old or blank_loan(self.ctx.today)) | self.pick(LOAN_FIELDS, row)
-        new["direction"] = choice(row.get("direction"), "direction", DIRECTIONS)
-        new["item_id"] = self.ref("items", row, "item_id")
-        if "returned" in row:
-            new["returned"] = iso_date(row["returned"], "returned")
+    def loan(self, row: _Row) -> None:
+        data = row.data
+        old = self.draft.state["loans"].get(row.key)
+        new = (old or blank_loan(self.ctx.today)) | self.pick(LOAN_FIELDS, data)
+        new["direction"] = choice(data.get("direction"), "direction", DIRECTIONS)
+        new["item_id"] = self.ref("items", data, "item_id")
+        if "returned" in data:
+            new["returned"] = iso_date(data["returned"], "returned")
         if not new["party"]:
             raise MediaError("field_required", field="party")
         if new["started"] is None:
             raise MediaError("field_required", field="started")
         check_loan(new)
         if new["direction"] == "in":
-            person = text(row.get("person_id"), "person_id", MAX_SHORT, required=True)
+            person = text(data.get("person_id"), "person_id", MAX_SHORT, required=True)
             new |= {"copy_id": None, "person_id": person}
         else:
-            self.lent_copy(row, new, old)
-        self.store("loans", row, key, new)
+            self.lent_copy(data, new, old)
+        self.store(row, new)
 
     def lent_copy(self, row: Record, new: Record, old: Record | None) -> None:
         """Check the copy of a loan, and that it is on 1 open loan at most."""
@@ -367,22 +434,32 @@ class _Import:
         if other and (old is None or other["id"] != old["id"]):
             raise MediaError("copy_already_lent")
 
-    def status(self, row: Record) -> None:
-        person = text(row.get("person_id"), "person_id", MAX_SHORT, required=True)
-        item_id = self.ref("items", row, "item_id")
+    # ── People ───────────────────────────────────────────────────────────────
+
+    def status(self, row: _Row) -> None:
+        data = row.data
+        person = text(data.get("person_id"), "person_id", MAX_SHORT, required=True)
+        item_id = self.ref("items", data, "item_id")
+        self.only_once("statuses", person, item_id)
         rows = self.draft.state["statuses"].get(person, {})
         old = rows.get(item_id)
-        new = (old or blank_status(self.ctx.now)) | self.pick(STATUS_FIELDS, row)
-        if row.get("updated_at"):
-            new["updated_at"] = timestamp(row["updated_at"], "updated_at")
+        values = self.pick(STATUS_FIELDS, data)
+        if data.get("updated_at"):
+            values["updated_at"] = timestamp(data["updated_at"], "updated_at")
+        if old and item_id in self.found:
+            new = _fill(old, values)
+        else:
+            new = (old or blank_status(self.ctx.now)) | values
         if self.count("statuses", old, new):
             self.draft.section("statuses")[person] = rows | {item_id: new}
 
-    def person(self, row: Record) -> None:
-        person = text(row.get("person_id"), "person_id", MAX_SHORT, required=True)
+    def person(self, row: _Row) -> None:
+        data = row.data
+        person = text(data.get("person_id"), "person_id", MAX_SHORT, required=True)
+        self.only_once("people", person)
         old = self.draft.state["people"].get(person)
         new = rules.settings_of(self.draft.state, person)
-        new |= self.pick(PERSON_FIELDS, row)
+        new |= self.pick(PERSON_FIELDS, data)
         if self.count("people", old, new):
             self.draft.section("people")[person] = new
 

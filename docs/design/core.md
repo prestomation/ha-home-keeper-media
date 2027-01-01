@@ -11,7 +11,7 @@ implements:
   - custom_components/home_keeper_media/core/transfer.py
   - custom_components/home_keeper_media/core/lookup.py
 related: [architecture, shared-places]
-source_hash: 857d92672898
+source_hash: 3fad143202d9
 ---
 
 # Pure core
@@ -74,11 +74,16 @@ photos. `transfer.plan_import` checks each record with the same field checks as 
 wrong record gives a problem with its section and its index, and the other records go on. The same
 import again changes nothing.
 
-An import finds a record by its id. It also finds an item by its title, its kind, its year and who
-made it, and a place by its name. A record that is in the file by its own id is not a match for
-another row, so a backup gives back 1 of 2 items with the same title. After a match without the
-id, an empty value in the file changes nothing. A row without a good id gets an id from its text,
-which is the same each time.
+An import finds a record by its id. A row without a good id gets an id from its text, which is the
+same each time. A second row for the same record is a problem.
+
+A row with a new id can also match an item by its title, its kind, its year and who made it, or a
+place by its name. The import uses this match only if 1 row and 1 free record fit. A record that
+another row finds by its id is not free. In each other case the row is a new record. After such a
+match, the import only fills the empty fields of the record, its `refs` and its statuses.
+
+A copy can need its loan first, and a loan its copy. The import thus reads the rows of both
+sections again, until no more rows fit.
 
 **Lookup and scan.** `lookup.LookupProvider` is the interface of a title search for 1 kind.
 `lookup.RecognizedItem` is the result of a scan of a cover. `item_data` and `copy_data` turn it

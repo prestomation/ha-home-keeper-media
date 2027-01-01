@@ -36,4 +36,3 @@ reports/
 # Build artifacts and logs
 home_keeper_media.zip
 ha.log
-.setup-ci-deps.lock/

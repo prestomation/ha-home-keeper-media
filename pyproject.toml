@@ -21,6 +21,8 @@ markers = [
 branch = true
 source = ["custom_components/home_keeper_media"]
 relative_files = true
+# tests/component/test_blocking_calls.py compiles code with this name. There is no file.
+omit = ["*/probe.py"]
 
 [tool.coverage.report]
 show_missing = true

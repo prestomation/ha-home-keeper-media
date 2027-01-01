@@ -22,9 +22,9 @@ def _steps(job: dict, action: str) -> list[dict]:
     return [step for step in job["steps"] if f"{action}@" in step.get("uses", "")]
 
 
-def test_the_job_that_runs_pr_code_cannot_write_to_the_repository() -> None:
+def test_the_job_that_runs_pr_code_only_reads() -> None:
     assert _WORKFLOW["permissions"] == {"contents": "read"}
-    assert _TESTS["permissions"] == {"contents": "read", "pull-requests": "write"}
+    assert _TESTS["permissions"] == {"contents": "read", "pull-requests": "read"}
 
 
 def test_the_job_with_the_write_token_runs_no_code_of_a_pr() -> None:

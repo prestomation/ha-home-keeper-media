@@ -15,8 +15,8 @@ the GitHub release. Nobody runs `git tag` by hand.
    - `custom_components/home_keeper_media/const.py`: the same `PANEL_VERSION`.
    - `CHANGELOG.md`: a `## [X.Y.Z] - YYYY-MM-DD` section.
 2. Merge the PR. On `main`, `release.yml` does this:
-   1. It compares the 2 versions, and looks for the CHANGELOG section.
-   2. It stops without a release if the tag `vX.Y.Z` is there.
+   1. It stops without a release if the tag `vX.Y.Z` is there.
+   2. It looks for the CHANGELOG section, and compares the 2 versions.
    3. It builds `home_keeper_media.zip` (`ci/build-zip.sh`).
    4. The `publish` job pushes the tag and makes the release, with the CHANGELOG section as its
       text.

@@ -14,11 +14,11 @@ summary: What each CI workflow gates, the 64-digit commit ids, the mutation and 
 | `integration.yml` | the Docker tier on stable and oldest, the noise budget, the upgrade test |
 | `library.yml` | the contract and the component tier with Home Keeper Library, `main` and the newest release |
 | `mutation.yml` | mutmut on the changed code, 80% gate |
-| `pytest_coverage.yml` | the coverage comment (`post_coverage_to_pr.yml` posts it for a fork) |
+| `pytest_coverage.yml` | the coverage comment (`post_coverage_to_pr.yml` posts it) |
 | `ha-beta.yml` | each night with the Home Assistant beta; opens and closes 1 issue |
 | `preview-release.yml` | an installable `X.Y.Z.dev<pr>` build for a PR with the label |
 | `release.yml` | the tag, the release and the issue comments ([RELEASE.md](../../RELEASE.md)) |
-| `hacs.yml` | HACS validation each night |
+| `hacs.yml` | HACS validation each night, for a change of the HACS rules |
 
 - **Each job has `timeout-minutes`, and each workflow has `permissions: contents: read`.** A write
   scope goes on the 1 job that publishes, and that job runs no PR code.
@@ -66,8 +66,9 @@ Coverage says that a line ran. Mutation testing says that a test fails if the li
   uses the `stable` image. `HA_TAG=beta bash ci/ha.sh up` uses another one.
 - `ci/oldest-ha.env` names the oldest version. Change it together with `hacs.json` and the badge in
   `README.md` (`tests/unit/test_oldest_ha.py`).
-- **A job that installs Home Assistant checks what pip resolved** with `ci/check-ha-version.py`. On
-  an old Python, pip goes back to an old Home Assistant.
+- **A job that installs Home Assistant with no exact version checks what pip resolved** with
+  `ci/check-ha-version.py`. On an old Python, pip goes back to an old Home Assistant. An exact
+  version in a requirements file makes pip stop instead.
 
 ## Vale
 

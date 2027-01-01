@@ -71,7 +71,7 @@ Each check catches a failure that leaves no trace on its own.
 | **Noise budget** | `tests/noise` | An action that writes more logbook rows, events, store files, reloads or repair issues than its budget. |
 | **Seeded fixture** | `tests/unit/test_integration_fixture_clean.py` | The state of a local Docker run in git. |
 | **Commit ids** | `tests/unit/test_commit_ids.py` | A script that reads only the 40-digit commit ids of other repositories. |
-| **Pinned actions** | `tests/unit/test_ci_action_pins.py` | A third-party action with no commit id, and a job that runs PR code with a write token. |
+| **Pinned actions** | `tests/unit/test_ci_action_pins.py` | A third-party action with no commit id in a job with a write token. |
 | **Workflow limits** | `tests/unit/test_ci_workflow_limits.py` | A job with no time limit, and a fetch of the full history with all files. |
 | **HACS and hassfest** | `test.yml`, `hacs.yml` | A manifest or brand problem that blocks an install. |
 | **Release gate** | `release.yml` | A release from another branch or from a dry run, and versions that differ. |

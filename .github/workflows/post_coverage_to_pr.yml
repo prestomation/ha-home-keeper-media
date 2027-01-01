@@ -1,8 +1,7 @@
 name: Post coverage Comment to PR
 
-# A PR from a fork gets a read-only token, so `pytest_coverage.yml` cannot post its
-# coverage comment. It uploads the comment text as an artifact, and this workflow
-# posts it with a write token.
+# `pytest_coverage.yml` runs PR code, so its token only reads. It uploads the text of
+# its comment as an artifact, and this workflow posts it with a write token.
 #
 # The artifact comes from a run of PR code, so its text is untrusted. This workflow
 # never runs code from the artifact and never checks out the PR. It only reads 1
@@ -28,7 +27,7 @@ jobs:
       actions: read         # read the artifact of the triggering run
       pull-requests: write  # post or update the comment
     steps:
-      # A same-repo PR posts its own comment and uploads no artifact.
+      # A run that skips its jobs uploads no artifact.
       - name: Find the comment artifact
         id: find
         uses: actions/github-script@v9

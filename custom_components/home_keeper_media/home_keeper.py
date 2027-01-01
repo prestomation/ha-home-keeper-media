@@ -88,6 +88,8 @@ class HomeKeeperLink:
         self._hass = hass
         self._entry = entry
         self._cancel: CALLBACK_TYPE | None = None
+        #: The number of the newest check. An older check shows no result.
+        self._check = 0
         self.reason: str | None = None
 
     async def async_start(self) -> None:
@@ -107,7 +109,12 @@ class HomeKeeperLink:
     async def async_refresh(self, _now: datetime | None = None) -> None:
         """Run the check and show its result."""
         self._cancel = None
-        self.reason = await async_check(self._hass)
+        self._check += 1
+        check = self._check
+        reason = await async_check(self._hass)
+        if check != self._check:
+            return
+        self.reason = reason
         async_set_issue(self._hass, self.reason)
 
     @callback
@@ -126,4 +133,5 @@ class HomeKeeperLink:
         if self._cancel is not None:
             self._cancel()
             self._cancel = None
+        self._check += 1
         async_set_issue(self._hass, None)

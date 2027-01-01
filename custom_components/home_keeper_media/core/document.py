@@ -61,11 +61,23 @@ def _fill(section: str, record: Any, blank: Record) -> Record:
     return blank | record
 
 
+def _all(section: str, record: Any, blank: Record) -> None:
+    """Check a record that has no default for a missing field."""
+    _fill(section, record, blank)
+    if not blank.keys() <= record.keys():
+        raise _damaged(section)
+
+
 def _item(record: Any) -> Record:
     item = _fill("items", record, blank_item(""))
     kind = item["kind"]
     if kind not in KINDS:
         raise MediaError("document_unknown_kind", kind=kind, kinds=", ".join(KINDS))
+    if item["wishlist"] is not None:
+        wish = {"person_id": "", "buy": False, "added_at": ""}
+        _all("items.wishlist", item["wishlist"], wish)
+    for photo in item["photos"]:
+        _all("items.photos", photo, {"id": "", "file": "", "added_at": ""})
     kinds: dict[str, Any] = item["kinds"]
     for name in KINDS.keys() & kinds.keys():
         kinds = kinds | {name: _fill(f"items.{name}", kinds[name], blank_kind(name))}

@@ -97,7 +97,7 @@ def test_a_release_branch_publishes_only_its_own_patch(
 
 
 @pytest.mark.parametrize(
-    "name", ["release", "test", "lint", "integration", "hacs", "library"]
+    "name", ["release", "test", "lint", "integration", "library", "mutation"]
 )
 def test_the_checks_run_on_a_pr_to_a_release_branch(name: str) -> None:
     text = (_WORKFLOW.parent / f"{name}.yml").read_text(encoding="utf-8")

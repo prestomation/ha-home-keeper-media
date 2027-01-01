@@ -9,7 +9,7 @@ implements:
   - custom_components/home_keeper_media/diagnostics.py
   - custom_components/home_keeper_media/home_keeper.py
 related: [core, shared-places]
-source_hash: 09c8e2d2e477
+source_hash: 6006f90fd56b
 ---
 
 # Architecture
@@ -51,6 +51,7 @@ ready. The config flow stops with that reason. `HomeKeeperLink` shows it as a re
 **Changes of Home Keeper.** The link listens to the config entries of Home Keeper, and runs the
 check `RECHECK_DELAY` seconds after the last change. A reload takes less time than that, so a
 reload shows no repair issue. The handler writes only the repair issue, so it never starts itself.
+Each check has a number, and only the newest one shows its result. An unload also makes a check old.
 
 **Config entry.** `manifest.json` has `single_config_entry`, so a home has 1 library. The entry
 holds no data and no options.

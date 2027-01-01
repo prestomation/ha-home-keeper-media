@@ -13,9 +13,9 @@ concurrency:
   group: pytest-coverage-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
-# Read-only by default. The `tests` job runs PR code, so it never gets
-# `contents: write`. Only `coverage-data` gets it, and only on a push to main or a
-# dispatch, where the code is not from a PR.
+# The `tests` job runs PR code, so its token only reads. It stores the comment as a file,
+# and post_coverage_to_pr.yml posts it. Only `coverage-data` can write, and only on a
+# push to main or a dispatch, where the code is not from a PR.
 permissions:
   contents: read
 
@@ -27,7 +27,7 @@ jobs:
     timeout-minutes: 20
     permissions:
       contents: read
-      pull-requests: write  # the coverage comment on a same-repo PR
+      pull-requests: read
 
     steps:
       - name: Checkout Repository
@@ -52,7 +52,7 @@ jobs:
           bash ci/test-python-component.sh \
             --cov=custom_components/home_keeper_media --cov-append --cov-report=term-missing
 
-      - name: "Generate coverage Comment (and possibly Post to PR)"
+      - name: "Write the coverage comment to a file"
         if: github.event_name == 'pull_request'
         id: coverage_comment
         uses: py-cov-action/python-coverage-comment-action@50d15ff8768f6d897b04e5a0805bd1a98f7096c4 # v3

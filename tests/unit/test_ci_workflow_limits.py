@@ -61,7 +61,6 @@ def test_a_check_that_hides_a_failed_read_gets_its_files_first(
 
 
 _PR_CHECKS = {
-    "hacs.yml",
     "integration.yml",
     "library.yml",
     "lint.yml",

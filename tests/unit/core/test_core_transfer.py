@@ -8,6 +8,8 @@ import re
 
 import pytest
 from core_support import NOW, TODAY, context, hex_context, small
+from hypothesis import given, settings
+from hypothesis import strategies as st
 
 from custom_components.home_keeper_media.core import models, rules, transfer
 from custom_components.home_keeper_media.core import transitions as tr
@@ -107,20 +109,27 @@ def test_an_import_updates_by_id(state):
 
 
 def test_an_import_finds_an_item_by_its_title(state):
-    rows = [{"id": "x", "title": "night ferry!"}, {"id": "y", "title": "Night Ferry"}]
     data = {
         "format": 1,
-        "items": rows,
+        "items": [{"id": "x", "title": "night ferry!"}],
         "copies": [{"id": "c", "item_id": "x"}],
     }
     result = plan(state, data)
     assert result.state["copies"]["c"]["item_id"] == "n5"
-    assert result.state["items"]["n5"]["title"] == "night ferry!"
-    # The second row does not go into the same item.
-    assert result.state["items"]["y"]["title"] == "Night Ferry"
-    assert "x" not in result.state["items"]
+    assert result.state["items"] == state["items"]
     other = {"id": "x", "title": "Green", "kind": "other", "other": {"label": "CD"}}
     assert "x" in plan(state, {"format": 1, "items": [other]}).state["items"]
+
+
+def test_a_title_that_is_in_doubt_is_a_new_item(state):
+    """2 rows or 2 items with the title: a wrong match would mix 2 items."""
+    rows = [{"id": "x", "title": "Night Ferry"}, {"id": "y", "title": "Night Ferry"}]
+    data = {"format": 1, "items": rows}
+    result = plan(state, data)
+    assert set(result.state["items"]) == {"n5", "n8", "x", "y"}
+    assert plan(result.state, data).state == result.state
+    twin = tr.add_item(state, {"title": "Night Ferry"}, context("t")).state
+    assert "x" in plan(twin, {"format": 1, "items": rows[:1]}).state["items"]
 
 
 def test_an_import_keeps_the_photos_of_an_item(state):
@@ -137,7 +146,7 @@ def test_an_import_keeps_the_photos_of_an_item(state):
 def test_an_import_finds_a_place_by_its_name(state):
     data = {
         "format": 1,
-        "rooms": [{"id": "r", "name": "DEN"}, {"id": "c" * 32, "name": "Den"}],
+        "rooms": [{"id": "r", "name": "DEN"}, {"id": "c" * 32, "name": "Attic"}],
         "bookcases": [{"id": "b", "room_id": "r", "name": "Case", "note": "Oak"}],
         "shelves": [
             {"id": "s", "bookcase_id": "b", "name": "Top"},
@@ -371,7 +380,7 @@ def test_a_match_by_name_keeps_what_the_file_does_not_have(state):
     assert new == old | {"kinds": kinds, "updated_at": LATER}
     assert result.state["rooms"] == state["rooms"]
     case = state["bookcases"]["n2"]
-    assert result.state["bookcases"]["n2"] == case | {"name": "case"}
+    assert result.state["bookcases"]["n2"] == case
     again = plan(result.state, data)
     assert (again.state, again.updated) == (result.state, {})
 
@@ -644,3 +653,145 @@ def test_a_new_copy_and_a_wrong_time(state):
     result = plan(state, data | {"copies": [{"id": "c", "item_id": "n5"}]})
     assert result.state["copies"]["c"]["format"] == "other"
     assert problems(result) == [("items", 1, "invalid_date", {"field": "created_at"})]
+
+
+def test_a_match_by_title_only_fills_empty_fields(state):
+    status = {"rating": 5, "private_notes": "keep"}
+    state = tr.set_status(rich(state), "n5", "alex", status, context("q")).state
+    row = {
+        "id": "x",
+        "title": "Night Ferry",
+        "notes": "Other",
+        "tags": ["x"],
+        "description": "D2",
+        "refs": {"s": "1", "t": "2"},
+        "updated_at": NOW,
+    }
+    rating = {"item_id": "x", "person_id": "alex", "rating": None, "private_notes": ""}
+    new = rating | {"person_id": "sam", "rating": 2, "updated_at": NOW}
+    data = {"format": 1, "items": [row], "statuses": [rating, new]}
+    result = plan(state, data)
+    assert result.problems == []
+    want = state["items"]["n5"] | {"refs": {"s": "1", "t": "2"}, "updated_at": LATER}
+    assert result.state["items"]["n5"] == want
+    assert result.state["statuses"]["alex"] == state["statuses"]["alex"]
+    assert result.state["statuses"]["sam"]["n5"]["rating"] == 2
+    assert plan(result.state, data).state == result.state
+
+
+def test_a_second_row_for_the_same_record_is_a_problem(state):
+    data = {
+        "format": 1,
+        "items": [{"id": "n5"}, {"id": "n5", "title": "B"}],
+        "statuses": [
+            {"item_id": "n5", "person_id": "alex"},
+            {"item_id": "n5", "person_id": "alex", "rating": 1},
+            {"item_id": "n5", "person_id": "sam"},
+        ],
+        "people": [{"person_id": "alex"}, {"person_id": "alex", "yearly_goal": 1}],
+    }
+    result = plan(state, data)
+    assert problems(result) == [
+        ("items", 1, "import_double", {"id": "n5"}),
+        ("statuses", 1, "import_double", {"id": "alex"}),
+        ("people", 1, "import_double", {"id": "alex"}),
+    ]
+    assert result.state["items"] == state["items"]
+
+
+@pytest.mark.parametrize("section", [*models.RECORD_SECTIONS, "statuses", "people"])
+@pytest.mark.parametrize("bad", [None, 3, {}, "x"])
+def test_a_section_that_is_no_list_is_damage(section, bad):
+    with pytest.raises(MediaError) as info:
+        transfer.plan_import(models.empty_state(), {"format": 1, section: bad}, None)
+    assert info.value.key == "import_damaged"
+    assert info.value.placeholders == {"section": section}
+
+
+def test_a_backup_from_before_a_copy_was_digital_and_the_other_way():
+    """A copy can change its format only after its loan changes."""
+    ctx = hex_context()
+    change = tr.add_item(models.empty_state(), {"title": "A"}, ctx)
+    change = tr.add_copy(change.state, change.record["id"], {}, ctx)
+    disc = change.record["id"]
+    lent = tr.lend(change.state, disc, {"party": "P"}, ctx)
+    back = tr.return_loan(lent.state, lent.record["id"], ctx).state
+    digital = tr.update_copy(back, disc, {"format": "digital"}).state
+    for old, new in ((lent.state, digital), (digital, lent.state)):
+        result = plan(old, transfer.build_export(new))
+        assert result.problems == []
+        assert result.state == new
+
+
+def test_a_loan_that_moves_makes_its_copy_free():
+    ctx = hex_context()
+    change = tr.add_item(models.empty_state(), {"title": "A"}, ctx)
+    item = change.record["id"]
+    first = tr.add_copy(change.state, item, {}, ctx)
+    second = tr.add_copy(first.state, item, {}, ctx)
+    lent = tr.lend(second.state, first.record["id"], {"party": "P"}, ctx)
+    data = transfer.build_export(lent.state)
+    loan = data["loans"][0]
+    new = loan | {"id": "L2"}
+    data["loans"] = [new, loan | {"copy_id": second.record["id"]}]
+    result = plan(lent.state, data)
+    assert result.problems == []
+    assert plan(result.state, data).state == result.state
+
+
+_ids = st.sampled_from([None, "a/1", "a/2", "b", "c", "1" * 32, "2" * 32])
+_few = st.sampled_from(["T", "t", "U", "!!!"])
+
+
+def _rows(**fields):
+    rows = st.fixed_dictionaries({"id": _ids}, optional=fields)
+    clean = rows.map(lambda r: {k: v for k, v in r.items() if v is not None})
+    return st.lists(clean, max_size=4)
+
+
+_files = st.fixed_dictionaries(
+    {
+        "format": st.just(1),
+        "rooms": _rows(name=_few),
+        "bookcases": _rows(name=_few, room_id=_ids, note=_few),
+        "shelves": _rows(name=_few, bookcase_id=_ids),
+        "items": _rows(
+            title=_few,
+            creators=st.lists(_few, max_size=2),
+            refs=st.dictionaries(st.sampled_from("st"), st.sampled_from("12")),
+            notes=_few,
+            updated_at=st.just(NOW),
+        ),
+        "copies": _rows(
+            item_id=_ids, shelf_id=_ids, format=st.sampled_from(["dvd", "digital"])
+        ),
+        "loans": _rows(
+            item_id=_ids,
+            copy_id=_ids,
+            direction=st.just("out"),
+            party=_few,
+            returned=st.sampled_from([None, "2099-01-01"]),
+        ),
+        "statuses": _rows(
+            item_id=_ids, person_id=st.just("a"), rating=st.integers(1, 3)
+        ),
+    }
+)
+
+
+@settings(max_examples=300)
+@given(st.lists(_files, min_size=2, max_size=3))
+def test_an_import_mixes_no_records_and_is_the_same_2_times(files):
+    """Each good row has its own record, whatever ids and titles a file has."""
+    state = models.empty_state()
+    for data in files:
+        result = plan(state, data)
+        for section in models.RECORD_SECTIONS:
+            bad = sum(p.section == section for p in result.problems)
+            assert set(state[section]) <= set(result.state[section])
+            assert len(result.state[section]) >= len(data[section]) - bad
+        again = plan(result.state, data)
+        assert again.state == result.state
+        assert (again.created, again.updated) == ({}, {})
+        assert problems(again) == problems(result)
+        state = result.state

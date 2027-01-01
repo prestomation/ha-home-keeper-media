@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from unittest.mock import patch
 
 from conftest import recheck
@@ -107,6 +108,25 @@ async def test_unload_deletes_the_issue_and_stops_the_check(hass, media_entry) -
     with patch("custom_components.home_keeper_media.home_keeper.async_check") as check:
         await recheck(hass)
     check.assert_not_called()
+
+
+async def test_a_check_that_ends_after_the_unload_shows_no_issue(
+    hass, media_entry
+) -> None:
+    go = asyncio.Event()
+
+    async def slow(_hass):
+        await go.wait()
+        return "home_keeper_missing"
+
+    link = media_entry.runtime_data
+    with patch("custom_components.home_keeper_media.home_keeper.async_check", slow):
+        check = hass.async_create_task(link.async_refresh())
+        await asyncio.sleep(0)
+        assert await hass.config_entries.async_unload(media_entry.entry_id)
+        go.set()
+        await check
+    assert issues(hass) == set()
 
 
 async def test_remove_leaves_no_issue(hass, media_entry) -> None:

@@ -113,12 +113,16 @@ jobs:
       # The check passes when it cannot read the old CHANGELOG. Get it here, where an
       # error fails the job.
       - name: Get the CHANGELOG of the merge base
-        run: git diff --shortstat origin/main...HEAD -- CHANGELOG.md
+        env:
+          BASE: origin/${{ github.base_ref || 'main' }}
+        run: git diff --shortstat "$BASE...HEAD" -- CHANGELOG.md
       - uses: actions/setup-python@v7
         with:
           python-version: "3.13"
       - name: Guard against editing an already-released CHANGELOG section
-        run: python3 ci/check-changelog-release-gap.py --base origin/${{ github.base_ref || 'main' }}
+        env:
+          BASE: origin/${{ github.base_ref || 'main' }}
+        run: python3 ci/check-changelog-release-gap.py --base "$BASE"
       # Each bullet of the top section that fixes an issue names its guide pages in
       # a `Docs:` line, or says `Docs: none`. A missing line is an error, never
       # `none`.

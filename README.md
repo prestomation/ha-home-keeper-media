@@ -12,8 +12,9 @@ Home Keeper first.**
 
 ## State
 
-Version 0.1.0 is in development. The integration now connects to Home Keeper. If Home Keeper is
-missing, a repair issue shows the next step. The library comes in the next betas, in this order:
+Version 0.1.0 is in development. The integration now connects to Home Keeper. A repair issue shows
+the next step if Home Keeper is later removed or disabled. The library comes in the next betas, in
+this order:
 
 1. Movies, with their rooms, shelves, loans and the status of each person.
 2. Other media, where you type what it is, such as "Vinyl" or "Board game".

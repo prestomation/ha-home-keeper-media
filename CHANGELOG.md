@@ -8,5 +8,5 @@ Each change that a user can see is in this file. The format is
 
 ### Added
 
-- **Home Keeper connection.** You can add Home Keeper Media in **Devices & services**. If Home
-  Keeper is missing, a repair issue shows the next step.
+- **Home Keeper connection.** You can add Home Keeper Media in **Devices & services**. If you
+  remove or disable Home Keeper, a repair issue shows the next step.

@@ -423,7 +423,7 @@ class TestCheckDocs:
             f"CHANGELOG.md:{_FIRST + 1}: the Docs page '{PANEL}' of "
             "'**L.** (Fixes #4)' "
             "is not in the built site at /docs/guide/panel. Fix: add the page to "
-            "USER_SECTIONS in website/scripts/doc-map.mjs, or correct the path."
+            "the site, or correct the path."
         ]
 
 

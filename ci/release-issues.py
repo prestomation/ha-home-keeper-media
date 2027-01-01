@@ -212,12 +212,9 @@ def summarize(bullet: str) -> str:
 def guide_route(path: str) -> str | None:
     """The site route of the guide page *path*, or None if *path* is not one.
 
-    ``website/scripts/doc-map.mjs`` authors each page at
-    ``docs/guide/<group>/<slug>.md`` and serves it at ``/docs/guide/<slug>``: the
-    group directory only sets the sidebar category. ``sync-docs.mjs`` drops the
-    front matter of the source, so a page cannot set its own slug, and an
-    ``index.md`` is served at ``/docs/guide/index``. ``--check-docs --site-dir``
-    proves each route against the built site, so a change to ``guideRoute`` fails CI.
+    The page ``docs/guide/<group>/<slug>.md`` has the route ``/docs/guide/<slug>``. The
+    group only sets the category in the sidebar. ``--check-docs --site-dir`` proves each
+    route against the built site.
     """
     if path_problem(path) is not None:
         return None
@@ -432,8 +429,7 @@ def check_docs(
                     errors.append(
                         f"{name}:{line}: the Docs page '{page}' of '{lead}' is not "
                         f"in the built site at {route}. Fix: add the page to "
-                        "USER_SECTIONS in website/scripts/doc-map.mjs, or correct "
-                        "the path."
+                        "the site, or correct the path."
                     )
     return errors
 
