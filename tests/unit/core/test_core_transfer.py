@@ -258,6 +258,108 @@ def test_a_file_that_is_not_an_export_is_refused(data, key):
     with pytest.raises(MediaError) as info:
         transfer.plan_import(models.empty_state(), data, context())
     assert info.value.key == key
+    want = {"section": "items" if data and "items" in data else "format"}
+    if key == "import_newer":
+        want = {"format": "2", "known": "1"}
+    assert info.value.placeholders == want
+
+
+def test_an_import_updates_only_the_fields_of_the_file(state):
+    """Each record keeps the fields that its row does not have."""
+    state = tr.update_copy(state, "n6", {"note": "Hi"}).state
+    vinyl = tr.update_item(state, "n8", {"movie": {"cast": ["Ana"]}}, context("p"))
+    data = {
+        "format": 1,
+        "rooms": [{"id": "n1", "area_id": "den"}],
+        "bookcases": [{"id": "n2", "room_id": "n1", "note": "Oak"}],
+        "shelves": [{"id": "n4", "bookcase_id": "n2", "name": "Bottom"}],
+        "items": [
+            {"id": "n8", "other": {"label": "LP"}, "movie": {"runtime": 9}},
+            {"id": "n5", "year": 2004},
+        ],
+        "copies": [{"id": "n6", "item_id": "n5", "edition": "Box"}],
+        "loans": [
+            {
+                "id": "n7",
+                "direction": "out",
+                "item_id": "n5",
+                "copy_id": "n6",
+                "note": "Soon",
+            }
+        ],
+        "statuses": [{"item_id": "n5", "person_id": "alex", "times": 2}],
+        "people": [{"person_id": "alex", "share_status": False}],
+    }
+    result = plan(vinyl.state, data)
+    assert result.problems == []
+    assert result.created == {}
+    new, old = result.state, vinyl.state
+    assert new["rooms"]["n1"] == old["rooms"]["n1"] | {"area_id": "den"}
+    assert new["bookcases"]["n2"] == old["bookcases"]["n2"] | {"note": "Oak"}
+    assert new["shelves"]["n4"] == old["shelves"]["n4"] | {"name": "Bottom"}
+    assert new["items"]["n5"] == old["items"]["n5"] | {"year": 2004}
+    assert new["items"]["n8"] == old["items"]["n8"] | {
+        "kinds": {
+            "other": {"label": "LP"},
+            "movie": vinyl.record["kinds"]["movie"] | {"runtime": 9},
+        }
+    }
+    assert new["copies"]["n6"] == old["copies"]["n6"] | {"edition": "Box"}
+    assert new["loans"]["n7"] == old["loans"]["n7"] | {"note": "Soon"}
+    row = old["statuses"]["alex"]["n5"]
+    assert new["statuses"]["alex"]["n5"] == row | {"times": 2}
+    assert new["people"]["alex"] == old["people"]["alex"] | {"share_status": False}
+
+
+def test_a_match_by_name_keeps_what_the_file_does_not_have(state):
+    data = {"movie": {"cast": ["Ana"]}, "other": {"label": "Tape"}}
+    state = tr.update_item(state, "n5", data, context("p")).state
+    data = {
+        "format": 1,
+        "rooms": [{"id": "r", "name": "Den", "order": 9}],
+        "items": [{"id": "x", "title": "Night Ferry", "movie": {"runtime": 90}}],
+    }
+    new = plan(state, data).state
+    assert new["rooms"]["n1"]["order"] == 0
+    kinds = new["items"]["n5"]["kinds"]
+    assert kinds["other"] == {"label": "Tape"}
+    assert kinds["movie"]["runtime"] == 90
+
+
+def test_new_records_of_an_import_have_the_time_of_the_import():
+    data = {
+        "format": 1,
+        "items": [{"id": "i", "title": "A"}],
+        "copies": [{"id": "c", "item_id": "i"}],
+        "statuses": [{"item_id": "i", "person_id": "a"}],
+    }
+    new = plan(models.empty_state(), data).state
+    now = "2027-01-01T00:00:00+00:00"
+    assert new["items"]["i"]["created_at"] == new["items"]["i"]["updated_at"] == now
+    assert new["copies"]["c"]["created_at"] == now
+    assert new["statuses"]["a"]["i"]["updated_at"] == now
+
+
+@pytest.mark.parametrize(
+    ("section", "values", "key", "field"),
+    [
+        ("items", {"id": 3}, "invalid_field", "id"),
+        ("items", {"id": ["a"]}, "invalid_field", "id"),
+        ("items", {"updated_at": "x"}, "invalid_date", "updated_at"),
+        ("copies", {"item_id": None}, "field_required", "item_id"),
+        ("copies", {"item_id": 3}, "invalid_field", "item_id"),
+        ("loans", {"returned": "x"}, "invalid_date", "returned"),
+        ("statuses", {"updated_at": "x"}, "invalid_date", "updated_at"),
+        ("statuses", {"person_id": 3}, "invalid_field", "person_id"),
+        ("people", {"person_id": None}, "field_required", "person_id"),
+        ("people", {"person_id": 3}, "invalid_field", "person_id"),
+    ],
+)
+def test_a_problem_names_the_field(state, section, values, key, field):
+    data = transfer.build_export(state)
+    data[section][0] = data[section][0] | values
+    found = problems(plan(state, data))[0]
+    assert found == (section, 0, key, {"field": field})
 
 
 def test_an_import_without_ids():
@@ -279,6 +381,13 @@ def test_an_import_of_the_wishlist(state):
         result = plan(state, {"format": 1, "items": [row | {"wishlist": wish}]})
         assert result.state == state
         assert result.problems[0].error.placeholders == {"field": field}
+    for name, bad in (("person_id", 3), ("buy", 3), ("added_at", 3)):
+        wish = {"person_id": "a", "added_at": NOW, name: bad}
+        result = plan(state, {"format": 1, "items": [row | {"wishlist": wish}]})
+        assert result.problems[0].error.placeholders == {"field": name}
+    wish = {"person_id": "a", "added_at": NOW}
+    result = plan(state, {"format": 1, "items": [row | {"wishlist": wish}]})
+    assert result.state["items"]["n5"]["wishlist"] == wish | {"buy": False}
 
 
 def test_an_id_with_unsafe_characters_gets_a_new_id():

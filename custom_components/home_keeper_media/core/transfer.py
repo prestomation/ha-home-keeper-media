@@ -170,7 +170,8 @@ class _Import:
         if section in PARENTS:
             name, parent = PARENTS[section]
             above = new[name] = self.ref(parent, row, name)
-        text(new["name"], "name", MAX_SHORT, required=True)
+        if not new["name"]:
+            raise MediaError("field_required", field="name")
         if old is None:
             # 2 places side by side never get the same name from a file.
             for key, other in self.draft.state[section].items():
@@ -199,7 +200,8 @@ class _Import:
         if "wishlist" in row:
             wish = row["wishlist"]
             new["wishlist"] = None if wish is None else check_wishlist(wish)
-        text(new["title"], "title", MAX_SHORT * 10, required=True)
+        if not new["title"]:
+            raise MediaError("field_required", field="title")
         if new["kind"] == KIND_OTHER and not rules.label_of(new):
             raise MediaError("field_required", field="other.label")
         if old is None:
@@ -233,7 +235,8 @@ class _Import:
         new["direction"] = choice(row.get("direction"), "direction", DIRECTIONS)
         new["item_id"] = self.ref("items", row, "item_id")
         new["returned"] = iso_date(row.get("returned"), "returned")
-        text(new["party"], "party", MAX_SHORT, required=True)
+        if not new["party"]:
+            raise MediaError("field_required", field="party")
         if new["started"] is None:
             raise MediaError("field_required", field="started")
         ends = [day for day in (new["due"], new["returned"]) if day]

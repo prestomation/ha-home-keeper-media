@@ -537,3 +537,57 @@ def test_a_transition_leaves_its_document(state, ctx):
     tr.add_photo(state, "n5", "a.jpg", ctx)
     tr.delete_item(state, "n5")
     assert state == before
+
+
+def test_the_values_of_a_new_copy(state, ctx):
+    assert tr.add_copy(state, "n5", {}, ctx).record == {
+        "id": "n7",
+        "item_id": "n5",
+        "shelf_id": None,
+        "format": "dvd",
+        "edition": "",
+        "condition": None,
+        "acquired": None,
+        "acquired_from": "",
+        "price": None,
+        "value": None,
+        "note": "",
+        "created_at": NOW,
+    }
+
+
+def test_the_values_of_a_new_status(state, ctx):
+    assert tr.set_status(state, "n5", "alex", {}, ctx).record == {
+        "status": "want",
+        "rating": None,
+        "started": None,
+        "finished": None,
+        "times": 0,
+        "private_notes": "",
+        "updated_at": NOW,
+    }
+
+
+@pytest.mark.parametrize("bad", [3, "x" * 201])
+def test_a_person_id_is_a_short_text(state, ctx, bad):
+    for call in (
+        lambda: tr.set_status(state, "n5", bad, {}, ctx),
+        lambda: tr.wish(state, "n5", bad, ctx),
+        lambda: tr.borrow(state, "n5", bad, {"party": "L"}, ctx),
+        lambda: tr.set_person(state, bad, {}),
+    ):
+        assert refused(call)[1]["field"] == "person_id"
+
+
+def test_more_refusals(state, ctx):
+    assert refused(tr.wish, state, "n5", "alex", ctx, buy=3)[1] == {"field": "buy"}
+    lent = tr.lend(state, "n6", {"party": "P"}, ctx).state
+    assert refused(tr.return_loan, lent, "n7", ctx, returned="x") == (
+        "invalid_date",
+        {"field": "returned"},
+    )
+    assert refused(tr.add_photo, state, "n5", "x" * 201, ctx) == (
+        "field_too_long",
+        {"field": "file", "max": "200"},
+    )
+    assert tr.add_photo(state, "n5", "x" * 200, ctx).record["photos"]

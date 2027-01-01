@@ -76,6 +76,7 @@ def test_merge_by_name_moves_the_copies():
     }
     assert set(change.state["shelves"]) == {"S", "T"}
     assert rules.problems(change.state) == []
+    assert change.events[0].data == {"id": "R"}
     names = [event.name for event in change.events]
     assert names.count("shelf_added") == names.count("shelf_removed") == 2
     assert "copy_moved" not in names
@@ -131,4 +132,38 @@ def test_mirror_and_release():
     assert change.state["copies"]["n6"]["shelf_id"] is None
     own = places.release(change.state).state
     assert own == change.state | {"shelf_owner": None}
+    assert places.release(change.state).events == ()
     assert places.places_of(own)["rooms"]["n1"]["name"] == "Living room"
+
+
+def test_merge_takes_the_places_in_their_order():
+    ctx = context()
+    state = models.empty_state()
+    for name, order in (("Den", 5), ("DEN", 1), ("Hall", 9)):
+        data = {"name": name, "order": order}
+        state = tr.add_place(state, "rooms", data, ctx).state
+    lib = library(rooms={"n3": room("n3", "Hall"), "R": room("R", "den")})
+    plan = places.plan_merge(state, lib)
+    # The room with the lower order gets the room of the library.
+    assert plan.ids["rooms"] == {"n1": "n1", "n2": "R", "n3": "n3"}
+    assert [row["name"] for row in plan.missing["rooms"]] == ["Den (2)"]
+
+
+def test_a_known_place_does_not_stop_the_merge():
+    ctx = context()
+    state = models.empty_state()
+    for name in ("Den", "Attic"):
+        state = tr.add_place(state, "rooms", {"name": name}, ctx).state
+    plan = places.plan_merge(state, library(rooms={"n1": room("n1", "Den")}))
+    assert [row["name"] for row in plan.missing["rooms"]] == ["Attic"]
+
+
+def test_clean_fills_a_missing_field():
+    out = places.clean(library(bookcases={"B": {"room_id": "R", "name": "A"}}))
+    assert out["bookcases"]["B"] == {
+        "id": "B",
+        "room_id": "R",
+        "name": "A",
+        "note": "",
+        "order": 0,
+    }

@@ -107,3 +107,13 @@ def test_each_recognized_item_can_be_added(raw):
     state = tr.add_copy(added.state, added.record["id"], data, ctx).state
     assert rules.problems(state) == []
     assert 0 <= item.certainty <= 1
+
+
+def test_a_text_that_is_too_long_is_left_out():
+    limits = {"kind": 100, "label": 100, "creator": 200, "edition": 200}
+    raw = {"title": "A"} | {name: "x" * size for name, size in limits.items()}
+    item = recognized(raw)
+    assert (item.kind, item.label) == ("other", "x" * 100)
+    assert (len(item.creator), len(item.edition)) == (200, 200)
+    raw = {"title": "A"} | {name: "x" * (size + 1) for name, size in limits.items()}
+    assert recognized(raw) == RecognizedItem("A")
