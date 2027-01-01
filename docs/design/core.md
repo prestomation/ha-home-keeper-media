@@ -10,8 +10,8 @@ implements:
   - custom_components/home_keeper_media/core/document.py
   - custom_components/home_keeper_media/core/transfer.py
   - custom_components/home_keeper_media/core/lookup.py
-related: [architecture, shared-places, store-and-services]
-source_hash: 32da1102b3c8
+related: [architecture, shared-places, store-and-services, cover-scan]
+source_hash: 79fe1b4c7e0a
 ---
 
 # Pure core
@@ -48,15 +48,17 @@ each unknown section and field. A missing field gets its default value, so a lat
 a field with no new `format`. An id is 32 hexadecimal digits, which
 [shared places](shared-places.md) needs.
 
-`local` has what only this installation knows, in 1 map for each purpose: `tasks`, `todo` and
-`lookup`. When a change removes such a row, it is in `transitions.Change.dropped`. The caller then
-removes the task or the to-do item itself. `transitions.remember` writes a row, with no event.
+`local` has what only this installation knows, in 1 map for each purpose: `tasks`, `todo`,
+`lookup` and `scan`. When a change removes such a row, it is in `transitions.Change.dropped`. The
+caller then removes the task or the to-do item itself. `transitions.remember` writes a row, with
+no event.
 
 **Item.** The general fields are the title, the creators, the year, the barcode, the description,
 the genres, the tags, the notes and `refs`. `refs` has the id of the item at each source of titles.
 `kinds` has 1 section for each kind that the item had:
 `kinds.movie` has the original title, the runtime, the directors and the cast, and `kinds.other`
-has the label that the user typed, such as "Vinyl". `rules.group_key` gives the group of an item
+has the label that the user typed, such as "Vinyl". `photos` and `read` come from a
+[scan](cover-scan.md). `rules.group_key` gives the group of an item
 in a list, with the label in a loose form, so "vinyl" and "Vinyl" are 1 group.
 
 **Copy and loan.** A copy on loan keeps its `shelf_id`. `rules.where_is` looks for an open loan
@@ -74,9 +76,9 @@ many items gives this index to `rules.where_is`.
 
 **Export and import.** `transfer.build_export` gives lists of records with the fields that this
 version knows. It leaves out `local` and `shelf_owner`, which are for 1 installation, and the
-photos. `transfer.plan_import` checks each record with the same field checks as a service call. A
-wrong record gives a problem with its section and its index, and the other records go on. The same
-import again changes nothing.
+photos with `read`. `transfer.plan_import` checks each record with the same field checks as a
+service call. A wrong record gives a problem with its section and its index, and the other records
+go on. The same import again changes nothing.
 
 An import finds a record by its id. A row without a good id gets an id from its text, which is the
 same each time. A second row for the same record is a problem.

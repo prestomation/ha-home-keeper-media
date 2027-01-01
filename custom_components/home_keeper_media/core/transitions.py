@@ -12,7 +12,15 @@ from dataclasses import dataclass
 from typing import Any
 
 from . import rules
-from .fields import MAX_SHORT, MAX_TIMES, MediaError, boolean, iso_date, text
+from .fields import (
+    MAX_SHORT,
+    MAX_TIMES,
+    MediaError,
+    boolean,
+    choice,
+    iso_date,
+    text,
+)
 from .models import (
     COPY_FIELDS,
     FORMAT_DIGITAL,
@@ -22,6 +30,7 @@ from .models import (
     PARENTS,
     PERSON_FIELDS,
     PLACE_FIELDS,
+    SIDES,
     STATUS_FIELDS,
     Record,
     State,
@@ -29,6 +38,7 @@ from .models import (
     blank_item,
     blank_kind,
     blank_loan,
+    blank_photo,
     blank_place,
     blank_status,
     check_fields,
@@ -273,9 +283,18 @@ def update_item(state: State, item_id: str, data: Record, ctx: Context) -> Chang
     draft = Draft(state)
     if changed:
         item["updated_at"] = ctx.now
+        if item["read"]:
+            item["read"] = _typed(item["read"], old, item)
         draft.put("items", item)
         draft.fire("item_updated", id=item_id, kind=item["kind"], changed=changed)
     return draft.done(item)
+
+
+def _typed(read: Record, old: Record, new: Record) -> Record:
+    """Mark the fields that the user typed, so a new reading does not replace them."""
+    before, after = rules.scan_values(old), rules.scan_values(new)
+    typed = {name for name, value in after.items() if value != before[name]}
+    return read | {"by_hand": sorted(typed | set(read["by_hand"]))}
 
 
 def delete_item(state: State, item_id: str) -> Change:
@@ -297,15 +316,26 @@ def delete_item(state: State, item_id: str) -> Change:
     return draft.done(item)
 
 
-def add_photo(state: State, item_id: str, file: str, ctx: Context) -> Change:
-    """Add a photo, such as the picture of a cover from a scan."""
-    item = get(state, "items", item_id)
-    photo = {
+def new_photo(
+    file: str, ctx: Context, *, side: str = "cover", seen: str = ""
+) -> Record:
+    """The record of a photo. ``seen`` is the text that the phone read on it."""
+    return blank_photo() | {
         "id": ctx.new_id(),
         "file": text(file, "file", MAX_SHORT, required=True),
+        "side": choice(side, "side", SIDES),
+        "text": seen,
         "added_at": ctx.now,
     }
-    return _set_photos(state, item, [*item["photos"], photo], ctx)
+
+
+def add_photo(
+    state: State, item_id: str, file: str, ctx: Context, *, side: str = "cover"
+) -> Change:
+    """Add a photo, such as the picture of a cover from a scan."""
+    item = get(state, "items", item_id)
+    photo = new_photo(file, ctx, side=side)
+    return set_photos(state, item, [*item["photos"], photo], ctx)
 
 
 def remove_photo(state: State, item_id: str, photo_id: str, ctx: Context) -> Change:
@@ -314,12 +344,13 @@ def remove_photo(state: State, item_id: str, photo_id: str, ctx: Context) -> Cha
     photos = [photo for photo in item["photos"] if photo["id"] != photo_id]
     if len(photos) == len(item["photos"]):
         raise MediaError("photo_not_found", id=photo_id)
-    return _set_photos(state, item, photos, ctx)
+    return set_photos(state, item, photos, ctx)
 
 
-def _set_photos(
+def set_photos(
     state: State, item: Record, photos: list[Record], ctx: Context
 ) -> Change:
+    """Replace the photos of an item."""
     draft = Draft(state)
     record = item | {"photos": photos, "updated_at": ctx.now}
     draft.put("items", record)

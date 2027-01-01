@@ -9,8 +9,8 @@ implements:
   - custom_components/home_keeper_media/websocket_api.py
   - custom_components/home_keeper_media/texts.py
   - custom_components/home_keeper_media/core/projections.py
-related: [core, architecture, shared-places]
-source_hash: 9d7009e894a4
+related: [core, architecture, shared-places, cover-scan]
+source_hash: eba5d903a62c
 ---
 
 # Store and services
@@ -42,7 +42,7 @@ automations and for other integrations. The tables of the services and the event
 document and a `Context`, and gives a `Change` of the core. It does the steps 1 at a time. For each
 one it saves the new document, keeps it, fires the events and sends `SIGNAL_CHANGED`. With the same
 sections as before, it saves nothing. The entities, the links and the open tabs listen to the
-signal.
+signal. A step with `quiet` sends no signal. Only the [queue of the scans](cover-scan.md) uses it.
 
 Home Assistant logs a failed write, and `Store.async_save` then returns as usual. So the store has
 its own subclass that sees the failure. The call then fails with `save_failed`.
@@ -52,7 +52,8 @@ error with a translated reason. The removal of the config entry deletes the file
 
 **Services.** `api_surface.SERVICES` is the table. `services.py` has the fields and the handler for
 each name, and `websocket_api.py` makes the twin from the same row. `services.async_run` does each
-call of both: it checks the access, runs the handler and makes a translated error of a `MediaError`.
+call of both: it checks the access, runs the handler and makes a translated error of a `MediaError`
+or of a `QueueError` of the scanner.
 The services are there from the start of Home Assistant. Without a loaded entry they fail with
 `not_loaded`.
 
@@ -68,7 +69,8 @@ it, also the reply of a change. The view makes an index of the copies and the lo
 runs in the executor.
 
 **Websocket.** `get_state` gives the whole view in 1 reply. `subscribe` sends only the word
-`changed`, so an event never has data that the user must not read.
+`changed`, so an event never has data that the user must not read. An admin also gets
+`scans_changed`.
 
 **Import.** The plan of an import runs in the executor, and other changes wait for it. `dry_run`
 gives the same counts and problems, and changes nothing.

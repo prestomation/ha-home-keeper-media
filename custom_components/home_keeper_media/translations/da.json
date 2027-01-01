@@ -180,6 +180,30 @@
     },
     "import_other_item": {
       "message": "Posten {id} hører til et andet medie."
+    },
+    "scan_gone": {
+      "message": "Scanningen findes ikke længere."
+    },
+    "scan_exists": {
+      "message": "Der er allerede en scanning for dette medie."
+    },
+    "scan_busy": {
+      "message": "Scanningen er allerede i gang."
+    },
+    "scan_nothing_to_send": {
+      "message": "AI kan ikke læse denne scanning. Se scanningsindstillingerne og fotoene."
+    },
+    "scan_already_added": {
+      "message": "Scanningen er allerede i biblioteket."
+    },
+    "scan_changed": {
+      "message": "Værdierne er ændret i mellemtiden. Se på dem igen."
+    },
+    "scan_reader_changed": {
+      "message": "Læseren af scanningerne er skiftet, så intet blev sendt. Se dens navn, og prøv igen."
+    },
+    "ai_entity_not_found": {
+      "message": "{entity_id} er ikke en AI-entitet i Home Assistant."
     }
   },
   "services": {
@@ -812,6 +836,10 @@
         "wishlist_todo": {
           "name": "Ønskeliste",
           "description": "Opgavelisten for de medier, der skal købes. Kun en administrator kan angive den."
+        },
+        "scan_auto": {
+          "name": "Automatiske billeder",
+          "description": "Scanneren tager selv et billede, når den kan læse en titel."
         }
       }
     },
@@ -914,6 +942,208 @@
     "list_people": {
       "name": "Vis personer",
       "description": "Returnér personerne og deres medieindstillinger."
+    },
+    "add_scan": {
+      "name": "Tilføj scanning",
+      "description": "Tilføj en scanning af et cover eller en ryg. En AI eller telefonen læser den, og intet kommer i biblioteket, før du bekræfter det.",
+      "fields": {
+        "scan_id": {
+          "name": "Scanning",
+          "description": "Et nyt ID på 32 hexadecimale cifre. Det samme ID igen er den samme scanning."
+        },
+        "shelf_id": {
+          "name": "Hylde",
+          "description": "ID'et på hylden til det nye eksemplar."
+        },
+        "file": {
+          "name": "Foto",
+          "description": "Filnavnet på et foto, der allerede er uploadet."
+        },
+        "side": {
+          "name": "Side af mediet",
+          "description": "Den side af mediet, der er på fotoet."
+        },
+        "text": {
+          "name": "Tekst",
+          "description": "Den tekst, telefonen læste på denne side."
+        },
+        "titles": {
+          "name": "Titler",
+          "description": "De mulige titler, telefonen fandt, de bedste først."
+        },
+        "title": {
+          "name": "Titel",
+          "description": "En titel, som brugeren har skrevet."
+        },
+        "automatic": {
+          "name": "Automatisk",
+          "description": "Scanneren tog selv billedet, så scanningen venter nogle sekunder, før den går til AI."
+        },
+        "on_phone": {
+          "name": "På denne telefon",
+          "description": "Send ikke scanningen til en AI."
+        },
+        "reader_id": {
+          "name": "Læserens ID",
+          "description": "ID'et på den læser, brugeren så. Er det nu en anden læser, gives der en fejl, og intet sendes."
+        }
+      }
+    },
+    "add_scan_photo": {
+      "name": "Tilføj foto til scanning",
+      "description": "Tilføj et foto af en anden side til en scanning. En AI læser derefter alle fotos i scanningen.",
+      "fields": {
+        "scan_id": {
+          "name": "Scanning",
+          "description": "ID'et på scanningen."
+        },
+        "file": {
+          "name": "Foto",
+          "description": "Filnavnet på et foto, der allerede er uploadet."
+        },
+        "side": {
+          "name": "Side af mediet",
+          "description": "Den side af mediet, der er på fotoet."
+        },
+        "text": {
+          "name": "Tekst",
+          "description": "Den tekst, telefonen læste på denne side."
+        },
+        "on_phone": {
+          "name": "På denne telefon",
+          "description": "Send ikke scanningen til en AI."
+        },
+        "reader_id": {
+          "name": "Læserens ID",
+          "description": "ID'et på den læser, brugeren så. Er det nu en anden læser, gives der en fejl, og intet sendes."
+        }
+      }
+    },
+    "update_scan": {
+      "name": "Opdater scanning",
+      "description": "Giv en scanning en skrevet titel eller telefonens resultat, eller vælg, hvad den viser.",
+      "fields": {
+        "scan_id": {
+          "name": "Scanning",
+          "description": "ID'et på scanningen."
+        },
+        "title": {
+          "name": "Titel",
+          "description": "En titel, som brugeren har skrevet."
+        },
+        "texts": {
+          "name": "Tekster",
+          "description": "Den tekst, telefonen læste, for hver side."
+        },
+        "titles": {
+          "name": "Titler",
+          "description": "De mulige titler, telefonen fandt, de bedste først."
+        },
+        "show_newest": {
+          "name": "Vis nyeste resultat",
+          "description": "Vis det nyeste resultat af scanningen."
+        },
+        "wait_for_back": {
+          "name": "Vent på bagsiden",
+          "description": "Hold scanningen tilbage, til fotoet af bagsiden er der, dog højst 1 minut."
+        }
+      }
+    },
+    "read_scan": {
+      "name": "Læs scanning med AI",
+      "description": "Send en scanning til AI igen.",
+      "fields": {
+        "scan_id": {
+          "name": "Scanning",
+          "description": "ID'et på scanningen."
+        },
+        "reader_id": {
+          "name": "Læserens ID",
+          "description": "ID'et på den læser, brugeren så. Er det nu en anden læser, gives der en fejl, og intet sendes."
+        }
+      }
+    },
+    "stop_scan": {
+      "name": "Stop scanning",
+      "description": "Stop forespørgslen til AI for en scanning. Fotoene bevares.",
+      "fields": {
+        "scan_id": {
+          "name": "Scanning",
+          "description": "ID'et på scanningen."
+        }
+      }
+    },
+    "confirm_scan": {
+      "name": "Bekræft scanning",
+      "description": "Tilføj det scannede medie til biblioteket. For et medie, der blev læst igen, bruges de valgte felter.",
+      "fields": {
+        "scan_id": {
+          "name": "Scanning",
+          "description": "ID'et på scanningen."
+        },
+        "choice": {
+          "name": "Valg",
+          "description": "ID'et på en anden titel blandt valgmulighederne i scanningen."
+        },
+        "fields": {
+          "name": "Felter",
+          "description": "For et medie, der blev læst igen: de felter, der skal ændres. Uden felter forbliver mediet, som det er."
+        },
+        "seen": {
+          "name": "Sete værdier",
+          "description": "Værdien \"seen\" fra scanningen. Hvis værdierne er ændret siden da, giver kaldet en fejl."
+        }
+      }
+    },
+    "delete_scan": {
+      "name": "Slet scanning",
+      "description": "Slet en scanning med dens fotos. Fotoene af et medie i biblioteket bevares.",
+      "fields": {
+        "scan_id": {
+          "name": "Scanning",
+          "description": "ID'et på scanningen."
+        }
+      }
+    },
+    "read_again": {
+      "name": "Læs medier igen",
+      "description": "Læs de gemte fotos af medier igen. Intet ændres, før du bekræfter hvert resultat.",
+      "fields": {
+        "item_ids": {
+          "name": "Medier",
+          "description": "ID'erne på medierne."
+        },
+        "on_phone": {
+          "name": "På denne telefon",
+          "description": "Send ikke scanningen til en AI."
+        },
+        "reader_id": {
+          "name": "Læserens ID",
+          "description": "ID'et på den læser, brugeren så. Er det nu en anden læser, gives der en fejl, og intet sendes."
+        }
+      }
+    },
+    "set_scan_settings": {
+      "name": "Angiv scanningsindstillinger",
+      "description": "Vælg, hvem der læser scanningerne.",
+      "fields": {
+        "scan_with": {
+          "name": "Scan med",
+          "description": "\"Automatisk\" bruger den foretrukne AI i Home Assistant, hvis der er en, ellers telefonen."
+        },
+        "ai_entity_id": {
+          "name": "AI-entitet",
+          "description": "Den AI, der bruges, når \"Scan med\" er sat til AI. Tomt betyder den foretrukne AI i Home Assistant."
+        }
+      }
+    },
+    "delete_scan_photos": {
+      "name": "Slet scanningsfotos",
+      "description": "Slet de gemte scanningsfotos for alle medier. Medierne bevares."
+    },
+    "list_scans": {
+      "name": "Vis scanninger",
+      "description": "Vis de scanninger, der ikke er bekræftet, og hvem der læser den næste scanning."
     }
   }
 }

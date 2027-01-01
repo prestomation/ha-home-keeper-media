@@ -607,6 +607,9 @@ set_person_settings:
       selector:
         entity:
           domain: todo
+    scan_auto:
+      selector:
+        boolean:
 
 export_data:
 
@@ -699,3 +702,174 @@ list_loans:
             - "in"
 
 list_people:
+
+add_scan:
+  fields:
+    scan_id:
+      required: true
+      example: 0a1b2c3d4e5f60718293a4b5c6d7e8f9
+      selector:
+        text:
+    shelf_id:
+      selector:
+        text:
+    file:
+      selector:
+        text:
+    side:
+      default: cover
+      selector:
+        select:
+          options:
+            - "cover"
+            - "spine"
+            - "back"
+    text:
+      selector:
+        text:
+    titles:
+      selector:
+        text:
+          multiple: true
+    title:
+      example: Paper Lanterns
+      selector:
+        text:
+    automatic:
+      default: false
+      selector:
+        boolean:
+    on_phone:
+      default: false
+      selector:
+        boolean:
+    reader_id:
+      selector:
+        text:
+
+add_scan_photo:
+  fields:
+    scan_id:
+      required: true
+      selector:
+        text:
+    file:
+      required: true
+      selector:
+        text:
+    side:
+      required: true
+      selector:
+        select:
+          options:
+            - "cover"
+            - "spine"
+            - "back"
+    text:
+      selector:
+        text:
+    on_phone:
+      default: false
+      selector:
+        boolean:
+    reader_id:
+      selector:
+        text:
+
+update_scan:
+  fields:
+    scan_id:
+      required: true
+      selector:
+        text:
+    title:
+      example: Paper Lanterns
+      selector:
+        text:
+    texts:
+      selector:
+        object:
+    titles:
+      selector:
+        text:
+          multiple: true
+    show_newest:
+      selector:
+        boolean:
+    wait_for_back:
+      selector:
+        boolean:
+
+read_scan:
+  fields:
+    scan_id:
+      required: true
+      selector:
+        text:
+    reader_id:
+      selector:
+        text:
+
+stop_scan:
+  fields:
+    scan_id:
+      required: true
+      selector:
+        text:
+
+confirm_scan:
+  fields:
+    scan_id:
+      required: true
+      selector:
+        text:
+    choice:
+      selector:
+        text:
+    fields:
+      selector:
+        text:
+          multiple: true
+    seen:
+      selector:
+        text:
+
+delete_scan:
+  fields:
+    scan_id:
+      required: true
+      selector:
+        text:
+
+read_again:
+  fields:
+    item_ids:
+      required: true
+      selector:
+        text:
+          multiple: true
+    on_phone:
+      default: false
+      selector:
+        boolean:
+    reader_id:
+      selector:
+        text:
+
+set_scan_settings:
+  fields:
+    scan_with:
+      selector:
+        select:
+          options:
+            - "automatic"
+            - "ai"
+            - "phone"
+    ai_entity_id:
+      selector:
+        entity:
+          domain: ai_task
+
+delete_scan_photos:
+
+list_scans:

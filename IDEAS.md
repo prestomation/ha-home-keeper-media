@@ -14,7 +14,10 @@ docs in `docs/design/` describe what is built.
   frontend guardrails come with it. [DEVELOPING.md](docs/DEVELOPING.md#with-the-frontend) lists
   them.
 - **Movie lookup.** A search on TMDB with the token of the user.
-- **Camera scanner.** A photo of a cover gives the title. It comes from a separate change.
+- **Scan screens.** The camera, the queue and the settings of the scanner in the tab. They come from
+  Home Keeper Scanner too.
+- **Release of the scanner.** `scan_kit/` is from a version that has no tag yet. Take the first
+  release in, and add a weekly job that opens a PR for each new one.
 
 ## Later kinds
 

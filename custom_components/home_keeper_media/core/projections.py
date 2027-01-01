@@ -35,8 +35,11 @@ PRIVATE_STATUS_FIELDS = ("private_notes",)
 ADMIN_COPY_FIELDS = ("price", "value", "acquired_from")
 ADMIN_LOAN_FIELDS = ("party",)
 ADMIN_PERSON_FIELDS = ("wishlist_todo",)
-#: ``photos`` has file names, which no reply can use yet.
-_NOT_IN_A_REPLY = ("kinds", "photos")
+_NOT_IN_A_REPLY = ("kinds",)
+#: The text on a photo is only for a later reading.
+_NOT_IN_A_PHOTO = ("text",)
+#: The name of the AI entity of the home.
+ADMIN_READ_FIELDS = ("name",)
 
 
 def _without(record: Record, names: tuple[str, ...]) -> Record:
@@ -122,6 +125,9 @@ class View:
         kind = item["kind"]
         sections = {kind: blank_kind(kind)} | item["kinds"]
         out: Record = _copy(_without(item, _NOT_IN_A_REPLY) | sections)
+        out["photos"] = [_without(photo, _NOT_IN_A_PHOTO) for photo in out["photos"]]
+        if out["read"] and not self._is_admin:
+            out["read"] = _without(out["read"], ADMIN_READ_FIELDS)
         if out["wishlist"]:
             row = self._state["local"].get("todo", {}).get(item["id"]) or {}
             out["wishlist"]["bought"] = bool(row.get("bought"))

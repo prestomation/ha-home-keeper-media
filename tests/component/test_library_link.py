@@ -56,6 +56,7 @@ class FakeLibrary:
         self.calls: list[str] = []
         self.error: Exception | None = None
         self.wait: asyncio.Event | None = None
+        self.called = asyncio.Event()
         mock_integration(
             hass,
             MockModule(
@@ -90,6 +91,7 @@ class FakeLibrary:
 
     async def _answer(self, name: str) -> None:
         self.calls.append(name)
+        self.called.set()
         if self.wait:
             await self.wait.wait()
         if self.error:
@@ -254,7 +256,9 @@ async def test_an_unload_during_a_slow_call(hass, library, home, media_entry) ->
     library.wait = asyncio.Event()
     await library.start()
     async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=2))
-    await hass.async_block_till_done()
+    # The call is in a background task, so Home Assistant does not wait for it.
+    async with asyncio.timeout(5):
+        await library.called.wait()
     store = media_entry.runtime_data.store
     assert await hass.config_entries.async_unload(media_entry.entry_id)
     library.wait.set()

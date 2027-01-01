@@ -180,6 +180,30 @@
     },
     "import_other_item": {
       "message": "Posten {id} hör till ett annat medium."
+    },
+    "scan_gone": {
+      "message": "Skanningen finns inte längre."
+    },
+    "scan_exists": {
+      "message": "Det finns redan en skanning för det här mediet."
+    },
+    "scan_busy": {
+      "message": "Skanningen pågår redan."
+    },
+    "scan_nothing_to_send": {
+      "message": "AI kan inte läsa den här skanningen. Kontrollera skanningsinställningarna och fotona."
+    },
+    "scan_already_added": {
+      "message": "Skanningen finns redan i biblioteket."
+    },
+    "scan_changed": {
+      "message": "Värdena har ändrats under tiden. Titta på dem igen."
+    },
+    "scan_reader_changed": {
+      "message": "Läsaren av skanningarna har bytts, så inget skickades. Titta på dess namn och försök igen."
+    },
+    "ai_entity_not_found": {
+      "message": "{entity_id} är inte en AI-entitet i Home Assistant."
     }
   },
   "services": {
@@ -812,6 +836,10 @@
         "wishlist_todo": {
           "name": "Önskelista",
           "description": "Att göra-listan för medierna som ska köpas. Bara en adminanvändare kan ange den."
+        },
+        "scan_auto": {
+          "name": "Automatiska bilder",
+          "description": "Skannern tar en bild själv när den kan läsa en titel."
         }
       }
     },
@@ -914,6 +942,208 @@
     "list_people": {
       "name": "Lista personer",
       "description": "Returnera personerna och deras medieinställningar."
+    },
+    "add_scan": {
+      "name": "Lägg till skanning",
+      "description": "Lägg till en skanning av ett omslag eller en rygg. En AI eller telefonen läser den, och inget hamnar i biblioteket innan du bekräftar det.",
+      "fields": {
+        "scan_id": {
+          "name": "Skanning",
+          "description": "Ett nytt ID med 32 hexadecimala siffror. Samma ID igen är samma skanning."
+        },
+        "shelf_id": {
+          "name": "Hyllplan",
+          "description": "ID för hyllplanet för det nya exemplaret."
+        },
+        "file": {
+          "name": "Foto",
+          "description": "Filnamnet på ett foto som redan är uppladdat."
+        },
+        "side": {
+          "name": "Sida",
+          "description": "Den sida av mediet som syns på fotot."
+        },
+        "text": {
+          "name": "Läst text",
+          "description": "Texten som telefonen läste på den här sidan."
+        },
+        "titles": {
+          "name": "Titlar",
+          "description": "De möjliga titlar som telefonen hittade, de bästa först."
+        },
+        "title": {
+          "name": "Titel",
+          "description": "En titel som användaren har skrivit."
+        },
+        "automatic": {
+          "name": "Automatiskt",
+          "description": "Skannern tog bilden själv, så skanningen väntar några sekunder innan den går till AI."
+        },
+        "on_phone": {
+          "name": "På den här telefonen",
+          "description": "Skicka inte skanningen till en AI."
+        },
+        "reader_id": {
+          "name": "Läsarens ID",
+          "description": "ID för läsaren som användaren såg. Om det nu är en annan läsare blir det ett fel och inget skickas."
+        }
+      }
+    },
+    "add_scan_photo": {
+      "name": "Lägg till skanningsfoto",
+      "description": "Lägg till ett foto av en annan sida till en skanning. En AI läser sedan alla foton i skanningen.",
+      "fields": {
+        "scan_id": {
+          "name": "Skanning",
+          "description": "ID för skanningen."
+        },
+        "file": {
+          "name": "Foto",
+          "description": "Filnamnet på ett foto som redan är uppladdat."
+        },
+        "side": {
+          "name": "Sida",
+          "description": "Den sida av mediet som syns på fotot."
+        },
+        "text": {
+          "name": "Läst text",
+          "description": "Texten som telefonen läste på den här sidan."
+        },
+        "on_phone": {
+          "name": "På den här telefonen",
+          "description": "Skicka inte skanningen till en AI."
+        },
+        "reader_id": {
+          "name": "Läsarens ID",
+          "description": "ID för läsaren som användaren såg. Om det nu är en annan läsare blir det ett fel och inget skickas."
+        }
+      }
+    },
+    "update_scan": {
+      "name": "Uppdatera skanning",
+      "description": "Ge en skanning en skriven titel eller telefonens resultat, eller välj vad den visar.",
+      "fields": {
+        "scan_id": {
+          "name": "Skanning",
+          "description": "ID för skanningen."
+        },
+        "title": {
+          "name": "Titel",
+          "description": "En titel som användaren har skrivit."
+        },
+        "texts": {
+          "name": "Texter",
+          "description": "Texten som telefonen läste, för varje sida."
+        },
+        "titles": {
+          "name": "Titlar",
+          "description": "De möjliga titlar som telefonen hittade, de bästa först."
+        },
+        "show_newest": {
+          "name": "Visa nyaste resultatet",
+          "description": "Visa det nyaste resultatet av skanningen."
+        },
+        "wait_for_back": {
+          "name": "Vänta på baksidan",
+          "description": "Håll kvar skanningen tills fotot av baksidan finns, i högst 1 minut."
+        }
+      }
+    },
+    "read_scan": {
+      "name": "Läs skanning med AI",
+      "description": "Skicka en skanning till AI igen.",
+      "fields": {
+        "scan_id": {
+          "name": "Skanning",
+          "description": "ID för skanningen."
+        },
+        "reader_id": {
+          "name": "Läsarens ID",
+          "description": "ID för läsaren som användaren såg. Om det nu är en annan läsare blir det ett fel och inget skickas."
+        }
+      }
+    },
+    "stop_scan": {
+      "name": "Stoppa skanning",
+      "description": "Stoppa begäran till AI för en skanning. Fotona finns kvar.",
+      "fields": {
+        "scan_id": {
+          "name": "Skanning",
+          "description": "ID för skanningen."
+        }
+      }
+    },
+    "confirm_scan": {
+      "name": "Bekräfta skanning",
+      "description": "Lägg till det skannade mediet i biblioteket. För ett medium som lästs igen används de valda fälten.",
+      "fields": {
+        "scan_id": {
+          "name": "Skanning",
+          "description": "ID för skanningen."
+        },
+        "choice": {
+          "name": "Val",
+          "description": "ID för en annan titel bland skanningens val."
+        },
+        "fields": {
+          "name": "Fält",
+          "description": "För ett medium som lästs igen: fälten som ska ändras. Utan fält förblir mediet som det är."
+        },
+        "seen": {
+          "name": "Sedda värden",
+          "description": "Värdet \"seen\" från skanningen. Om värdena har ändrats efter det ger anropet ett fel."
+        }
+      }
+    },
+    "delete_scan": {
+      "name": "Ta bort skanning",
+      "description": "Ta bort en skanning med dess foton. Fotona av ett medium i biblioteket finns kvar.",
+      "fields": {
+        "scan_id": {
+          "name": "Skanning",
+          "description": "ID för skanningen."
+        }
+      }
+    },
+    "read_again": {
+      "name": "Läs medier igen",
+      "description": "Läs de sparade fotona av medier igen. Inget ändras innan du bekräftar varje resultat.",
+      "fields": {
+        "item_ids": {
+          "name": "Medier",
+          "description": "ID för medierna."
+        },
+        "on_phone": {
+          "name": "På den här telefonen",
+          "description": "Skicka inte skanningen till en AI."
+        },
+        "reader_id": {
+          "name": "Läsarens ID",
+          "description": "ID för läsaren som användaren såg. Om det nu är en annan läsare blir det ett fel och inget skickas."
+        }
+      }
+    },
+    "set_scan_settings": {
+      "name": "Ställ in skanning",
+      "description": "Välj vem som läser skanningarna.",
+      "fields": {
+        "scan_with": {
+          "name": "Skanna med",
+          "description": "\"Automatiskt\" använder den föredragna AI:n i Home Assistant om det finns en, annars telefonen."
+        },
+        "ai_entity_id": {
+          "name": "AI-entitet",
+          "description": "AI:n som används när \"Skanna med\" är inställt på AI. Tomt betyder den föredragna AI:n i Home Assistant."
+        }
+      }
+    },
+    "delete_scan_photos": {
+      "name": "Ta bort skanningsfoton",
+      "description": "Ta bort de sparade skanningsfotona för alla medier. Medierna finns kvar."
+    },
+    "list_scans": {
+      "name": "Lista skanningar",
+      "description": "Lista de skanningar som inte är bekräftade och vem som läser nästa skanning."
     }
   }
 }

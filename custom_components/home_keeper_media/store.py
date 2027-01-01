@@ -75,12 +75,16 @@ class MediaStore:
         await self._file.async_remove()
 
     async def async_apply(
-        self, step: Step, *, context: HAContext | None = None
+        self, step: Step, *, context: HAContext | None = None, quiet: bool = False
     ) -> Change:
-        """Do 1 change. Raise ``MediaError`` if the core refuses it."""
+        """Do 1 change. Raise ``MediaError`` if the core refuses it.
+
+        *quiet* is for a change of ``local`` that no listener can use, such as a step
+        of a scan. It sends no ``SIGNAL_CHANGED``.
+        """
         async with self._lock:
             change = step(self.state, _context())
-            await self._async_commit(change, context)
+            await self._async_commit(change, context, quiet=quiet)
             return change
 
     async def async_import(
@@ -106,7 +110,9 @@ class MediaStore:
                 await self._async_commit(change, context)
             return plan
 
-    async def _async_commit(self, change: Change, context: HAContext | None) -> None:
+    async def _async_commit(
+        self, change: Change, context: HAContext | None, *, quiet: bool = False
+    ) -> None:
         # A change copies only the sections that it writes.
         if all(change.state[name] is self.state.get(name) for name in change.state):
             return
@@ -120,4 +126,5 @@ class MediaStore:
             self._hass.bus.async_fire(
                 f"{DOMAIN}_{event.name}", event.data, context=context
             )
-        async_dispatcher_send(self._hass, SIGNAL_CHANGED, change)
+        if not quiet:
+            async_dispatcher_send(self._hass, SIGNAL_CHANGED, change)

@@ -30,6 +30,9 @@ ALLOWED_LOGS = {
     "test_library_link.py::test_an_import_that_adds_nothing_ends",
     "test_loan_sync.py::test_an_error_of_home_keeper_stops_no_loan",
     "test_loan_sync.py::test_remove_works_when_home_keeper_fails",
+    "test_scans.py::test_a_full_disk_adds_nothing",
+    "test_scans.py::test_a_full_disk_leaves_no_request",
+    "test_scans.py::test_an_ai_that_fails",
     "test_store.py::test_a_failed_save_changes_nothing",
     "test_opt_outs.py::test_the_log_check_sees_an_allowed_warning",
 }

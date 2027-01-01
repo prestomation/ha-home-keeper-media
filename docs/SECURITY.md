@@ -29,6 +29,8 @@ A user without the access gets `Unauthorized`.
 | `add_copy`, `update_copy`, `move_copy`, `delete_copy` | Admin | They change the library for all users. |
 | `lend_copy`, `borrow_item`, `return_loan`, `update_loan`, `delete_loan` | Admin | They write a task in Home Keeper, and have the name of a person outside the home. |
 | `add_to_wishlist`, `remove_from_wishlist` | Admin | They can write to the to-do list of a person. |
+| `add_scan`, `add_scan_photo`, `update_scan`, `read_scan`, `stop_scan`, `confirm_scan`, `delete_scan`, `read_again`, `list_scans` | Admin | They change the library, and they can send a photo to an AI. |
+| `set_scan_settings`, `delete_scan_photos` | Admin | They select the AI, and they change all items. |
 | `export_data`, `import_data` | Admin | They read or write the full library. |
 | `set_status`, `clear_status` | Open, for the own person | An admin can name each person. |
 | `set_person_settings` | Open, for the own person | Only an admin can set `wishlist_todo`, because titles go to that list. |
@@ -40,8 +42,32 @@ A user without the access gets `Unauthorized`.
 |---|---|
 | `home_keeper_media/<service>` | The same as the service with that name |
 | `home_keeper_media/get_state` | Open. The reply hides the fields below. |
-| `home_keeper_media/subscribe` | Open. It sends only the word `changed`. |
+| `home_keeper_media/subscribe` | Open. It sends only the word `changed`, and to an admin also `scans_changed`. |
 | `home_keeper_media/list_todo_entities` | Admin, because it shows the to-do lists of the home. |
+| `home_keeper_media/get_scan_settings` | Admin, because it shows the AI entities of the home. |
+
+## Scan photos
+
+The address is `/api/home_keeper_media/scan_photos/<name>.jpg`, and each request needs a login.
+
+| Method | Access |
+|---|---|
+| `GET` | Each user for the photo of an item, and only an admin for the photo of an open scan |
+| `POST` | Admin |
+
+- The name is 32 random hexadecimal digits. No other name works.
+- The integration makes each picture new and small. This removes the place and the camera data.
+- A photo is not in the export, in an event or in the diagnostics file.
+
+## What goes to an AI
+
+- Each scan goes to the preferred AI of Home Assistant for data tasks, if there is one.
+- The admin-only settings have the name of another AI, if an admin selected one.
+- With the setting "On this phone", nothing goes to an AI.
+- The AI gets the photos of the scan, or only the text on them if it takes no pictures. It gets no
+  other data of the library.
+- It gets no tools and no access to Home Assistant. The text on a cover is data for it.
+- Its answer fills a form, and an admin confirms each item.
 
 ## What a reply hides
 
@@ -49,6 +75,8 @@ A user without the access gets `Unauthorized`.
 |---|---|
 | Copy | `price`, `value`, `acquired_from` |
 | Loan | `party` |
+| Photo of an item | The text on it, which an admin does not get either |
+| Reading of an item | The name of the AI |
 | Settings of another person | `wishlist_todo` |
 | Status of another person | All of it, if that person does not share their status |
 

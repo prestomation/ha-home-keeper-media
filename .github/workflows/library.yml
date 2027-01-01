@@ -70,6 +70,7 @@ jobs:
         run: |
           pip install -r requirements-test.txt -r requirements-ha-test.txt \
             home-assistant-frontend
+          bash ci/install-ai-deps.sh
       - name: Component tests beside the library
         env:
           LIBRARY: ${{ matrix.library }}

@@ -180,6 +180,30 @@
     },
     "import_other_item": {
       "message": "Il record {id} appartiene a un altro elemento."
+    },
+    "scan_gone": {
+      "message": "La scansione non c'è più."
+    },
+    "scan_exists": {
+      "message": "Esiste già una scansione per questo elemento."
+    },
+    "scan_busy": {
+      "message": "La scansione è già in corso."
+    },
+    "scan_nothing_to_send": {
+      "message": "L'IA non può leggere questa scansione. Controlla le impostazioni di scansione e le foto."
+    },
+    "scan_already_added": {
+      "message": "La scansione è già nella libreria."
+    },
+    "scan_changed": {
+      "message": "Nel frattempo i valori sono cambiati. Controllali di nuovo."
+    },
+    "scan_reader_changed": {
+      "message": "Il lettore delle scansioni è cambiato, quindi non è stato inviato nulla. Controlla il suo nome e riprova."
+    },
+    "ai_entity_not_found": {
+      "message": "{entity_id} non è un'entità IA di Home Assistant."
     }
   },
   "services": {
@@ -812,6 +836,10 @@
         "wishlist_todo": {
           "name": "Lista dei desideri",
           "description": "L'elenco di cose da fare per gli elementi da comprare. Solo un utente amministratore può impostarlo."
+        },
+        "scan_auto": {
+          "name": "Foto automatiche",
+          "description": "Lo scanner scatta una foto da solo quando riesce a leggere un titolo."
         }
       }
     },
@@ -914,6 +942,208 @@
     "list_people": {
       "name": "Elenca persone",
       "description": "Restituisci le persone e le loro impostazioni dei media."
+    },
+    "add_scan": {
+      "name": "Aggiungi scansione",
+      "description": "Aggiungi una scansione di una copertina o di un dorso. La legge un'IA o il telefono, e nulla entra nella libreria prima che tu lo confermi.",
+      "fields": {
+        "scan_id": {
+          "name": "Scansione",
+          "description": "Un nuovo ID di 32 cifre esadecimali. Lo stesso ID di nuovo è la stessa scansione."
+        },
+        "shelf_id": {
+          "name": "Ripiano",
+          "description": "L'ID del ripiano per la nuova copia."
+        },
+        "file": {
+          "name": "Foto",
+          "description": "Il nome file di una foto già caricata."
+        },
+        "side": {
+          "name": "Lato",
+          "description": "Il lato dell'elemento nella foto."
+        },
+        "text": {
+          "name": "Testo",
+          "description": "Il testo che il telefono ha letto su questo lato."
+        },
+        "titles": {
+          "name": "Titoli",
+          "description": "I possibili titoli trovati dal telefono, i migliori per primi."
+        },
+        "title": {
+          "name": "Titolo",
+          "description": "Un titolo digitato dall'utente."
+        },
+        "automatic": {
+          "name": "Automatico",
+          "description": "Lo scanner ha scattato la foto da solo, quindi la scansione aspetta qualche secondo prima di andare all'IA."
+        },
+        "on_phone": {
+          "name": "Su questo telefono",
+          "description": "Non inviare la scansione a un'IA."
+        },
+        "reader_id": {
+          "name": "ID del lettore",
+          "description": "L'ID del lettore che l'utente ha visto. Se ora il lettore è un altro, si ha un errore e non viene inviato nulla."
+        }
+      }
+    },
+    "add_scan_photo": {
+      "name": "Aggiungi foto alla scansione",
+      "description": "Aggiungi a una scansione la foto di un altro lato. Un'IA legge poi tutte le foto della scansione.",
+      "fields": {
+        "scan_id": {
+          "name": "Scansione",
+          "description": "L'ID della scansione."
+        },
+        "file": {
+          "name": "Foto",
+          "description": "Il nome file di una foto già caricata."
+        },
+        "side": {
+          "name": "Lato",
+          "description": "Il lato dell'elemento nella foto."
+        },
+        "text": {
+          "name": "Testo",
+          "description": "Il testo che il telefono ha letto su questo lato."
+        },
+        "on_phone": {
+          "name": "Su questo telefono",
+          "description": "Non inviare la scansione a un'IA."
+        },
+        "reader_id": {
+          "name": "ID del lettore",
+          "description": "L'ID del lettore che l'utente ha visto. Se ora il lettore è un altro, si ha un errore e non viene inviato nulla."
+        }
+      }
+    },
+    "update_scan": {
+      "name": "Aggiorna scansione",
+      "description": "Assegna a una scansione un titolo digitato o il risultato del telefono, oppure scegli cosa mostra.",
+      "fields": {
+        "scan_id": {
+          "name": "Scansione",
+          "description": "L'ID della scansione."
+        },
+        "title": {
+          "name": "Titolo",
+          "description": "Un titolo digitato dall'utente."
+        },
+        "texts": {
+          "name": "Testi",
+          "description": "Il testo che il telefono ha letto, per ogni lato."
+        },
+        "titles": {
+          "name": "Titoli",
+          "description": "I possibili titoli trovati dal telefono, i migliori per primi."
+        },
+        "show_newest": {
+          "name": "Mostra il risultato più recente",
+          "description": "Mostra il risultato più recente della scansione."
+        },
+        "wait_for_back": {
+          "name": "Attendi il retro",
+          "description": "Trattieni la scansione finché non c'è la foto del retro, al massimo per 1 minuto."
+        }
+      }
+    },
+    "read_scan": {
+      "name": "Leggi scansione con IA",
+      "description": "Invia di nuovo una scansione all'IA.",
+      "fields": {
+        "scan_id": {
+          "name": "Scansione",
+          "description": "L'ID della scansione."
+        },
+        "reader_id": {
+          "name": "ID del lettore",
+          "description": "L'ID del lettore che l'utente ha visto. Se ora il lettore è un altro, si ha un errore e non viene inviato nulla."
+        }
+      }
+    },
+    "stop_scan": {
+      "name": "Ferma scansione",
+      "description": "Ferma la richiesta all'IA per una scansione. Le foto restano.",
+      "fields": {
+        "scan_id": {
+          "name": "Scansione",
+          "description": "L'ID della scansione."
+        }
+      }
+    },
+    "confirm_scan": {
+      "name": "Conferma scansione",
+      "description": "Aggiungi l'elemento scansionato alla libreria. Per un elemento letto di nuovo, usa i campi scelti.",
+      "fields": {
+        "scan_id": {
+          "name": "Scansione",
+          "description": "L'ID della scansione."
+        },
+        "choice": {
+          "name": "Scelta",
+          "description": "L'ID di un altro titolo tra le scelte della scansione."
+        },
+        "fields": {
+          "name": "Campi",
+          "description": "Per un elemento letto di nuovo: i campi da modificare. Senza campi, l'elemento resta com'è."
+        },
+        "seen": {
+          "name": "Valori visti",
+          "description": "Il valore \"seen\" della scansione. Se i valori sono cambiati dopo, la chiamata dà un errore."
+        }
+      }
+    },
+    "delete_scan": {
+      "name": "Elimina scansione",
+      "description": "Elimina una scansione con le sue foto. Le foto di un elemento nella libreria restano.",
+      "fields": {
+        "scan_id": {
+          "name": "Scansione",
+          "description": "L'ID della scansione."
+        }
+      }
+    },
+    "read_again": {
+      "name": "Rileggi elementi",
+      "description": "Leggi di nuovo le foto salvate degli elementi. Nulla cambia prima che tu confermi ogni risultato.",
+      "fields": {
+        "item_ids": {
+          "name": "Elementi",
+          "description": "Gli ID degli elementi."
+        },
+        "on_phone": {
+          "name": "Su questo telefono",
+          "description": "Non inviare la scansione a un'IA."
+        },
+        "reader_id": {
+          "name": "ID del lettore",
+          "description": "L'ID del lettore che l'utente ha visto. Se ora il lettore è un altro, si ha un errore e non viene inviato nulla."
+        }
+      }
+    },
+    "set_scan_settings": {
+      "name": "Imposta la scansione",
+      "description": "Scegli chi legge le scansioni.",
+      "fields": {
+        "scan_with": {
+          "name": "Scansiona con",
+          "description": "\"Automatico\" usa l'IA preferita di Home Assistant se ce n'è una, altrimenti il telefono."
+        },
+        "ai_entity_id": {
+          "name": "IA",
+          "description": "L'IA usata quando \"Scansiona con\" è impostato su IA. Vuoto indica l'IA preferita di Home Assistant."
+        }
+      }
+    },
+    "delete_scan_photos": {
+      "name": "Elimina foto delle scansioni",
+      "description": "Elimina le foto delle scansioni salvate di tutti gli elementi. Gli elementi restano."
+    },
+    "list_scans": {
+      "name": "Elenca scansioni",
+      "description": "Elenca le scansioni non confermate e chi legge la prossima scansione."
     }
   }
 }

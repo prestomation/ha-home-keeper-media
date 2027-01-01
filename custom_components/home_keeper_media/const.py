@@ -23,6 +23,11 @@ SIGNAL_CHANGED = f"{DOMAIN}_changed"
 # The signal after a change of the number of books on a shelf. It has no data.
 SIGNAL_BOOKS = f"{DOMAIN}_library_books"
 
+# The signal after each change of the scans, or of the reader. It has no data.
+SIGNAL_SCANS = f"{DOMAIN}_scans"
+# The folder of the scan photos in .storage.
+PHOTO_FOLDER = f"{DOMAIN}_photos"
+
 # The integration that this integration requires.
 HOME_KEEPER_DOMAIN = "home_keeper"
 HOME_KEEPER_INSTALL_URL = "https://github.com/prestomation/ha-home-keeper#installation"

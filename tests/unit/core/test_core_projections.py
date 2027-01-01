@@ -5,11 +5,11 @@ from __future__ import annotations
 import json
 
 import pytest
-from core_support import context, small
+from core_support import NOW, context, small
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from custom_components.home_keeper_media.core import rules, transfer
+from custom_components.home_keeper_media.core import models, rules, transfer
 from custom_components.home_keeper_media.core import transitions as tr
 from custom_components.home_keeper_media.core.fields import MediaError
 from custom_components.home_keeper_media.core.projections import View
@@ -99,6 +99,7 @@ def test_settings(home):
     assert view(home, "lee").settings("sam") == {
         "share_status": False,
         "yearly_goal": 9,
+        "scan_auto": True,
     }
     assert view(home, "sam").settings("sam")["wishlist_todo"] == "todo.sam"
     assert view(home, admin=True).settings("sam")["wishlist_todo"] == "todo.sam"
@@ -107,10 +108,18 @@ def test_settings(home):
 def test_an_item(home):
     row = view(home, admin=True).item_detail("n5")
     assert "kinds" not in row
-    assert "photos" not in row
+    photo = tr.new_photo("p.jpg", context("p"), side="spine", seen="SECRET")
+    with_photo = tr.set_photos(home, home["items"]["n5"], [photo], context()).state
+    (shown,) = view(with_photo).item_detail("n5")["photos"]
+    assert shown == {"id": "p1", "file": "p.jpg", "side": "spine", "added_at": NOW}
     assert row["movie"]["directors"] == []
     assert view(home).item_detail("n8")["movie"]["directors"] == ["Rin Oda"]
     assert view(home).item_detail("n7")["other"] == {"label": "Vinyl"}
+    read = models.blank_read(NOW) | {"name": "AI at home"}
+    item = home["items"]["n5"] | {"read": read}
+    with_read = home | {"items": home["items"] | {"n5": item}}
+    assert view(with_read, admin=True).item_detail("n5")["read"] == read
+    assert view(with_read).item_detail("n5")["read"].keys() == read.keys() - {"name"}
     (copy,) = row["copies"]
     assert (copy["where"], copy["loan_id"]) == ("loan", "n10")
     assert copy["place"] == ["Den", "Case", "Top"]

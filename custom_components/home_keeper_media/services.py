@@ -29,7 +29,7 @@ from homeassistant.exceptions import ServiceValidationError, Unauthorized
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import entity_registry as er
 
-from . import people
+from . import people, scan_calls
 from .api_surface import SERVICES, Call
 from .const import DOMAIN, PANEL_VERSION
 from .core import models, transitions
@@ -38,6 +38,7 @@ from .core.models import Record, State
 from .core.projections import View
 from .core.transitions import NOUNS, Change
 from .runtime import MediaData, loaded
+from .scan_kit.queue import QueueError
 from .store import Step, today
 from .texts import async_text
 
@@ -53,6 +54,7 @@ _TYPES: dict[str, Any] = {
     **dict.fromkeys(("order", "year", "runtime", "price", "value"), _NUMBER),
     **dict.fromkeys(("rating", "times", "yearly_goal"), _NUMBER),
     "share_status": _BOOL,
+    "scan_auto": _BOOL,
     "refs": vol.Any(None, {cv.string: _TEXT}),
 }
 
@@ -114,6 +116,7 @@ FIELDS: dict[str, dict[Any, Any]] = {
         vol.Optional("direction"): vol.In(models.DIRECTIONS),
     },
     "list_people": {},
+    **scan_calls.FIELDS,
 }
 
 
@@ -461,6 +464,7 @@ HANDLERS: dict[str, Handler] = {
     "list_places": _list_places,
     "list_loans": _list_loans,
     "list_people": _list_people,
+    **scan_calls.HANDLERS,
 }
 for _section in models.PLACE_SECTIONS:
     _noun = NOUNS[_section]
@@ -500,6 +504,10 @@ async def async_run(
         return await HANDLERS[call.name](request)
     except MediaError as err:
         raise error_of(err) from err
+    except QueueError as err:
+        raise ServiceValidationError(
+            translation_domain=DOMAIN, translation_key=err.key
+        ) from err
 
 
 @callback

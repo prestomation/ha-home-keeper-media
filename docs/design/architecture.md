@@ -9,8 +9,8 @@ implements:
   - custom_components/home_keeper_media/diagnostics.py
   - custom_components/home_keeper_media/home_keeper.py
   - custom_components/home_keeper_media/runner.py
-related: [core, shared-places, store-and-services]
-source_hash: 55f2b54aaed7
+related: [core, shared-places, store-and-services, cover-scan]
+source_hash: fe9999195b2c
 ---
 
 # Architecture
@@ -44,6 +44,8 @@ Home Keeper gives it a place in the panel.
 | `diagnostics.py` | The file that a user adds to a bug report | Yes |
 | `store.py` | The document, its file and its events ([store and services](store-and-services.md)) | Yes |
 | `services.py`, `websocket_api.py` | The ways in | Yes |
+| `scans.py`, `scan_calls.py`, `scan_form.py`, `media_source.py` | The [scan of covers](cover-scan.md) | Yes |
+| `scan_kit/` | A copy of Home Keeper Scanner, which nobody changes here | In part |
 | `library.py`, `shelf_items.py` | The link to Home Keeper Library ([shared places](shared-places.md)) | Yes |
 | `loan_sync.py`, `wishlist_sync.py` | The links to the tasks and to the to-do lists | Yes |
 | `runner.py` | 1 run of a link for many changes | Yes |
@@ -51,9 +53,10 @@ Home Keeper gives it a place in the panel.
 | `__init__.py` | Setup, unload and removal of the config entry | Yes |
 
 **Home Keeper.** `manifest.json` names `home_keeper` and `home_keeper_library` in
-`after_dependencies`. Home Assistant then loads them first if they are installed, and loads this
-integration also without them. `home_keeper.async_check` gives the reason why Home Keeper is not
-ready. The config flow stops with that reason. `HomeKeeperLink` shows it as a repair issue.
+`after_dependencies`, and also `ai_task` and `media_source` for the scans. Home Assistant then
+loads them first if they are installed, and loads this integration also without them.
+`home_keeper.async_check` gives the reason why Home Keeper is not ready. The config flow stops
+with that reason. `HomeKeeperLink` shows it as a repair issue.
 
 **Changes of Home Keeper.** The link listens to the config entries of Home Keeper, and runs the
 check `RECHECK_DELAY` seconds after the last change. A reload takes less time than that, so a
@@ -67,6 +70,9 @@ holds no data and no options. Its `runtime_data` has the store and the links.
 sides, so a lost event costs nothing. `runner.Runner` starts a pass 1 second after a change, and 1
 pass sees all changes of that second. A change during a pass gives 1 more pass. No link delays the
 setup.
+
+**Scan photos.** The setup registers the HTTP view of the photos 1 time. The view asks for the
+loaded entry at each request.
 
 **Diagnostics.** The file has the version of the entry, the state of Home Keeper and of the library,
 and the number of records in each section. It has no title, name or other data of the home.
@@ -93,4 +99,5 @@ and the number of records in each section. It has no title, name or other data o
 | [entities](entities.md) | The sensors and the to-do list of each person |
 | [loan-tasks](loan-tasks.md) | The loans as tasks in Home Keeper |
 | [wishlist](wishlist.md) | The things to buy on a to-do list |
+| [cover-scan](cover-scan.md) | The queue, the readers and the photos of the scans |
 | [shared-places](shared-places.md) | The rooms and shelves that 2 integrations share |

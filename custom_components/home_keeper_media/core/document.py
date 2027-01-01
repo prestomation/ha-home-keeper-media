@@ -24,7 +24,9 @@ from .models import (
     blank_kind,
     blank_loan,
     blank_person,
+    blank_photo,
     blank_place,
+    blank_read,
     blank_status,
     empty_state,
 )
@@ -39,6 +41,7 @@ _TYPES: dict[str, tuple[type, ...]] = {
     "price": (int, float),
     "value": (int, float),
     "wishlist": (dict,),
+    "read": (dict,),
 }
 
 
@@ -77,7 +80,9 @@ def _item(record: Any) -> Record:
         wish = {"person_id": "", "buy": False, "added_at": ""}
         _all("items.wishlist", item["wishlist"], wish)
     for photo in item["photos"]:
-        _all("items.photos", photo, {"id": "", "file": "", "added_at": ""})
+        _all("items.photos", photo, blank_photo())
+    if item["read"] is not None:
+        _all("items.read", item["read"], blank_read(""))
     kinds: dict[str, Any] = item["kinds"]
     for name in KINDS.keys() & kinds.keys():
         kinds = kinds | {name: _fill(f"items.{name}", kinds[name], blank_kind(name))}

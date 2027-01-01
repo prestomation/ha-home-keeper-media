@@ -166,6 +166,7 @@ def test_add_item(ctx):
             }
         },
         "photos": [],
+        "read": None,
         "wishlist": None,
         "created_at": NOW,
         "updated_at": NOW,
@@ -249,7 +250,8 @@ def test_a_kind_change_loses_nothing(state, ctx):
 
 def test_photos(state, ctx):
     change = tr.add_photo(state, "n5", "a.jpg", ctx)
-    assert change.record["photos"] == [{"id": "n7", "file": "a.jpg", "added_at": NOW}]
+    photo = {"id": "n7", "file": "a.jpg", "side": "cover", "text": "", "added_at": NOW}
+    assert change.record["photos"] == [photo]
     assert fired(change) == [
         ("item_updated", {"id": "n5", "kind": "movie", "changed": ["photos"]})
     ]
@@ -257,6 +259,10 @@ def test_photos(state, ctx):
         "field_required",
         {"field": "file"},
     )
+    assert refused(tr.add_photo, state, "n5", "a.jpg", ctx, side="top")[1] == {
+        "field": "side",
+        "options": "cover, spine, back",
+    }
     assert refused(tr.remove_photo, change.state, "n5", "no", ctx) == (
         "photo_not_found",
         {"id": "no"},
@@ -500,7 +506,11 @@ def test_set_person(state):
         "share_status": True,
         "wishlist_todo": None,
         "yearly_goal": 24,
+        "scan_auto": True,
     }
+    assert tr.set_person(state, "alex", {"scan_auto": False}).record["scan_auto"] is (
+        False
+    )
     assert rules.settings_of(change.state, "alex") == change.record
     assert rules.settings_of(state, "alex") == models.blank_person()
     assert fired(change) == [
@@ -740,4 +750,4 @@ def test_a_cleared_status_leaves_the_other_items(state, ctx):
 def test_the_settings_of_a_person_keep_each_value(state):
     state = tr.set_person(state, "alex", {"yearly_goal": 5}).state
     new = tr.set_person(state, "alex", {"share_status": False}).record
-    assert new == {"share_status": False, "wishlist_todo": None, "yearly_goal": 5}
+    assert new == models.blank_person() | {"share_status": False, "yearly_goal": 5}

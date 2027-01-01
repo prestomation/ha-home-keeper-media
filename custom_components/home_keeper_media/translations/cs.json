@@ -180,6 +180,30 @@
     },
     "import_other_item": {
       "message": "Záznam {id} patří jiné položce."
+    },
+    "scan_gone": {
+      "message": "Sken už neexistuje."
+    },
+    "scan_exists": {
+      "message": "Pro tuto položku už sken existuje."
+    },
+    "scan_busy": {
+      "message": "Sken už probíhá."
+    },
+    "scan_nothing_to_send": {
+      "message": "AI tento sken nedokáže přečíst. Zkontrolujte nastavení skenování a fotky."
+    },
+    "scan_already_added": {
+      "message": "Sken už je v knihovně."
+    },
+    "scan_changed": {
+      "message": "Hodnoty se mezitím změnily. Podívejte se na ně znovu."
+    },
+    "scan_reader_changed": {
+      "message": "Čtečka skenů se změnila, takže se nic neodeslalo. Podívejte se na její název a zkuste to znovu."
+    },
+    "ai_entity_not_found": {
+      "message": "{entity_id} není AI entita Home Assistantu."
     }
   },
   "services": {
@@ -812,6 +836,10 @@
         "wishlist_todo": {
           "name": "Seznam přání",
           "description": "Seznam úkolů pro položky ke koupi. Nastavit ho může jen správce."
+        },
+        "scan_auto": {
+          "name": "Automatické snímky",
+          "description": "Skener sám pořídí snímek, když dokáže přečíst název."
         }
       }
     },
@@ -914,6 +942,208 @@
     "list_people": {
       "name": "Vypsat osoby",
       "description": "Vrátit osoby a jejich nastavení médií."
+    },
+    "add_scan": {
+      "name": "Přidat sken",
+      "description": "Přidat sken obalu nebo hřbetu. Přečte ho AI nebo telefon a do knihovny se nic nedostane, dokud to nepotvrdíte.",
+      "fields": {
+        "scan_id": {
+          "name": "Sken",
+          "description": "Nové ID z 32 hexadecimálních číslic. Stejné ID znovu znamená stejný sken."
+        },
+        "shelf_id": {
+          "name": "Police",
+          "description": "ID police pro nový výtisk."
+        },
+        "file": {
+          "name": "Fotka",
+          "description": "Název souboru už nahrané fotky."
+        },
+        "side": {
+          "name": "Strana",
+          "description": "Strana položky na fotce."
+        },
+        "text": {
+          "name": "Přečtený text",
+          "description": "Text, který telefon přečetl na této straně."
+        },
+        "titles": {
+          "name": "Názvy",
+          "description": "Možné názvy, které telefon našel, nejlepší jako první."
+        },
+        "title": {
+          "name": "Název",
+          "description": "Název, který uživatel napsal."
+        },
+        "automatic": {
+          "name": "Automaticky",
+          "description": "Skener pořídil snímek sám, takže sken několik sekund počká, než půjde do AI."
+        },
+        "on_phone": {
+          "name": "V tomto telefonu",
+          "description": "Neposílat sken do AI."
+        },
+        "reader_id": {
+          "name": "ID čtečky",
+          "description": "ID čtečky, kterou uživatel viděl. Pokud je teď čtečka jiná, nastane chyba a nic se neodešle."
+        }
+      }
+    },
+    "add_scan_photo": {
+      "name": "Přidat fotku ke skenu",
+      "description": "Přidat ke skenu fotku další strany. AI pak přečte všechny fotky skenu.",
+      "fields": {
+        "scan_id": {
+          "name": "Sken",
+          "description": "ID skenu."
+        },
+        "file": {
+          "name": "Fotka",
+          "description": "Název souboru už nahrané fotky."
+        },
+        "side": {
+          "name": "Strana",
+          "description": "Strana položky na fotce."
+        },
+        "text": {
+          "name": "Přečtený text",
+          "description": "Text, který telefon přečetl na této straně."
+        },
+        "on_phone": {
+          "name": "V tomto telefonu",
+          "description": "Neposílat sken do AI."
+        },
+        "reader_id": {
+          "name": "ID čtečky",
+          "description": "ID čtečky, kterou uživatel viděl. Pokud je teď čtečka jiná, nastane chyba a nic se neodešle."
+        }
+      }
+    },
+    "update_scan": {
+      "name": "Upravit sken",
+      "description": "Zadat skenu napsaný název nebo výsledek z telefonu, nebo vybrat, co zobrazuje.",
+      "fields": {
+        "scan_id": {
+          "name": "Sken",
+          "description": "ID skenu."
+        },
+        "title": {
+          "name": "Název",
+          "description": "Název, který uživatel napsal."
+        },
+        "texts": {
+          "name": "Texty",
+          "description": "Text, který telefon přečetl, pro každou stranu."
+        },
+        "titles": {
+          "name": "Názvy",
+          "description": "Možné názvy, které telefon našel, nejlepší jako první."
+        },
+        "show_newest": {
+          "name": "Zobrazit nejnovější výsledek",
+          "description": "Zobrazit nejnovější výsledek skenu."
+        },
+        "wait_for_back": {
+          "name": "Počkat na zadní stranu",
+          "description": "Podržet sken, dokud nebude k dispozici fotka zadní strany, nejvýše 1 minutu."
+        }
+      }
+    },
+    "read_scan": {
+      "name": "Přečíst sken pomocí AI",
+      "description": "Poslat sken do AI znovu.",
+      "fields": {
+        "scan_id": {
+          "name": "Sken",
+          "description": "ID skenu."
+        },
+        "reader_id": {
+          "name": "ID čtečky",
+          "description": "ID čtečky, kterou uživatel viděl. Pokud je teď čtečka jiná, nastane chyba a nic se neodešle."
+        }
+      }
+    },
+    "stop_scan": {
+      "name": "Zastavit sken",
+      "description": "Zastavit požadavek na AI pro sken. Fotky zůstanou.",
+      "fields": {
+        "scan_id": {
+          "name": "Sken",
+          "description": "ID skenu."
+        }
+      }
+    },
+    "confirm_scan": {
+      "name": "Potvrdit sken",
+      "description": "Přidat naskenovanou položku do knihovny. U znovu přečtené položky použít vybraná pole.",
+      "fields": {
+        "scan_id": {
+          "name": "Sken",
+          "description": "ID skenu."
+        },
+        "choice": {
+          "name": "Volba",
+          "description": "ID jiného názvu z možností skenu."
+        },
+        "fields": {
+          "name": "Pole",
+          "description": "U znovu přečtené položky: pole, která se mají změnit. Bez polí zůstane položka, jak je."
+        },
+        "seen": {
+          "name": "Viděné hodnoty",
+          "description": "Hodnota \"seen\" skenu. Pokud se hodnoty potom změnily, volání skončí chybou."
+        }
+      }
+    },
+    "delete_scan": {
+      "name": "Smazat sken",
+      "description": "Smazat sken i s fotkami. Fotky položky v knihovně zůstanou.",
+      "fields": {
+        "scan_id": {
+          "name": "Sken",
+          "description": "ID skenu."
+        }
+      }
+    },
+    "read_again": {
+      "name": "Znovu přečíst položky",
+      "description": "Znovu přečíst uložené fotky položek. Nic se nezmění, dokud nepotvrdíte každý výsledek.",
+      "fields": {
+        "item_ids": {
+          "name": "Položky",
+          "description": "ID položek."
+        },
+        "on_phone": {
+          "name": "V tomto telefonu",
+          "description": "Neposílat sken do AI."
+        },
+        "reader_id": {
+          "name": "ID čtečky",
+          "description": "ID čtečky, kterou uživatel viděl. Pokud je teď čtečka jiná, nastane chyba a nic se neodešle."
+        }
+      }
+    },
+    "set_scan_settings": {
+      "name": "Nastavit skenování",
+      "description": "Vybrat, kdo čte skeny.",
+      "fields": {
+        "scan_with": {
+          "name": "Skenovat pomocí",
+          "description": "\"Automaticky\" použije preferovanou AI Home Assistantu, pokud nějaká je, jinak telefon."
+        },
+        "ai_entity_id": {
+          "name": "Entita AI",
+          "description": "AI pro případ, kdy je \"Skenovat pomocí\" nastaveno na AI. Prázdné znamená preferovanou AI Home Assistantu."
+        }
+      }
+    },
+    "delete_scan_photos": {
+      "name": "Smazat fotky skenů",
+      "description": "Smazat uložené fotky skenů všech položek. Položky zůstanou."
+    },
+    "list_scans": {
+      "name": "Vypsat skeny",
+      "description": "Vypsat nepotvrzené skeny a to, kdo přečte další sken."
     }
   }
 }
