@@ -165,11 +165,8 @@ class _Import:
         one: Callable[[Record], None],
         last: Callable[[Record], bool] = lambda row: False,
     ) -> None:
-        rows = self.data.get(section, [])
-        if not isinstance(rows, list):
-            raise MediaError("import_damaged", section=section)
         good: list[tuple[int, Record]] = []
-        for index, row in enumerate(rows):
+        for index, row in enumerate(self.data.get(section, [])):
             if isinstance(row, dict):
                 good.append((index, row))
             else:

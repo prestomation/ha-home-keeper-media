@@ -653,3 +653,61 @@ def test_a_new_kind_is_1_entry(monkeypatch, ctx):
     export = transfer.build_export(copied.state)
     plan = transfer.plan_import(models.empty_state(), export, ctx)
     assert plan.state == copied.state
+
+
+def test_refs(state, ctx):
+    full = {str(n): "x" for n in range(50)}
+    assert tr.update_item(state, "n5", {"refs": full}, ctx).record["refs"] == full
+    item = tr.update_item(state, "n5", {"refs": {" s ": " 1 ", "t": ""}}, ctx)
+    assert item.record["refs"] == {"s": "1"}
+    assert tr.update_item(item.state, "n5", {"refs": None}, ctx).record["refs"] == {}
+    for bad, key, more in (
+        ("x", "invalid_field", {}),
+        ({"s": 3}, "invalid_field", {}),
+        ({3: "s"}, "invalid_field", {}),
+        ({" ": "s"}, "field_required", {}),
+        (full | {"more": "x"}, "field_too_long", {"max": "50"}),
+    ):
+        call = (tr.update_item, state, "n5", {"refs": bad}, ctx)
+        assert refused(*call) == (key, {"field": "refs"} | more)
+
+
+def test_more_values(state, ctx):
+    later = context("z", now="2026-11-01T00:00:00+00:00", today="2026-11-01")
+    photo = tr.add_photo(state, "n5", "a.jpg", later)
+    assert photo.record["updated_at"] == later.now
+    # The order counts only the shelves of the same bookcase.
+    case = {"room_id": "n1", "name": "Other"}
+    other = tr.add_place(state, "bookcases", case, ctx)
+    shelf = {"bookcase_id": other.record["id"], "name": "Top"}
+    assert tr.add_place(other.state, "shelves", shelf, ctx).record["order"] == 0
+    lent = tr.lend(state, "n6", {"party": "P"}, ctx)
+    ids = {
+        "id": lent.record["id"],
+        "item_id": "n5",
+        "copy_id": "n6",
+        "direction": "out",
+    }
+    assert lent.record["started"] == TODAY
+    updated = tr.update_loan(lent.state, ids["id"], {"note": "Hi"})
+    assert fired(updated) == [("loan_updated", ids | {"changed": ["note"]})]
+    deleted = tr.delete_loan(lent.state, ids["id"])
+    assert fired(deleted) == [("loan_removed", ids)]
+
+
+def test_a_cleared_status_leaves_the_other_items(state, ctx):
+    state = tr.add_item(state, {"title": "B"}, ctx).state
+    for key in ("n5", "n7"):
+        state = tr.set_status(state, key, "alex", {"status": "done"}, ctx).state
+    left = tr.clear_status(state, "n5", "alex").state["statuses"]["alex"]
+    assert left == {"n7": state["statuses"]["alex"]["n7"]}
+    # A change of another field does not count as done again.
+    again = tr.set_status(state, "n5", "alex", {"rating": 4}, ctx)
+    assert (again.record["status"], again.record["times"]) == ("done", 1)
+    assert fired(again)[0][1]["changed"] == ["rating"]
+
+
+def test_the_settings_of_a_person_keep_each_value(state):
+    state = tr.set_person(state, "alex", {"yearly_goal": 5}).state
+    new = tr.set_person(state, "alex", {"share_status": False}).record
+    assert new == {"share_status": False, "wishlist_todo": None, "yearly_goal": 5}

@@ -568,6 +568,8 @@ def test_an_import_of_the_wishlist(state):
     ):
         result = plan(state, {"format": 1, "items": [row | {"wishlist": wish}]})
         assert result.state == state
+        key = "field_required" if wish != 3 else "invalid_field"
+        assert result.problems[0].error.key == key
         assert result.problems[0].error.placeholders == {"field": field}
     for name, bad in (("person_id", 3), ("buy", 3), ("added_at", 3)):
         wish = {"person_id": "a", "added_at": NOW, name: bad}
@@ -598,3 +600,47 @@ def test_each_imported_place_has_an_id_that_the_library_keeps():
     assert good in result.state["rooms"]
     assert len(result.state["rooms"]) == 5
     assert all(re.fullmatch("[0-9a-f]{32}", key) for key in result.state["rooms"])
+
+
+def test_a_shelf_matches_a_name_only_in_the_same_bookcase(state):
+    data = {
+        "format": 1,
+        "rooms": [{"id": "n1"}],
+        "bookcases": [{"id": "a" * 32, "room_id": "n1", "name": "New case"}],
+        "shelves": [{"id": "b" * 32, "bookcase_id": "a" * 32, "name": "Top"}],
+    }
+    result = plan(state, data)
+    assert result.created == {"bookcases": 1, "shelves": 1}
+    assert result.state["shelves"]["n3"] == state["shelves"]["n3"]
+
+
+def test_an_import_on_a_later_day_changes_nothing(state):
+    """A file with no times must not give each item a new time each day."""
+    data = {"format": 1, "items": [{"id": "x", "title": "Night Ferry", "year": None}]}
+    for row in ({"id": "n5"}, {"id": "x", "title": "Night Ferry"}):
+        result = plan(state, data | {"items": [row]})
+        assert result.state == state
+        assert (result.created, result.updated) == ({}, {})
+    given = {"id": "n5", "year": 2004, "updated_at": NOW}
+    item = plan(state, data | {"items": [given]}).state["items"]["n5"]
+    assert item["updated_at"] == NOW
+
+
+def test_different_rows_without_an_id_are_different_records():
+    rooms = [{"name": "A"}, {"name": "B"}]
+    first = plan(models.empty_state(), {"format": 1, "rooms": rooms}).state
+    second = plan(first, {"format": 1, "rooms": [{"name": "C"}]}).state
+    assert [room["name"] for room in second["rooms"].values()] == ["A", "B", "C"]
+
+
+def test_a_new_place_needs_a_name():
+    data = {"format": 1, "rooms": [{"id": "a" * 32}]}
+    result = plan(models.empty_state(), data)
+    assert problems(result) == [("rooms", 0, "field_required", {"field": "name"})]
+
+
+def test_a_new_copy_and_a_wrong_time(state):
+    data = {"format": 1, "items": [{"id": "n5"}, {"title": "B", "created_at": "x"}]}
+    result = plan(state, data | {"copies": [{"id": "c", "item_id": "n5"}]})
+    assert result.state["copies"]["c"]["format"] == "other"
+    assert problems(result) == [("items", 1, "invalid_date", {"field": "created_at"})]
