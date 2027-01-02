@@ -622,6 +622,10 @@
         "note": {
           "name": "Notat",
           "description": "Et kort notat."
+        },
+        "off_wishlist": {
+          "name": "Ta av ønskelisten",
+          "description": "Ta mediet av ønskelisten, også hvis det hadde et eksemplar fra før."
         }
       }
     },

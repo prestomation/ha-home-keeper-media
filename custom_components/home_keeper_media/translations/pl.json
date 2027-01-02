@@ -622,6 +622,10 @@
         "note": {
           "name": "Notatka",
           "description": "Krótka notatka."
+        },
+        "off_wishlist": {
+          "name": "Usuń z listy życzeń",
+          "description": "Usuwa pozycję z listy życzeń, także gdy miała już egzemplarz."
         }
       }
     },

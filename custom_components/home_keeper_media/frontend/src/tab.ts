@@ -7,25 +7,25 @@
 // and `data-form`.
 
 import { accessOf, personFor } from './access';
-import { MAX_IMPORT_BYTES, MediaApi, type Fields } from './api';
+import { MediaApi, type Fields } from './api';
 import { mountConfirm, type ConfirmContent, type ConfirmHandle } from './confirm-dialog';
 import * as confirms from './confirm-specs';
-import * as dialogs from './dialog';
-import type { Dialog, DialogState } from './dialog';
-import { readForm, renderKeepFocus } from './dom';
-import { isNewTitle, sendForm } from './forms';
+import { pick, type Dialog } from './dialog';
+import { holdFocus, readForm, renderKeepFocus } from './dom';
+import { Flow } from './flow';
+import { matchTitle } from './forms';
 import { setLanguage, t } from './i18n';
 import { Live } from './live';
 import { ensureMarkdown, wireMarkdown } from './markdown';
-import { tx, wirePosters, type Option } from './markup';
-import { enterPage, firstPage, freshImport, PAGE, samePage, type Page } from './page';
+import { PosterSigner, tx, type Option } from './markup';
+import { PAGE } from './page';
 import { STYLES } from './styles';
-import { renderDialog } from './tab-dialogs';
+import { renderDialog, sameTitle } from './tab-dialogs';
 import { renderImport } from './tab-import';
 import { renderItem, renderItems } from './tab-items';
 import { renderLoans, renderSettings, renderWishlist } from './tab-lists';
 import { renderShelves } from './tab-shelves';
-import type { ImportState, UiState, ViewCtx } from './tab-types';
+import type { UiState, ViewCtx } from './tab-types';
 import { tmdbNotice } from './tmdb';
 import type { HomeAssistant, Item, Lib, RawState, TabHost } from './types';
 import {
@@ -34,21 +34,40 @@ import {
   debounce,
   escapeHTML,
   normalizeState,
-  numberOrNull,
   parseRoute,
+  readNumber,
   rowOf,
   withQuery,
   type Index,
   type TabRoute,
 } from './utils';
 
+/**
+ * The inputs for a file. They are outside the page, so a render while the file chooser of
+ * the browser is open does not take the input away.
+ */
+const FILE_INPUTS = `<input type="file" accept="image/jpeg,image/png,image/webp" data-chg="poster-file" data-k="poster-file" hidden />
+<input type="file" accept=".json,application/json" data-chg="import-file" data-k="import-file" hidden />`;
+
 export class HomeKeeperMediaTab extends HTMLElement {
   private _hass?: HomeAssistant;
   private _api?: MediaApi;
   private _host: TabHost | null = null;
-  private _page: Page = firstPage();
-  private _lib: Lib | null = null;
-  private _idx: Index | null = null;
+  /** The page, the open dialog and the library, with the rules for each late reply. */
+  private readonly _flow = new Flow({
+    call: (command, fields) => this._api!.call(command, fields),
+    lookup: (query, year) => this._api!.lookup(query, year),
+    importData: (document, dryRun) => this._api!.importData(document, dryRun),
+    errorText: (err) => this._api!.errorText(err),
+    refresh: () => void this._live.refresh(),
+    go: (path, replace) => this._go(path, replace),
+    toast: (text) => this._toast(text),
+    values: () => this._form && readForm(this._form),
+    drawPage: () => this._render(),
+    drawDialog: () => this._renderDialog(),
+    closed: () => this._focus(this._opener),
+    focusField: (name) => this._form?.querySelector<HTMLElement>(`[name="${CSS.escape(name)}"]`)?.focus(),
+  });
   private _error = '';
   private _lang = '';
   private readonly _live = new Live<RawState>({
@@ -61,9 +80,11 @@ export class HomeKeeperMediaTab extends HTMLElement {
       this._render();
     },
   });
-  private _dialog: DialogState | null = null;
-  private _dialogId = 0;
+  private readonly _signer = new PosterSigner();
+  /** The key of the control that opened the dialog. */
   private _opener = '';
+  /** The item that gets the file of the open file chooser. */
+  private _posterItem = '';
   private _confirmHandle: ConfirmHandle | null = null;
   private _todoLoaded = false;
   private readonly _root: ShadowRoot;
@@ -74,7 +95,7 @@ export class HomeKeeperMediaTab extends HTMLElement {
   constructor() {
     super();
     this._root = this.attachShadow({ mode: 'open' });
-    this._root.innerHTML = `<style>${STYLES}</style><div class="hkm-root" id="main"></div><div id="dlg"></div>`;
+    this._root.innerHTML = `<style>${STYLES}</style><div class="hkm-root" id="main"></div><div id="dlg"></div>${FILE_INPUTS}`;
     this._main = this._root.getElementById('main')!;
     this._dlg = this._root.getElementById('dlg')!;
     this._root.addEventListener('click', (ev) => this._onClick(ev as MouseEvent));
@@ -85,11 +106,23 @@ export class HomeKeeperMediaTab extends HTMLElement {
   }
 
   private get _route(): TabRoute {
-    return this._page.route;
+    return this._flow.page.route;
   }
 
   private get _ui(): UiState {
-    return this._page.ui;
+    return this._flow.ui;
+  }
+
+  private get _lib(): Lib | null {
+    return this._flow.lib;
+  }
+
+  private get _idx(): Index | null {
+    return this._flow.idx;
+  }
+
+  private get _listPath(): string {
+    return this._flow.page.listPath;
   }
 
   // ── What Home Keeper gives ─────────────────────────────────────────────────
@@ -123,12 +156,11 @@ export class HomeKeeperMediaTab extends HTMLElement {
   }
 
   set route(route: { path: string }) {
-    const { page, moved } = enterPage(this._page, route.path);
-    this._page = page;
-    // The text of a search that waits is for the old page.
-    if (moved) this._search.cancel();
-    if (moved && this._dialog) this._closeDialog();
-    if (moved) this._closeConfirm(false);
+    if (this._flow.enter(route.path)) {
+      // The text of a search that waits is for the old page.
+      this._search.cancel();
+      this._closeConfirm(false);
+    }
     this._render();
     void this._loadTodo();
   }
@@ -143,6 +175,7 @@ export class HomeKeeperMediaTab extends HTMLElement {
   disconnectedCallback(): void {
     this._closeConfirm(false);
     this._live.disconnect();
+    this._signer.stop();
     this._search.cancel();
   }
 
@@ -157,15 +190,9 @@ export class HomeKeeperMediaTab extends HTMLElement {
   }
 
   private _show(raw: RawState): void {
-    this._lib = normalizeState(raw);
-    this._idx = buildIndex(this._lib);
+    const lib = normalizeState(raw);
     this._error = '';
-    // A form for a record that is gone can only give an error.
-    if (this._dialog && !this._dialog.busy && dialogs.isGone(this._dialog.dialog, this._idx)) {
-      this._closeDialog();
-      this._toast(t('dialog.gone'));
-    }
-    this._render();
+    this._flow.show(lib, buildIndex(lib));
     void this._loadTodo();
   }
 
@@ -179,21 +206,6 @@ export class HomeKeeperMediaTab extends HTMLElement {
     } catch {
       this._todoLoaded = false;
     }
-  }
-
-  /** Send a command, and show *okText* or the error. The result is true if it worked. */
-  private async _run(command: string, fields: Fields, okText = ''): Promise<boolean> {
-    try {
-      await this._api!.call(command, fields);
-    } catch (err) {
-      this._toast(await this._api!.errorText(err));
-      // Show the stored values again, not the change that failed.
-      this._render();
-      return false;
-    }
-    if (okText) this._toast(okText);
-    void this._live.refresh();
-    return true;
   }
 
   private _toast(text: string): void {
@@ -223,7 +235,7 @@ export class HomeKeeperMediaTab extends HTMLElement {
       can: accessOf(this._lib),
       currency: this._hass?.config?.currency ?? 'USD',
       ui: this._ui,
-      listPath: this._page.listPath,
+      listPath: this._listPath,
       areaName: (id) => this._hass?.areas?.[id]?.name ?? id,
       todoName: (id) => String(this._hass?.states?.[id]?.attributes.friendly_name ?? id),
     };
@@ -242,8 +254,8 @@ export class HomeKeeperMediaTab extends HTMLElement {
       case 'settings':
         return renderSettings(ctx);
       case 'import': {
-        const list = renderItems({ ...ctx, route: parseRoute(this._page.listPath) });
-        return ctx.can.edit ? list + renderImport(ctx) : list;
+        const list = renderItems({ ...ctx, route: parseRoute(this._listPath) });
+        return ctx.can.edit ? `<div inert>${list}</div>${renderImport(ctx)}` : list;
       }
       default:
         return renderItems(ctx);
@@ -267,7 +279,15 @@ export class HomeKeeperMediaTab extends HTMLElement {
     const chip = bar?.querySelector<HTMLElement>('.on');
     if (moved && bar && chip) bar.scrollLeft = chip.offsetLeft - bar.offsetLeft - (bar.clientWidth - chip.offsetWidth) / 2;
     wireMarkdown(this._main);
-    wirePosters(this._main, this._api!, () => this._render());
+    this._signer.wire(this._main, this._api!, () => this._render());
+    // The button that opened the import is behind it now.
+    if (moved && this._route.view === 'import') this._focus('import-pick');
+  }
+
+  /** Only the top layer gets the keyboard and the pointer. */
+  private _setLayers(): void {
+    this._main.toggleAttribute('inert', Boolean(this._flow.dialog || this._confirmHandle));
+    this._dlg.toggleAttribute('inert', Boolean(this._confirmHandle));
   }
 
   /** Draw the open dialog with the values that the user typed. */
@@ -276,9 +296,9 @@ export class HomeKeeperMediaTab extends HTMLElement {
     const areas = Object.values(this._hass?.areas ?? {})
       .map((area): Option => [area.area_id, area.name])
       .sort((a, b) => a[1].localeCompare(b[1]));
-    const html = this._dialog && ctx ? renderDialog(ctx, this._dialog, areas) : '';
-    if (!html) this._dialog = null;
-    renderKeepFocus(this._root, this._dlg, html);
+    const { dialog } = this._flow;
+    renderKeepFocus(this._root, this._dlg, dialog && ctx ? renderDialog(ctx, dialog, areas) : '');
+    this._setLayers();
   }
 
   private get _form(): HTMLFormElement | null {
@@ -286,35 +306,17 @@ export class HomeKeeperMediaTab extends HTMLElement {
   }
 
   private _openDialog(dialog: Dialog): void {
-    this._opener = (this._root.activeElement as HTMLElement | null)?.dataset.k ?? '';
-    this._dialogId += 1;
-    this._dialog = dialogs.openDialog(this._dialogId, dialog);
-    this._renderDialog();
-    if (!this._dialog || !this._form) return;
-    this._dialog = dialogs.started(this._dialog, readForm(this._form));
+    const opener = (this._root.activeElement as HTMLElement | null)?.dataset.k ?? '';
+    if (!this._flow.open(dialog)) return;
+    this._opener = opener;
     const first = '.hkm-dlg-body :is(input:not([type=checkbox]), select, textarea):not(:disabled)';
-    (this._form.querySelector<HTMLElement>(first) ?? this._form.querySelector<HTMLElement>('[data-k="d-submit"]'))?.focus();
-  }
-
-  /** Keep what the user typed, do a step of the dialog, and draw it again. */
-  private _stepDialog(step: (state: DialogState) => DialogState | null): void {
-    if (!this._dialog) return;
-    this._dialog = step(this._form ? dialogs.typed(this._dialog, readForm(this._form)) : this._dialog);
-    this._renderDialog();
-  }
-
-  private _closeDialog(): void {
-    this._dialog = null;
-    this._renderDialog();
-    this._focus(this._opener);
+    (this._form!.querySelector<HTMLElement>(first) ?? this._form!.querySelector<HTMLElement>('[data-k="d-submit"]'))?.focus();
   }
 
   /** Close the dialog after Escape or a tap outside. Ask first if the user typed something. */
   private _leaveDialog(): void {
-    if (!this._dialog || !this._form) return;
-    this._dialog = dialogs.typed(this._dialog, readForm(this._form));
-    if (dialogs.isDirty(this._dialog)) this._confirm(confirms.discardForm(), () => this._closeDialog());
-    else this._closeDialog();
+    if (this._flow.isDirty()) this._confirm(confirms.discardForm(), () => this._flow.close());
+    else this._flow.close();
   }
 
   /** Give the keyboard to the control with the key *k*. */
@@ -337,19 +339,14 @@ export class HomeKeeperMediaTab extends HTMLElement {
         void run();
       },
     });
+    this._setLayers();
   }
 
   private _closeConfirm(back: boolean, key = ''): void {
     this._confirmHandle?.close();
     this._confirmHandle = null;
+    this._setLayers();
     if (back) this._focus(key);
-  }
-
-  /** Run a command that deletes the record of this page. If it works, go to *path*. */
-  private async _runThen(command: string, fields: Fields, path: string): Promise<void> {
-    const from = this._route;
-    // The user can go to another page during the call.
-    if ((await this._run(command, fields)) && samePage(from, this._route)) this._go(path, true);
   }
 
   // ── Events ─────────────────────────────────────────────────────────────────
@@ -374,9 +371,14 @@ export class HomeKeeperMediaTab extends HTMLElement {
       // Enter in the search of a dialog starts the search, not the dialog.
       ev.preventDefault();
       void this._act(el.dataset.enter, el);
-    } else if (ev.key === 'Escape' && (this._dialog || this._route.view === 'import')) {
+      return;
+    }
+    const modal = this._root.querySelector<HTMLElement>('.hkm-dialog');
+    if (!modal) return;
+    if (ev.key === 'Tab') holdFocus(modal, ev);
+    else if (ev.key === 'Escape') {
       ev.stopPropagation();
-      if (this._dialog) this._leaveDialog();
+      if (this._flow.dialog) this._leaveDialog();
       else this._closeImport();
     }
   }
@@ -385,8 +387,12 @@ export class HomeKeeperMediaTab extends HTMLElement {
     const el = ev.target as HTMLInputElement;
     if (el.dataset?.input === 'q') this._search(el.value);
     if (el.dataset?.input === 'dialog-title') {
-      const fresh = this._dlg.querySelector<HTMLFieldSetElement>('[data-k="d-fresh"]');
-      if (fresh && this._lib) fresh.hidden = fresh.disabled = !isNewTitle(this._lib.items, el.value);
+      this._flow.retitle();
+      const ctx = this._ctx()!;
+      const { values } = this._flow.dialog!;
+      const fresh = this._dlg.querySelector<HTMLFieldSetElement>('[data-k="d-fresh"]')!;
+      fresh.hidden = fresh.disabled = !matchTitle(ctx.lib.items, values).fresh;
+      this._dlg.querySelector<HTMLElement>('[data-k="d-same"]')!.innerHTML = sameTitle(ctx, values);
     }
   }
 
@@ -395,44 +401,52 @@ export class HomeKeeperMediaTab extends HTMLElement {
     const value = el.type === 'checkbox' ? el.checked : el.value;
     const key = el.dataset?.key ?? '';
     const id = el.dataset?.id ?? '';
+    // The browser says what is wrong at a field with no correct number. Nothing goes out.
+    const isNumber = el.type === 'number';
+    if (isNumber && !el.reportValidity()) return;
+    const number = isNumber ? (readNumber(value) ?? null) : null;
     switch (el.dataset?.chg) {
       case 'filter':
         this._setFilter(key, String(value));
         return;
       case 'dialog':
-        this._stepDialog((state) => state);
+        this._flow.step();
         return;
       case 'status-person':
         this._ui.statusPerson = String(value) || null;
         this._render();
         return;
       case 'status-field':
-        await this._setStatus({ [key]: key === 'times' ? (numberOrNull(value) ?? 0) : String(value) || null });
+        await this._setStatus({ [key]: isNumber ? (number ?? 0) : String(value) || null });
         return;
       case 'poster-file':
         this._pickedPoster(el);
         return;
       case 'wish-buy': {
         const wish = this._idx?.item.get(id)?.wishlist;
-        if (wish) await this._run('add_to_wishlist', { item_id: id, person_id: wish.person_id, buy: value });
+        if (wish) await this._flow.run('add_to_wishlist', { item_id: id, person_id: wish.person_id, buy: value });
         return;
       }
       case 'person': {
-        const field = key === 'yearly_goal' ? numberOrNull(value) : key === 'wishlist_todo' ? value || null : value;
-        await this._run('set_person_settings', { person_id: id, [key]: field }, t('settings.saved'));
+        const field = isNumber ? number : key === 'wishlist_todo' ? value || null : value;
+        await this._flow.run('set_person_settings', { person_id: id, [key]: field }, t('settings.saved'));
         return;
       }
-      case 'import-file':
-        await this._readImport(el);
+      case 'import-file': {
+        const file = el.files?.[0];
+        el.value = '';
+        // The user can leave the import while the file chooser is open.
+        if (file && this._route.view === 'import') await this._flow.readImport(file);
         return;
+      }
     }
   }
 
   private _onSubmit(ev: SubmitEvent): void {
     ev.preventDefault();
     const form = ev.target as HTMLFormElement;
-    if (form.dataset.form === 'notes') void this._saveNotes(form);
-    else void this._submitDialog(form);
+    if (form.dataset.form !== 'notes') void this._flow.submit();
+    else if (this._route.id) void this._flow.saveNotes(this._route.id, String(readForm(form).text));
   }
 
   private _item(): Item | undefined {
@@ -451,7 +465,7 @@ export class HomeKeeperMediaTab extends HTMLElement {
         this._go(el.dataset.path!, el.dataset.replace === '1');
         return;
       case 'back':
-        this._go(this._page.listPath, true);
+        this._go(this._listPath, true);
         return;
       case 'filter':
         this._setFilter(el.dataset.key!, value);
@@ -475,24 +489,27 @@ export class HomeKeeperMediaTab extends HTMLElement {
         return;
       case 'delete-item':
         if (item) {
-          const after = this._page.listPath;
-          this._confirm(confirms.deleteItem(lib, item), () => this._runThen('delete_item', { item_id: item.id }, after));
+          const after = this._listPath;
+          this._confirm(confirms.deleteItem(lib, item), () => this._flow.runThen('delete_item', { item_id: item.id }, after));
         }
         return;
       case 'link-item':
         if (item) this._openDialog({ kind: 'link', id: item.id });
         return;
       case 'refresh-item':
-        if (item) await this._run('refresh_item', { item_id: item.id }, t('lookup.refreshed'));
+        if (item) await this._flow.run('refresh_item', { item_id: item.id }, t('lookup.refreshed'));
         return;
       case 'unlink-item':
-        if (item) this._confirm(confirms.unlinkItem(item), () => this._run('unlink_item', { item_id: item.id }));
+        if (item) this._confirm(confirms.unlinkItem(item), () => this._flow.run('unlink_item', { item_id: item.id }));
         return;
       case 'pick-poster':
-        this._main.querySelector<HTMLInputElement>('[data-k="poster-file"]')?.click();
+        if (item) {
+          this._posterItem = item.id;
+          this._root.querySelector<HTMLInputElement>('[data-k="poster-file"]')!.click();
+        }
         return;
       case 'remove-poster':
-        if (item) this._confirm(confirms.removePoster(item), () => this._run('remove_poster', { item_id: item.id }));
+        if (item) this._confirm(confirms.removePoster(item), () => this._flow.run('remove_poster', { item_id: item.id }));
         return;
 
       case 'set-status':
@@ -505,7 +522,7 @@ export class HomeKeeperMediaTab extends HTMLElement {
       case 'clear-status': {
         const person = idx.person.get(this._statusPerson() ?? '');
         if (item && person) {
-          this._confirm(confirms.clearStatus(item, person), () => this._run('clear_status', { item_id: item.id, person_id: person.id }));
+          this._confirm(confirms.clearStatus(item, person), () => this._flow.run('clear_status', { item_id: item.id, person_id: person.id }));
         }
         return;
       }
@@ -537,7 +554,7 @@ export class HomeKeeperMediaTab extends HTMLElement {
         return;
       case 'delete-copy': {
         const copy = idx.copy.get(id);
-        if (copy) this._confirm(confirms.deleteCopy(idx, copy), () => this._run('delete_copy', { copy_id: id }));
+        if (copy) this._confirm(confirms.deleteCopy(idx, copy), () => this._flow.run('delete_copy', { copy_id: id }));
         return;
       }
 
@@ -551,14 +568,14 @@ export class HomeKeeperMediaTab extends HTMLElement {
         this._openDialog({ kind: 'loan', id });
         return;
       case 'return-loan':
-        await this._run('return_loan', { loan_id: id }, t('loan.returned_toast'));
+        await this._flow.run('return_loan', { loan_id: id }, t('loan.returned_toast'));
         return;
       case 'reopen-loan':
-        await this._run('update_loan', { loan_id: id, returned: null }, t('loan.reopened_toast'));
+        await this._flow.run('update_loan', { loan_id: id, returned: null }, t('loan.reopened_toast'));
         return;
       case 'delete-loan': {
         const loan = idx.loan.get(id);
-        if (loan) this._confirm(confirms.deleteLoan(loan), () => this._run('delete_loan', { loan_id: id }));
+        if (loan) this._confirm(confirms.deleteLoan(loan), () => this._flow.run('delete_loan', { loan_id: id }));
         return;
       }
 
@@ -573,7 +590,7 @@ export class HomeKeeperMediaTab extends HTMLElement {
         return;
       case 'wish-remove': {
         const wished = idx.item.get(id);
-        if (wished) this._confirm(confirms.removeWish(wished), () => this._run('remove_from_wishlist', { item_id: id }));
+        if (wished) this._confirm(confirms.removeWish(wished), () => this._flow.run('remove_from_wishlist', { item_id: id }));
         return;
       }
 
@@ -585,7 +602,7 @@ export class HomeKeeperMediaTab extends HTMLElement {
         return;
       case 'delete-room': {
         const room = idx.room.get(id);
-        if (room) this._confirm(confirms.deleteRoom(lib, idx, room), () => this._runThen('delete_room', { room_id: id, force: true }, '/shelves'));
+        if (room) this._confirm(confirms.deleteRoom(lib, idx, room), () => this._flow.runThen('delete_room', { room_id: id, force: true }, '/shelves'));
         return;
       }
       case 'add-bookcase':
@@ -598,7 +615,7 @@ export class HomeKeeperMediaTab extends HTMLElement {
       }
       case 'delete-bookcase': {
         const bookcase = idx.bookcase.get(id);
-        if (bookcase) this._confirm(confirms.deleteBookcase(lib, idx, bookcase), () => this._run('delete_bookcase', { bookcase_id: id, force: true }));
+        if (bookcase) this._confirm(confirms.deleteBookcase(lib, idx, bookcase), () => this._flow.run('delete_bookcase', { bookcase_id: id, force: true }));
         return;
       }
       case 'add-shelf':
@@ -611,12 +628,12 @@ export class HomeKeeperMediaTab extends HTMLElement {
       }
       case 'delete-shelf': {
         const shelf = idx.shelf.get(id);
-        if (shelf) this._confirm(confirms.deleteShelf(idx, shelf), () => this._run('delete_shelf', { shelf_id: id, force: true }));
+        if (shelf) this._confirm(confirms.deleteShelf(idx, shelf), () => this._flow.run('delete_shelf', { shelf_id: id, force: true }));
         return;
       }
 
       case 'dialog-close':
-        this._closeDialog();
+        this._flow.close();
         return;
       case 'dialog-leave':
       case 'dialog-scrim':
@@ -626,11 +643,11 @@ export class HomeKeeperMediaTab extends HTMLElement {
         await this._lookup();
         return;
       case 'lookup-pick':
-        this._stepDialog((state) => dialogs.pick(state, value));
+        this._flow.step((state) => pick(state, value));
         this._focus('d-submit');
         return;
       case 'lookup-unpick':
-        this._stepDialog((state) => dialogs.pick(state, null));
+        this._flow.step((state) => pick(state, null));
         this._focus('d-query');
         return;
 
@@ -638,11 +655,11 @@ export class HomeKeeperMediaTab extends HTMLElement {
         await this._export();
         return;
       case 'import-pick':
-        this._main.querySelector<HTMLInputElement>('[data-k="import-file"]')?.click();
+        this._root.querySelector<HTMLInputElement>('[data-k="import-file"]')!.click();
         return;
       case 'import-run': {
         const { reply } = this._ui.import;
-        if (reply) this._confirm(confirms.importFile(reply), () => this._runImport());
+        if (reply) this._confirm(confirms.importFile(reply), () => this._flow.runImport());
         return;
       }
       case 'import-close':
@@ -661,34 +678,16 @@ export class HomeKeeperMediaTab extends HTMLElement {
   private async _setStatus(fields: Fields): Promise<boolean> {
     const item = this._item();
     const person = this._statusPerson();
-    return item && person ? this._run('set_status', { item_id: item.id, person_id: person, ...fields }) : false;
-  }
-
-  private async _saveNotes(form: HTMLFormElement): Promise<void> {
-    const item = this._item();
-    const me = this._lib?.me.person_id;
-    if (!item) return;
-    const text = String(readForm(form).text);
-    const saved =
-      this._ui.notesTab === 'shared' || !me
-        ? await this._run('update_item', { item_id: item.id, notes: text })
-        : await this._run('set_status', {
-            item_id: item.id,
-            person_id: me,
-            private_notes: text,
-            // A note on a new item is not a wish to see it.
-            ...(rowOf(item, me) ? {} : { status: null }),
-          });
-    // If the save fails, the text stays in the editor.
-    if (saved) this._ui.editNotes = false;
-    this._render();
+    return item && person ? this._flow.run('set_status', { item_id: item.id, person_id: person, ...fields }) : false;
   }
 
   private _pickedPoster(input: HTMLInputElement): void {
-    const item = this._item();
     const file = input.files?.[0];
-    if (!item || !file) return;
+    // The user can go to another item while the file chooser is open.
+    const item = this._idx?.item.get(this._posterItem || (this._route.id ?? ''));
+    this._posterItem = '';
     input.value = '';
+    if (!item || !file) return;
     const send = (): Promise<void> => this._uploadPoster(item.id, file);
     // The new picture deletes the old one of the user. A poster of the lookup can come back.
     if (item.poster_source === 'own') this._confirm(confirms.replacePoster(item), send);
@@ -708,93 +707,14 @@ export class HomeKeeperMediaTab extends HTMLElement {
   // ── Dialogs ────────────────────────────────────────────────────────────────
 
   private async _lookup(): Promise<void> {
-    if (!this._dialog || !this._form) return;
-    const values = readForm(this._form);
-    const query = String(values.query ?? '').trim();
-    if (!query) return;
-    this._stepDialog(dialogs.startSearch);
-    const { id, search } = this._dialog;
-    let reply: Parameters<typeof dialogs.searchReply>[3];
-    try {
-      reply = { results: await this._api!.lookup(query, numberOrNull(values.query_year)) };
-    } catch (err) {
-      reply = { error: await this._api!.errorText(err) };
-    }
-    if (this._dialog?.id === id) this._stepDialog((state) => dialogs.searchReply(state, id, search, reply));
-  }
-
-  private async _submitDialog(form: HTMLFormElement): Promise<void> {
-    if (!this._dialog || this._dialog.busy) return;
-    const state = { ...this._dialog, values: readForm(form) };
-    this._stepDialog(dialogs.startSend);
-    try {
-      const api = this._api!;
-      const after = await sendForm(state, this._lib!, (command, fields) => api.call(command, fields), (n) => t('dialog.shelf_default', { n }));
-      // The user can close this dialog and open another one during the call.
-      if (this._dialog?.id === state.id) {
-        this._closeDialog();
-        if (after) this._go(after);
-      }
-    } catch (err) {
-      const error = await this._api!.errorText(err);
-      if (this._dialog?.id === state.id) this._stepDialog((now) => dialogs.sendFailed(now, state.id, error));
-      else this._toast(error);
-    }
-    // A command before an error can have changed the data.
-    void this._live.refresh();
+    const year = this._form?.querySelector<HTMLInputElement>('[name="query_year"]');
+    if (!year || year.reportValidity()) await this._flow.search();
   }
 
   // ── Import and export ──────────────────────────────────────────────────────
 
   private _closeImport(): void {
-    this._go(this._page.listPath, true);
-  }
-
-  private async _readImport(input: HTMLInputElement): Promise<void> {
-    const file = input.files?.[0];
-    if (!file) return;
-    input.value = '';
-    const state: ImportState = { ...freshImport(), fileName: file.name };
-    this._ui.import = state;
-    try {
-      if (file.size > MAX_IMPORT_BYTES) throw new Error('size');
-      state.document = JSON.parse(await file.text());
-      if (!state.document || typeof state.document !== 'object' || Array.isArray(state.document)) throw new Error('form');
-    } catch {
-      state.error = t('import.bad_file');
-      this._render();
-      return;
-    }
-    await this._dryRun(state);
-  }
-
-  /** Check the file. This changes nothing. */
-  private async _dryRun(state: ImportState): Promise<void> {
-    state.busy = true;
-    this._render();
-    try {
-      state.reply = await this._api!.importData(state.document, true);
-    } catch (err) {
-      state.error = await this._api!.errorText(err);
-    }
-    state.busy = false;
-    this._render();
-  }
-
-  private async _runImport(): Promise<void> {
-    const state = this._ui.import;
-    if (state.busy) return;
-    state.busy = true;
-    this._render();
-    try {
-      state.reply = await this._api!.importData(state.document, false);
-      state.done = true;
-      void this._live.refresh();
-    } catch (err) {
-      state.error = await this._api!.errorText(err);
-    }
-    state.busy = false;
-    this._render();
+    this._go(this._listPath, true);
   }
 
   private async _export(): Promise<void> {

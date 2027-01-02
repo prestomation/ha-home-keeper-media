@@ -315,7 +315,9 @@ def test_the_comments_come_from_the_script() -> None:
     assert "--comments" in collect
     assert '--prerelease "$PRERELEASE"' in collect
     assert 'SITE="https://${OWNER,,}.github.io/${REPO}/"' in collect
-    assert 'DOCS_BASE="${SITE}next/"' in collect
+    # Nothing publishes a site for a beta, so its links go to the files at the tag.
+    assert 'then DOCS_BASE="$SERVER/$OWNER/$REPO/blob/v$VERSION/"; else' in collect
+    assert "next/" not in collect
     # The bodies go through a file, so no output size limit applies.
     assert "> /tmp/comments.json" in collect
     assert "issues=" not in collect

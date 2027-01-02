@@ -1,7 +1,7 @@
 import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import * as d from '../src/dialog.ts';
-import { copyFields, isNewTitle, itemFields, loanFields, sendForm } from '../src/forms.ts';
+import { copyFields, FieldError, itemFields, loanFields, matchTitle, NEW_ITEM, sendForm } from '../src/forms.ts';
 import { normalizeState } from '../src/utils.ts';
 import { ALEX, state } from './fixture.js';
 
@@ -74,7 +74,7 @@ describe('a form with an error', () => {
             linked = fields.item_id;
             return {};
           };
-          const run = sendForm({ ...base, values: { title: name, kind: 'movie', person_id: ALEX } }, lib, call, shelfName);
+          const run = sendForm({ ...base, values: { title: name, item_id: name === 'The Glass Harbor' ? 'i-harbor' : '', kind: 'movie', person_id: ALEX } }, lib, call, shelfName);
           await run.catch(() => undefined);
           if (!fails) expect(linked === 'i-harbor' ? 'The Glass Harbor' : items.get(linked)).toBe(name);
         }
@@ -138,7 +138,7 @@ describe('the commands of a form', () => {
   });
 
   it('lends, borrows and edits a loan', async () => {
-    const values = { copy_id: 'c', person_id: ALEX, title: 'Paper Comet', party: ' Kim ', started: '2026-05-06', due: '', note: '', format: '' };
+    const values = { copy_id: 'c', person_id: ALEX, title: 'Paper Comet', item_id: 'i-wish', party: ' Kim ', started: '2026-05-06', due: '', note: '', format: '' };
     expect((await sent({ kind: 'lend', copyId: null }, values))[1]).toEqual([['lend_copy', { copy_id: 'c', party: 'Kim', started: '2026-05-06', due: null, note: '' }]]);
     expect((await sent({ kind: 'borrow' }, values))[1]).toEqual([['borrow_item', { item_id: 'i-wish', person_id: ALEX, party: 'Kim', started: '2026-05-06', due: null, note: '', format: null }]]);
     expect((await sent({ kind: 'loan', id: 'l' }, values, { ...values, due: '2026-06-01' }))[1]).toEqual([['update_loan', { loan_id: 'l', due: '2026-06-01' }]]);
@@ -149,11 +149,35 @@ describe('the commands of a form', () => {
   it('adds and edits a place, and opens a new room', async () => {
     const values = { name: ' Den ', note: 'Oak', area_id: '', shelves: '' };
     expect(await sent({ kind: 'room', id: null }, values)).toEqual(['/shelves/new', [['add_room', { name: 'Den', area_id: null }]]]);
-    expect(await sent({ kind: 'room', id: 'r' }, { ...values, area_id: 'a' })).toEqual(['', [['update_room', { room_id: 'r', name: 'Den', area_id: 'a' }]]]);
-    expect((await sent({ kind: 'bookcase', roomId: 'r', id: 'b' }, values))[1]).toEqual([['update_bookcase', { bookcase_id: 'b', name: 'Den', note: 'Oak' }]]);
     expect((await sent({ kind: 'bookcase', roomId: 'r', id: null }, values))[1]).toEqual([['add_bookcase', { room_id: 'r', name: 'Den', note: 'Oak' }]]);
     expect((await sent({ kind: 'shelf', bookcaseId: 'b', id: null }, values))[1]).toEqual([['add_shelf', { bookcase_id: 'b', name: 'Den' }]]);
-    expect((await sent({ kind: 'shelf', bookcaseId: 'b', id: 's' }, values))[1]).toEqual([['update_shelf', { shelf_id: 's', name: 'Den' }]]);
+  });
+
+  it('sends only the changed fields of a place', async () => {
+    const places = [
+      [{ kind: 'room', id: 'p' }, 'update_room', 'room_id', { name: 'Den', area_id: 'a' }, { name: ' Loft ', area_id: '' }, { name: 'Loft', area_id: null }],
+      [{ kind: 'bookcase', roomId: 'r', id: 'p' }, 'update_bookcase', 'bookcase_id', { name: 'Den', note: 'Oak' }, { name: 'Loft', note: '' }, { name: 'Loft', note: '' }],
+      [{ kind: 'shelf', bookcaseId: 'b', id: 'p' }, 'update_shelf', 'shelf_id', { name: 'Top' }, { name: 'Low' }, { name: 'Low' }],
+    ];
+    const pairs = places.flatMap((row) => [[], ['name'], Object.keys(row[3]).slice(1), Object.keys(row[3])].map((names) => [row, names]));
+    for (const [[dialog, command, key, old, typed, fields], names] of pairs) {
+      const only = (from) => Object.fromEntries(names.map((name) => [name, from[name]]));
+      const expected = names.length ? [[command, { [key]: 'p', ...only(fields) }]] : [];
+      expect(await sent(dialog, old, { ...old, ...only(typed) })).toEqual(['', expected]);
+    }
+  });
+
+  it('takes an item off the wishlist only from the button for that', async () => {
+    const copy = { kind: 'copy', itemId: 'i', id: null };
+    expect((await sent({ ...copy, wished: true }, { format: 'dvd' }))[1]).toEqual([['add_copy', { item_id: 'i', format: 'dvd', off_wishlist: true }]]);
+    expect((await sent(copy, { format: 'dvd' }))[1][0][1].off_wishlist).toBeUndefined();
+  });
+
+  it('sends nothing for an edit of a copy with no change', async () => {
+    const copy = { kind: 'copy', itemId: 'i', id: 'c' };
+    expect((await sent(copy, { format: 'digital', note: '' }))[1]).toEqual([]);
+    // The shelf of the old format can still be in the form.
+    expect((await sent(copy, { format: 'digital', shelf_id: '' }, { format: 'digital', shelf_id: 's' }))[1]).toEqual([['update_copy', { copy_id: 'c', shelf_id: null }]]);
   });
 
   it('puts each field in its form', () => {
@@ -162,6 +186,121 @@ describe('the commands of a form', () => {
     });
     expect(copyFields({}, ['note'])).toEqual({ note: '' });
     expect(loanFields({}, ['returned', 'party'])).toEqual({ returned: null, party: '' });
-    expect([isNewTitle(lib.items, ' '), isNewTitle(lib.items, 'paper comet'), isNewTitle(lib.items, 'Dusk')]).toEqual([false, false, true]);
+  });
+});
+
+describe('a field that the user must correct', () => {
+  /** What the form sent, and its error. */
+  async function refusal(dialog, values, initial = {}) {
+    const calls = [];
+    const call = async (...args) => {
+      calls.push(args);
+      return { item: { id: 'x' }, bookcase: { id: 'x' } };
+    };
+    const error = await sendForm(form(dialog, initial, values), lib, call, shelfName).then(() => null, (err) => err);
+    if (error) {
+      expect(error).toBeInstanceOf(FieldError);
+      expect(calls).toEqual([]);
+    }
+    return error && [error.field, error.key, error.message === error.key];
+  }
+
+  const NUMBERS = [
+    [{ kind: 'copy', itemId: 'i-harbor', id: 'c-harbor' }, 'price'],
+    [{ kind: 'copy', itemId: 'i-harbor', id: null }, 'value'],
+    [{ kind: 'item', id: 'i-harbor' }, 'year'],
+    [{ kind: 'item', id: 'i-harbor' }, 'runtime'],
+    [{ kind: 'item', id: null }, 'year'],
+    [{ kind: 'bookcase', roomId: 'r-living', id: null }, 'shelves'],
+  ];
+
+  it.each(NUMBERS)('sends nothing for a wrong number in %o %s', async (dialog, name) => {
+    for (const text of ['1,234.50', '$15', '12 EUR', '1.234,50', 'x']) {
+      expect(await refusal(dialog, { kind: 'movie', [name]: text })).toEqual([name, 'dialog.bad_number', true]);
+    }
+    expect(await refusal(dialog, { kind: 'movie', [name]: ' ' })).toBeNull();
+    expect(await refusal(dialog, { kind: 'movie', [name]: '2' })).toBeNull();
+  });
+
+  it('never deletes a price because of its text', async () => {
+    const text = fc.oneof(fc.string(), fc.stringMatching(/^[$€]? ?\d{1,4}([.,' ]\d{1,3}){0,3}( EUR)?$/), fc.float().map(String));
+    await fc.assert(
+      fc.asyncProperty(text, async (price) => {
+        const calls = [];
+        const edit = form({ kind: 'copy', itemId: 'i', id: 'c' }, { price: 'old' }, { price });
+        const error = await sendForm(edit, lib, async (...args) => calls.push(args), shelfName).then(() => null, (err) => err);
+        if (!price.trim()) expect(calls).toEqual([['update_copy', { copy_id: 'c', price: null }]]);
+        else if (error) expect([error.field, calls]).toEqual(['price', []]);
+        else expect(Number.isFinite(calls[0][1].price)).toBe(true);
+      }),
+    );
+  });
+
+  it('needs a choice for each record', async () => {
+    const empty = { person_id: '', copy_id: '', shelf_id: '', title: 'Dusk', 'copy:a': true };
+    for (const [dialog, name] of [
+      [{ kind: 'lend', copyId: null }, 'copy_id'],
+      [{ kind: 'set-shelf' }, 'shelf_id'],
+      [{ kind: 'borrow' }, 'person_id'],
+      [{ kind: 'wish', id: null }, 'person_id'],
+      [{ kind: 'wish', id: 'i-harbor' }, 'person_id'],
+    ]) expect(await refusal(dialog, empty)).toEqual([name, 'common.choose', true]);
+  });
+});
+
+describe('a title that is there', () => {
+  const twins = normalizeState(state());
+  twins.items.push({ ...twins.items[4], id: 'i-remake', year: 2024 });
+  const match = (title, item_id, from = twins) => {
+    const { same, choice, fresh } = matchTitle(from.items, { title, item_id });
+    return [same.map((item) => item.id), choice, fresh];
+  };
+
+  it('is the choice of the user', () => {
+    const both = ['i-borrowed', 'i-remake'];
+    expect(match(' winter signal ')).toEqual([both, '', false]);
+    expect(match('Winter Signal', 'i-remake')).toEqual([both, 'i-remake', false]);
+    expect(match('Winter Signal', NEW_ITEM)).toEqual([both, NEW_ITEM, true]);
+    // Another item is never the choice without the user.
+    expect(match('Winter Signal', 'i-harbor')).toEqual([both, '', false]);
+    expect(match('Winter Signal', 'i-remake', lib)).toEqual([['i-borrowed'], '', false]);
+    expect(match('Winter Signal', '', lib)).toEqual([['i-borrowed'], 'i-borrowed', false]);
+    expect(match('Dusk')).toEqual([[], '', true]);
+    expect(match(' ')).toEqual([[], '', false]);
+  });
+
+  it('adds no third item without the user', async () => {
+    const send = async (item_id, from = twins) => {
+      const calls = [];
+      const call = async (command, fields) => { calls.push([command, fields.item_id ?? fields.title]); return { item: { id: 'n' } }; };
+      const values = { title: 'Winter Signal', item_id, kind: 'movie', person_id: ALEX };
+      const state1 = form({ kind: 'wish', id: null }, {}, values);
+      await sendForm(state1, from, call, shelfName).catch((err) => calls.push([err.field, err.key]));
+      return calls;
+    };
+    expect(await send('')).toEqual([['item_id', 'common.choose']]);
+    expect(await send('i-gone')).toEqual([['item_id', 'common.choose']]);
+    expect(await send('i-remake')).toEqual([['add_to_wishlist', 'i-remake']]);
+    expect(await send(NEW_ITEM)).toEqual([['add_item', 'Winter Signal'], ['add_to_wishlist', 'n']]);
+    // The item came after the user typed the title.
+    expect(await send('', lib)).toEqual([['item_id', 'common.choose']]);
+  });
+
+  it('links the item that an earlier try added', async () => {
+    const now = { ...lib, items: [...lib.items, { ...lib.items[0], id: 'n', title: 'Dusk' }] };
+    const calls = [];
+    let fails = true;
+    const call = async (command, fields) => {
+      calls.push([command, fields.item_id]);
+      if (command === 'add_item') return { item: { id: 'n' } };
+      if (fails) throw new Error('no');
+      return {};
+    };
+    const state1 = form({ kind: 'wish', id: null }, {}, { title: 'Dusk', kind: 'movie', person_id: ALEX });
+    await expect(sendForm(state1, lib, call, shelfName)).rejects.toThrow('no');
+    fails = false;
+    await sendForm(state1, now, call, shelfName);
+    expect(calls.map(([command]) => command)).toEqual(['add_item', 'add_to_wishlist', 'add_to_wishlist']);
+    expect(calls[2][1]).toBe('n');
   });
 });

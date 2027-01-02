@@ -622,6 +622,10 @@
         "note": {
           "name": "Note",
           "description": "Une courte note."
+        },
+        "off_wishlist": {
+          "name": "Retirer de la liste de souhaits",
+          "description": "Retire le média de la liste de souhaits, même s'il avait déjà un exemplaire."
         }
       }
     },

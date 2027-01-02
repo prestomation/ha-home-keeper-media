@@ -5,27 +5,34 @@
 
 import { resultKey, type DialogState } from './dialog';
 import type { Values } from './dom';
-import { isNewTitle } from './forms';
+import { matchTitle, NEW_ITEM } from './forms';
 import { t } from './i18n';
-import { button, formatLabel, ICONS, options, peopleChoices, shelfChoices, tx, type Option } from './markup';
+import { button, byline, formatLabel, ICONS, kindLabel, numberInput, options, peopleChoices, shelfChoices, tx, type Option } from './markup';
 import { lookupHint } from './tab-lists';
 import type { ViewCtx } from './tab-types';
 import { tmdbNotice } from './tmdb';
-import type { Copy, Item, Kind, Limits, LookupResult } from './types';
+import type { Copy, Item, Kind, LookupResult, TextLimits } from './types';
 import { escapeHTML, formatsFor, kindsOf, locationLabel, usedLabels } from './utils';
 
 // ── Fields ───────────────────────────────────────────────────────────────────
 
+/** What is wrong at a field. */
+const problemNote = (text: string): string => `<span class="hkm-problem" role="alert">${escapeHTML(text)}</span>`;
+
 /** Makes the fields of 1 form. Each one shows the typed value, or else its first value. */
 class Form {
-  constructor(private readonly values: Values) {}
+  constructor(
+    private readonly values: Values,
+    private readonly problem: DialogState['problem'] = null,
+  ) {}
 
   value(name: string, first: unknown = ''): string {
     return String(this.values[name] ?? first ?? '');
   }
 
   private wrap(name: string, label: string, input: string, cls: string): string {
-    return `<label class="hkm-field ${cls}" data-field="${name}">${escapeHTML(label)}${input}</label>`;
+    const note = this.problem?.field === name ? problemNote(this.problem.text) : '';
+    return `<label class="hkm-field ${cls}${note && ' bad'}" data-field="${name}">${escapeHTML(label)}${input}${note}</label>`;
   }
 
   text(name: string, label: string, first: unknown = '', attrs = '', cls = ''): string {
@@ -41,6 +48,19 @@ class Form {
     return this.wrap(name, label, `<select name="${name}" data-k="d-${name}"${live ? ' data-chg="dialog"' : ''}>${options(items, this.value(name, first))}</select>`, cls);
   }
 
+  /**
+   * A select for a record. If the chosen record is gone, the choice is empty and the user
+   * must select. The browser would take the first one.
+   */
+  record(name: string, label: string, items: Option[], first: unknown = '', cls = 'wide'): string {
+    const value = this.value(name, first);
+    if (items.some(([id]) => id === value)) return this.select(name, label, items, first, cls);
+    const own = items.some(([id]) => !id);
+    const rows = own ? options(items, '') : options([['', t('common.choose')], ...items], '');
+    const note = value && this.problem?.field !== name ? problemNote(t('dialog.choice_gone')) : '';
+    return this.wrap(name, label, `<select name="${name}" data-k="d-${name}"${own ? '' : ' required'}>${rows}</select>${note}`, cls);
+  }
+
   check(name: string, label: string, first: boolean, hint = '', live = false): string {
     const on = this.values[name] ?? first;
     // A name can have the id of a copy in it.
@@ -50,7 +70,7 @@ class Form {
 }
 
 /** The longest text of a field, from the backend. */
-const max = (ctx: ViewCtx, type: keyof Limits): string => `maxlength="${ctx.lib.limits[type]}"`;
+const max = (ctx: ViewCtx, type: keyof TextLimits): string => `maxlength="${ctx.lib.limits[type]}"`;
 const DATE = 'type="date"';
 
 const shelfOptions = (ctx: ViewCtx): Option[] => [['', t('common.no_shelf')], ...shelfChoices(ctx.lib)];
@@ -92,7 +112,7 @@ function lookupBox(ctx: ViewCtx, state: DialogState, f: Form, query = '', year: 
     ?.map((result) => resultCard(result, button(t('lookup.pick'), 'lookup-pick', 'tonal', `pick-${resultKey(result)}`, `data-value="${escapeHTML(resultKey(result))}"`)))
     .join('');
   return `<div class="hkm-lookup">
-    <div class="hkm-inline-form">${f.text('query', t('lookup.search_label'), query, `${max(ctx, 'title')} type="search" data-enter="lookup"`)}${f.text('query_year', t('field.year'), year, 'type="number" min="1870" max="2200" data-enter="lookup"', 'small')}${button(t('action.search'), 'lookup', 'tonal', 'lookup')}</div>
+    <div class="hkm-inline-form">${f.text('query', t('lookup.search_label'), query, `${max(ctx, 'title')} type="search" data-enter="lookup"`)}${f.text('query_year', t('field.year'), year, `${numberInput(ctx.lib, 'year')} data-enter="lookup"`, 'small')}${button(t('action.search'), 'lookup', 'tonal', 'lookup')}</div>
     ${state.searching ? `<div class="hkm-muted" role="status">${tx('lookup.searching')}</div>` : ''}
     ${results === undefined ? '' : `<div class="hkm-results" data-k="lookup-results">${results || `<span class="hkm-muted">${tx('lookup.nothing')}</span>`}</div>`}
     ${tmdbNotice(ctx.lib)}
@@ -109,11 +129,11 @@ function addItemForm(ctx: ViewCtx, state: DialogState, f: Form): string {
     : `<div class="hkm-fields">
         ${f.text('title', t('field.title'), '', `${max(ctx, 'title')} required`, 'wide')}
         ${f.text('makers', t(movie ? 'field.directors' : 'field.creators'), '', `placeholder="${tx('common.commas')}"`)}
-        ${f.text('year', t('field.year'), '', 'type="number" min="1000" max="2200"', 'small')}
+        ${f.text('year', t('field.year'), '', numberInput(ctx.lib, 'year'), 'small')}
         ${f.text('barcode', t('field.barcode'), '', 'inputmode="numeric"')}
       </div>`;
   const copy = own
-    ? `<div class="hkm-fields">${f.select('format', t('field.format'), formatOptions(ctx, kind, null), format, '', true)}${format === 'digital' ? '' : f.select('shelf_id', t('field.shelf'), shelfOptions(ctx))}</div>`
+    ? `<div class="hkm-fields">${f.select('format', t('field.format'), formatOptions(ctx, kind, null), format, '', true)}${format === 'digital' ? '' : f.record('shelf_id', t('field.shelf'), shelfOptions(ctx), '', '')}</div>`
     : '';
   return `<div class="hkm-fields">${kindField(ctx, f, 'movie')}${movie ? '' : labelField(ctx, f)}</div>
     ${movie ? lookupBox(ctx, state, f) : ''}
@@ -130,14 +150,14 @@ function editItemForm(ctx: ViewCtx, f: Form, item: Item): string {
     ? f.text('original_title', t('field.original_title'), item.movie?.original_title, max(ctx, 'title'), 'wide') +
       f.text('directors', t('field.directors'), list(item.movie?.directors), commas, 'wide') +
       f.text('cast', t('field.cast'), list(item.movie?.cast), commas, 'wide') +
-      f.text('runtime', t('field.runtime'), item.movie?.runtime, 'type="number" min="1" max="100000"', 'small')
+      f.text('runtime', t('field.runtime'), item.movie?.runtime, numberInput(ctx.lib, 'runtime'), 'small')
     : f.text('creators', t('field.creators'), list(item.creators), commas, 'wide');
   return `<div class="hkm-fields">${kindField(ctx, f, item.kind)}${kind === 'other' ? labelField(ctx, f, item.other?.label) : ''}</div>
     ${kind === item.kind ? '' : `<p class="hkm-muted small" data-k="kind-note">${tx('dialog.kind_change')}</p>`}
     <div class="hkm-fields">
       ${f.text('title', t('field.title'), item.title, `${max(ctx, 'title')} required`, 'wide')}
       ${special}
-      ${f.text('year', t('field.year'), item.year, 'type="number" min="1000" max="2200"', 'small')}
+      ${f.text('year', t('field.year'), item.year, numberInput(ctx.lib, 'year'), 'small')}
       ${f.text('barcode', t('field.barcode'), item.barcode, 'inputmode="numeric"')}
       ${f.text('genres', t('field.genres'), list(item.genres), commas, 'wide')}
       ${f.text('tags', t('field.tags'), list(item.tags), commas, 'wide')}
@@ -145,16 +165,29 @@ function editItemForm(ctx: ViewCtx, f: Form, item: Item): string {
     ${f.area('description', t('field.description'), item.description, ctx.lib.limits.long)}`;
 }
 
+/** The choice between the items that have the typed title, and a new one. '' for no such item. */
+export function sameTitle(ctx: ViewCtx, values: Values, problem: DialogState['problem'] = null): string {
+  const { same, choice } = matchTitle(ctx.lib.items, values);
+  if (!same.length) return '';
+  const rows = same.map((item): Option => [item.id, [item.title, byline(item), kindLabel(item)].filter(Boolean).join(' · ')]);
+  rows.push([NEW_ITEM, t('dialog.another_item')]);
+  if (!choice) rows.unshift(['', t('common.choose')]);
+  const note = problem?.field === 'item_id' ? problemNote(problem.text) : '';
+  return `<label class="hkm-field wide${note && ' bad'}" data-field="item_id">${tx('dialog.which_item')}<select name="item_id" data-k="d-item_id" data-chg="dialog" required>${options(rows, choice)}</select>${note}</label>`;
+}
+
 /**
  * The title of an item: one that is there, or a new one with its kind. The fields of a new
- * item show while the user types. This does not draw the dialog again, because that closes
- * the list of titles in the browser.
+ * item and the items with the same title show while the user types. This does not draw the
+ * dialog again, because that closes the list of titles in the browser.
  */
-function titleFields(ctx: ViewCtx, f: Form): string {
-  const titles = ctx.lib.items.map((item) => `<option value="${escapeHTML(item.title)}"></option>`).join('');
+function titleFields(ctx: ViewCtx, f: Form, { values, problem }: DialogState): string {
+  const names = [...new Set(ctx.lib.items.map((item) => item.title))];
+  const titles = names.map((title) => `<option value="${escapeHTML(title)}"></option>`).join('');
   const other = f.value('kind', 'movie') === 'other';
   return `${f.text('title', t('field.title'), '', `${max(ctx, 'title')} required list="hkm-titles" data-input="dialog-title"`, 'wide')}<datalist id="hkm-titles">${titles}</datalist>
-    <fieldset class="hkm-plain" data-k="d-fresh"${isNewTitle(ctx.lib.items, f.value('title')) ? '' : ' hidden disabled'}>
+    <div data-k="d-same">${sameTitle(ctx, values, problem)}</div>
+    <fieldset class="hkm-plain" data-k="d-fresh"${matchTitle(ctx.lib.items, values).fresh ? '' : ' hidden disabled'}>
       <div class="hkm-fields">${kindField(ctx, f, 'movie')}${other ? labelField(ctx, f) : ''}</div>
       <p class="hkm-muted small">${tx('dialog.new_item')}</p>
     </fieldset>`;
@@ -168,7 +201,7 @@ function copyForm(ctx: ViewCtx, f: Form, item: Item, copy: Copy | undefined): st
   const conditions: Option[] = [['', t('common.none')], ...ctx.lib.choices.conditions.map((c): Option => [c, t(`condition.${c}`)])];
   return `<div class="hkm-fields">
       ${f.select('format', t('field.format'), formatOptions(ctx, item.kind, copy?.format ?? null), first, '', true)}
-      ${digital ? '' : f.select('shelf_id', t('field.shelf'), shelfOptions(ctx), copy?.shelf_id)}
+      ${digital ? '' : f.record('shelf_id', t('field.shelf'), shelfOptions(ctx), copy?.shelf_id, '')}
       ${f.text('edition', t('field.edition'), copy?.edition, max(ctx, 'short'))}
       ${f.select('condition', t('field.condition'), conditions, copy?.condition, 'small')}
       ${f.text('acquired', t('field.acquired'), copy?.acquired, DATE, 'small')}
@@ -216,8 +249,8 @@ interface Body {
 function body(ctx: ViewCtx, state: DialogState, areas: Option[]): Body | null {
   const { lib, idx } = ctx;
   const d = state.dialog;
-  const f = new Form(state.values);
-  const person = (): string => f.select('person_id', t('field.person'), peopleChoices(lib), ctx.me ?? lib.people[0]?.id);
+  const f = new Form(state.values, state.problem);
+  const person = (): string => f.record('person_id', t('field.person'), peopleChoices(lib), ctx.me ?? lib.people[0]?.id, '');
   const blankLoan = { started: ctx.lib.today, due: null, note: '' };
   const add = t('action.add');
   const save = t('action.save');
@@ -246,7 +279,7 @@ function body(ctx: ViewCtx, state: DialogState, areas: Option[]): Body | null {
       return {
         title: t('dialog.move'),
         submit: t('action.move'),
-        html: `<p><b>${escapeHTML(title)}</b></p>${f.select('shelf_id', t('field.shelf'), shelfOptions(ctx), copy.shelf_id, 'wide')}`,
+        html: `<p><b>${escapeHTML(title)}</b></p>${f.record('shelf_id', t('field.shelf'), shelfOptions(ctx), copy.shelf_id)}`,
       };
     }
     case 'set-shelf': {
@@ -255,7 +288,7 @@ function body(ctx: ViewCtx, state: DialogState, areas: Option[]): Body | null {
       return {
         title: t('action.set_shelf'),
         submit: t('action.move'),
-        html: `${f.select('shelf_id', t('field.shelf'), shelfChoices(lib), lib.shelves[0]?.id, 'wide')}<div class="hkm-checklist">${rows}</div>`,
+        html: `${f.record('shelf_id', t('field.shelf'), shelfChoices(lib), lib.shelves[0]?.id)}<div class="hkm-checklist">${rows}</div>`,
       };
     }
     case 'lend': {
@@ -265,7 +298,7 @@ function body(ctx: ViewCtx, state: DialogState, areas: Option[]): Body | null {
         submit: t('action.lend'),
         off: !copies.length,
         html: copies.length
-          ? `${f.select('copy_id', t('loan.copy'), copies, d.copyId ?? copies[0][0], 'wide')}${loanInputs(ctx, f, 'loan.borrower', blankLoan)}`
+          ? `${f.record('copy_id', t('loan.copy'), copies, d.copyId ?? copies[0][0])}${loanInputs(ctx, f, 'loan.borrower', blankLoan)}`
           : `<p class="hkm-muted">${tx('loan.no_copies')}</p>`,
       };
     }
@@ -274,7 +307,7 @@ function body(ctx: ViewCtx, state: DialogState, areas: Option[]): Body | null {
       return {
         title: t('action.add_borrowed'),
         submit: add,
-        html: `${titleFields(ctx, f)}<div class="hkm-fields">${person()}${f.select('format', t('field.format'), formats, '', 'small')}</div>${loanInputs(ctx, f, 'loan.lender', blankLoan)}`,
+        html: `${titleFields(ctx, f, state)}<div class="hkm-fields">${person()}${f.select('format', t('field.format'), formats, '', 'small')}</div>${loanInputs(ctx, f, 'loan.lender', blankLoan)}`,
       };
     }
     case 'loan': {
@@ -292,7 +325,7 @@ function body(ctx: ViewCtx, state: DialogState, areas: Option[]): Body | null {
       return {
         title: t('action.add_to_wishlist'),
         submit: add,
-        html: `${item ? `<p><b>${escapeHTML(item.title)}</b></p>` : titleFields(ctx, f)}${person()}${f.check('buy', t('wishlist.buy'), false, t('wishlist.buy_hint'))}`,
+        html: `${item ? `<p><b>${escapeHTML(item.title)}</b></p>` : titleFields(ctx, f, state)}${person()}${f.check('buy', t('wishlist.buy'), false, t('wishlist.buy_hint'))}`,
       };
     }
     case 'room': {
@@ -300,7 +333,7 @@ function body(ctx: ViewCtx, state: DialogState, areas: Option[]): Body | null {
       return {
         title: t(room ? 'dialog.edit_room' : 'action.add_room'),
         submit: room ? save : add,
-        html: `${f.text('name', t('field.name'), room?.name, `${max(ctx, 'name')} required`, 'wide')}${f.select('area_id', t('field.area'), [['', t('common.none')], ...areas], room?.area_id, 'wide')}<p class="hkm-muted small">${tx('shelves.area_hint')}</p>`,
+        html: `${f.text('name', t('field.name'), room?.name, `${max(ctx, 'name')} required`, 'wide')}${f.record('area_id', t('field.area'), [['', t('common.none')], ...areas], room?.area_id)}<p class="hkm-muted small">${tx('shelves.area_hint')}</p>`,
       };
     }
     case 'bookcase': {

@@ -622,6 +622,10 @@
         "note": {
           "name": "Notiz",
           "description": "Eine kurze Notiz."
+        },
+        "off_wishlist": {
+          "name": "Von der Wunschliste nehmen",
+          "description": "Nimmt das Medium von der Wunschliste, auch wenn es schon ein Exemplar hatte."
         }
       }
     },

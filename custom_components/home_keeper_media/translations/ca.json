@@ -622,6 +622,10 @@
         "note": {
           "name": "Nota",
           "description": "Una nota curta."
+        },
+        "off_wishlist": {
+          "name": "Treu de la llista de desitjos",
+          "description": "Treu l'element de la llista de desitjos, encara que ja en tingués un exemplar."
         }
       }
     },

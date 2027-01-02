@@ -21,7 +21,13 @@ from homeassistant.helpers.event import async_track_time_change
 
 from . import people
 from .api_surface import SERVICES, Call
-from .const import DOMAIN, SIGNAL_BOOKS, SIGNAL_CHANGED, SIGNAL_LOOKUP
+from .const import (
+    DOMAIN,
+    SIGNAL_BOOKS,
+    SIGNAL_CHANGED,
+    SIGNAL_LOOKUP,
+    SIGNAL_TAB,
+)
 from .core.lookup import SOURCES
 from .core.projections import View, choices, limits
 from .runtime import loaded
@@ -110,6 +116,8 @@ async def ws_get_state(
     rows = [row | view.progress(row["person_id"]) for row in people_rows(hass, view)]
     reply |= {"people": rows, "me": me, "today": day}
     reply |= {"choices": choices(), "limits": limits()}
+    # A link to the Media tab works only while this is True.
+    reply["tab"] = media.home_keeper.shows_tab
     reply["places"]["status"] = media.library.status
     reply["lookup"] = {
         "ready": media.lookups.ready,
@@ -147,6 +155,7 @@ def ws_subscribe(
         async_dispatcher_connect(hass, SIGNAL_BOOKS, changed),
         async_track_time_change(hass, changed, hour=0, minute=0, second=0),
         async_dispatcher_connect(hass, SIGNAL_LOOKUP, changed),
+        async_dispatcher_connect(hass, SIGNAL_TAB, changed),
     )
 
     @callback

@@ -166,7 +166,21 @@ def test_choices_and_limits():
         "title": 500,
         "note": 2000,
         "long": 20000,
+        "year": {"min": 1000, "max": 2200},
+        "runtime": {"min": 1, "max": 100_000},
+        "times": {"min": 0, "max": 1000},
+        "yearly_goal": {"min": 1, "max": 10_000},
     }
+
+
+def test_each_range_is_the_range_of_its_check():
+    checks = models.ITEM_FIELDS | models.STATUS_FIELDS | models.PERSON_FIELDS
+    checks |= models.KINDS["movie"].fields
+    for name, (low, high) in models.RANGES.items():
+        assert [checks[name](n, name) for n in (low, high)] == [low, high]
+        for n in (low - 1, high + 1):
+            with pytest.raises(MediaError, match="out_of_range"):
+                checks[name](n, name)
 
 
 def test_bought(home):

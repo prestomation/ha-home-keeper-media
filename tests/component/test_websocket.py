@@ -10,7 +10,7 @@ from ha_harness import async_capture_events, async_fire_time_changed
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.util import dt as dt_util
 
-from custom_components.home_keeper_media.const import DOMAIN, SIGNAL_LOOKUP
+from custom_components.home_keeper_media.const import DOMAIN, SIGNAL_LOOKUP, SIGNAL_TAB
 
 
 @pytest.fixture
@@ -50,7 +50,10 @@ async def test_an_error_has_its_key_and_its_text(ask) -> None:
 async def test_get_state(hass, home, ask) -> None:
     result = (await ask("get_state"))["result"]
     lists = {"items", "loans", "places", "people"}
-    assert set(result) == lists | {"me", "lookup", "today", "choices", "limits"}
+    more = {"me", "lookup", "today", "choices", "limits", "tab"}
+    assert set(result) == lists | more
+    # This home has no Home Keeper.
+    assert result["tab"] is False
     assert result["today"] == dt_util.now().date().isoformat()
     assert result["people"][0]["done_this_year"] == 0
     assert result["choices"]["kinds"]["movie"][0] == "dvd"
@@ -70,6 +73,8 @@ async def test_subscribe(hass, home, ask, call) -> None:
     assert reply["type"] == "result"
     # The title search started to work.
     async_dispatcher_send(hass, SIGNAL_LOOKUP)
+    assert (await ask.client.receive_json())["event"] == {"type": "changed"}
+    async_dispatcher_send(hass, SIGNAL_TAB)
     assert (await ask.client.receive_json())["event"] == {"type": "changed"}
 
 

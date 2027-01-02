@@ -14,7 +14,7 @@
 export const DESTRUCTIVE_COMMAND = /^(delete|remove|disconnect|unlink|clear|reset|purge|restore|import)_/;
 
 /** Destructive by effect, not by name. Each is checked as a call. */
-export const EXTRA_NAMES = ['_runImport', 'importData', '_uploadPoster', 'uploadPoster'];
+export const EXTRA_NAMES = ['runImport', 'importData', '_uploadPoster', 'uploadPoster'];
 
 /** Files that only declare types, and the file that defines the commands. */
 export const SKIP = ['api.ts', 'types.ts', 'tab-types.ts', 'global.d.ts'];

@@ -33,7 +33,10 @@ from homeassistant.config_entries import (
 from homeassistant.core import CALLBACK_TYPE, Event, HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import issue_registry as ir
-from homeassistant.helpers.dispatcher import async_dispatcher_connect
+from homeassistant.helpers.dispatcher import (
+    async_dispatcher_connect,
+    async_dispatcher_send,
+)
 from homeassistant.helpers.event import async_call_later
 from homeassistant.loader import IntegrationNotFound, async_get_integration
 
@@ -43,12 +46,14 @@ from .const import (
     HOME_KEEPER_DOMAIN,
     HOME_KEEPER_EVENT_REGISTER_COMPANIONS,
     HOME_KEEPER_INSTALL_URL,
+    HOME_KEEPER_OPTION_HIDDEN_TABS,
     HOME_KEEPER_REASONS,
     ICON,
     ISSUE_HOME_KEEPER_MISSING,
     ISSUE_HOME_KEEPER_NOT_SET_UP,
     ISSUE_HOME_KEEPER_TOO_OLD,
     NAME,
+    SIGNAL_TAB,
     TAB_ELEMENT,
     TAB_HOST_API,
     TAB_ID,
@@ -151,6 +156,8 @@ class HomeKeeperLink:
         self._check = 0
         self._remove_tab: Callable[[], None] | None = None
         self.reason: str | None = None
+        #: The last value of ``shows_tab`` that the clients know.
+        self._shown = False
 
     async def async_start(self) -> None:
         """Run the check now, and again after a Home Keeper config entry changes.
@@ -183,6 +190,7 @@ class HomeKeeperLink:
         async_set_issue(self._hass, self.reason)
         if reason is not None:
             self._async_drop_tab()
+            self._async_tell()
             return
         module = await async_panel_tabs(self._hass)
         url = await async_bundle_url(self._hass, TAB_JS_FILENAME)
@@ -208,6 +216,7 @@ class HomeKeeperLink:
             )
         except ValueError as err:
             _LOGGER.error("Home Keeper refused the Media tab: %s", err)
+        self._async_tell()
         if not was_ready:
             # After its own reload, Home Keeper asks for the companions itself.
             await async_register_companion(self._hass, self._entry)
@@ -216,6 +225,21 @@ class HomeKeeperLink:
     def has_tab(self) -> bool:
         """Whether the Media tab is in the panel of Home Keeper."""
         return self._remove_tab is not None
+
+    @property
+    def shows_tab(self) -> bool:
+        """Whether a link to the Media tab works. An admin can turn the tab off."""
+        return self.has_tab and not any(
+            TAB_ID in entry.options.get(HOME_KEEPER_OPTION_HIDDEN_TABS, ())
+            for entry in self._hass.config_entries.async_entries(HOME_KEEPER_DOMAIN)
+        )
+
+    @callback
+    def _async_tell(self) -> None:
+        """Tell the clients when ``shows_tab`` changed."""
+        if self._shown != self.shows_tab:
+            self._shown = self.shows_tab
+            async_dispatcher_send(self._hass, SIGNAL_TAB)
 
     @callback
     def _async_drop_tab(self) -> None:

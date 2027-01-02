@@ -15,10 +15,12 @@ from conftest import recheck
 from ha_harness import MockConfigEntry
 from homeassistant.components.frontend import DATA_EXTRA_MODULE_URL
 from homeassistant.components.lovelace.const import LOVELACE_DATA
+from homeassistant.core import callback
 from homeassistant.helpers import issue_registry as ir
+from homeassistant.helpers.dispatcher import async_dispatcher_connect
 
 from custom_components.home_keeper_media import card, frontend_assets, home_keeper
-from custom_components.home_keeper_media.const import DOMAIN
+from custom_components.home_keeper_media.const import DOMAIN, SIGNAL_TAB
 
 PANEL_TABS = "custom_components.home_keeper.panel_tabs"
 CARD = re.compile(r"/home_keeper_media_static/media-card\.js\?v=([0-9a-f]{12}|missing)")
@@ -64,6 +66,25 @@ async def test_the_tab_follows_home_keeper(hass, hk_entry, media_entry) -> None:
     assert await hass.config_entries.async_setup(hk_entry.entry_id)
     await recheck(hass)
     assert len(tabs(hass)) == 1 and link.has_tab
+
+
+async def test_a_link_to_the_tab_needs_a_tab_that_shows(
+    hass, hk_entry, media_entry
+) -> None:
+    """The card has a link only while the tab is there and not turned off."""
+    link = media_entry.runtime_data.home_keeper
+    told: list[bool] = []
+    told_now = callback(lambda: told.append(link.shows_tab))
+    async_dispatcher_connect(hass, SIGNAL_TAB, told_now)
+    assert link.shows_tab
+    for hidden in (["library", "media"], ["library"]):
+        options = {"hidden_panel_tabs": hidden}
+        hass.config_entries.async_update_entry(hk_entry, options=options)
+        await recheck(hass)
+    assert await hass.config_entries.async_unload(hk_entry.entry_id)
+    await recheck(hass)
+    await link.async_refresh()
+    assert told == [False, True, False]
 
 
 async def test_the_tab_comes_back_after_home_keeper_forgets_it(

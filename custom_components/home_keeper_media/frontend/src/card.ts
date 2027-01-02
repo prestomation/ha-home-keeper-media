@@ -10,7 +10,7 @@ import { MediaApi } from './api';
 import { renderKeepFocus } from './dom';
 import { formatAgo, setLanguage, t, tn } from './i18n';
 import { Live } from './live';
-import { button, byline, dataId, href, itemPath, options, personDot, poster, statusPill, tx, txn, wirePosters, type Option } from './markup';
+import { button, byline, dataId, href, itemPath, options, personDot, poster, PosterSigner, statusPill, tx, txn, type Option } from './markup';
 import { TOKENS } from './styles';
 import { TMDB_CSS, tmdbNotice } from './tmdb';
 import type { HomeAssistant, Item, Lib, Person, RawState } from './types';
@@ -103,6 +103,7 @@ export class HomeKeeperMediaCard extends HTMLElement {
     },
     fail: (err) => this._fail(err),
   });
+  private readonly _signer = new PosterSigner();
   private _lang = '';
   private readonly _root: ShadowRoot;
   private readonly _body: HTMLElement;
@@ -164,6 +165,7 @@ export class HomeKeeperMediaCard extends HTMLElement {
 
   disconnectedCallback(): void {
     this._live.disconnect();
+    this._signer.stop();
     this._search.cancel();
   }
 
@@ -202,7 +204,7 @@ export class HomeKeeperMediaCard extends HTMLElement {
     const head = `<div class="head">${personDot(person)}<h2>${escapeHTML(title)}</h2><span class="muted small">${txn('count.items', owned)}</span></div>${error}`;
     const body = pid && person ? this._sections(lib, idx, pid) : `<div class="muted">${tx('common.no_person')}</div>`;
     renderKeepFocus(this._root, this._body, head + body);
-    wirePosters(this._body, this._api!, () => this._render());
+    this._signer.wire(this._body, this._api!, () => this._render());
   }
 
   private _sections(lib: Lib, idx: Index, pid: string): string {
@@ -235,7 +237,7 @@ export class HomeKeeperMediaCard extends HTMLElement {
 
   /** The address of the page of an item, or ''. Home Keeper shows its tabs only to an admin. */
   private _href(item: Item): string {
-    return this._lib && accessOf(this._lib).openTab && this._hass?.panels?.['home-keeper'] ? escapeHTML(href(itemPath(item.id))) : '';
+    return this._lib && accessOf(this._lib).openTab ? escapeHTML(href(itemPath(item.id))) : '';
   }
 
   private _link(item: Item, key: string): string {

@@ -375,8 +375,18 @@ def check_copy(state: State, copy: Record) -> None:
         raise MediaError("digital_no_loan")
 
 
-def add_copy(state: State, item_id: str, data: Record, ctx: Context) -> Change:
-    """Add a copy. The first copy of an item takes it off the wishlist."""
+def add_copy(
+    state: State,
+    item_id: str,
+    data: Record,
+    ctx: Context,
+    *,
+    off_wishlist: bool = False,
+) -> Change:
+    """Add a copy. The first copy of an item takes it off the wishlist.
+
+    With *off_wishlist*, a later copy does that too.
+    """
     item = get(state, "items", item_id)
     copy = blank_copy(ctx.now) | {"item_id": item_id}
     copy["format"] = KINDS[item["kind"]].formats[0]
@@ -384,7 +394,7 @@ def add_copy(state: State, item_id: str, data: Record, ctx: Context) -> Change:
     check_copy(state, copy)
     copy["id"] = ctx.new_id()
     draft = Draft(state)
-    if item["wishlist"] and not rules.copies_of(state, item_id):
+    if item["wishlist"] and (off_wishlist or not rules.copies_of(state, item_id)):
         clear_wishlist(draft, item)
     draft.put("copies", copy)
     draft.fire("copy_added", id=copy["id"], item_id=item_id)

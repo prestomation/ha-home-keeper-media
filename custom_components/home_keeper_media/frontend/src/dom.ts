@@ -38,6 +38,19 @@ export function renderKeepFocus(root: ShadowRoot, container: HTMLElement, html: 
   if (sel && text) text.setSelectionRange(sel[0], sel[1]);
 }
 
+const CONTROLS = 'a[href], button, input, select, textarea, summary';
+
+/** Tab goes from the last control of *modal* to the first one, and back. */
+export function holdFocus(modal: HTMLElement, ev: KeyboardEvent): void {
+  const controls = [...modal.querySelectorAll<HTMLElement>(CONTROLS)].filter(
+    (el) => !el.matches(':disabled') && !el.closest('[hidden], details:not([open]) > :not(summary)'),
+  );
+  const end = ev.shiftKey ? controls[0] : controls[controls.length - 1];
+  if (ev.target !== end) return;
+  ev.preventDefault();
+  (ev.shiftKey ? controls[controls.length - 1] : controls[0]).focus();
+}
+
 /** The value of each field of a form by name. A checkbox gives true or false. */
 export type Values = Record<string, string | boolean>;
 

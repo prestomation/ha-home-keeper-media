@@ -622,6 +622,10 @@
         "note": {
           "name": "Notitie",
           "description": "Een korte notitie."
+        },
+        "off_wishlist": {
+          "name": "Van de verlanglijst halen",
+          "description": "Haalt het item van de verlanglijst, ook als het al een exemplaar had."
         }
       }
     },

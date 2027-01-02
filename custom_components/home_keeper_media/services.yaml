@@ -331,6 +331,10 @@ add_copy:
       selector:
         text:
           multiline: true
+    off_wishlist:
+      default: false
+      selector:
+        boolean:
 
 update_copy:
   fields:

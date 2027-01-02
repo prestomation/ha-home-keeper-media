@@ -622,6 +622,10 @@
         "note": {
           "name": "Note",
           "description": "A short note."
+        },
+        "off_wishlist": {
+          "name": "Off the wishlist",
+          "description": "Take the item off the wishlist, also if it had a copy before."
         }
       }
     },

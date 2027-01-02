@@ -622,6 +622,10 @@
         "note": {
           "name": "Nota",
           "description": "Una nota corta."
+        },
+        "off_wishlist": {
+          "name": "Quitar de la lista de deseos",
+          "description": "Quita el elemento de la lista de deseos, aunque ya tuviera un ejemplar."
         }
       }
     },

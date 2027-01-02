@@ -96,7 +96,7 @@ const COMMANDS = [
     run(m, r) {
       const [id] = m.sending.splice(at % m.sending.length, 1);
       const before = r.state;
-      r.state = d.sendFailed(r.state, id, 'bad');
+      r.state = d.sendFailed(r.state, id, { error: 'bad' });
       if (!m.open || id !== m.id) expect(r.state).toBe(before);
       else {
         m.busy = false;

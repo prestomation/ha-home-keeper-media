@@ -35,9 +35,13 @@ SIGNAL_CHANGED = f"{DOMAIN}_changed"
 SIGNAL_BOOKS = f"{DOMAIN}_library_books"
 # The signal when the title search starts or stops to work. It has no data.
 SIGNAL_LOOKUP = f"{DOMAIN}_lookup"
+# The signal when the Media tab comes or goes. It has no data.
+SIGNAL_TAB = f"{DOMAIN}_tab"
 
 # The integration that this integration requires.
 HOME_KEEPER_DOMAIN = "home_keeper"
+# The option of Home Keeper with the ids of the tabs that an admin turned off.
+HOME_KEEPER_OPTION_HIDDEN_TABS = "hidden_panel_tabs"
 HOME_KEEPER_INSTALL_URL = "https://github.com/prestomation/ha-home-keeper#installation"
 
 # The reasons why Home Keeper is not ready. Each one is a config flow abort reason and a

@@ -14,7 +14,7 @@ export interface Access {
 
 export function accessOf(lib: Lib): Access {
   const edit = lib.me.is_admin;
-  return { edit, places: edit && lib.places === 'own', openTab: edit };
+  return { edit, places: edit && lib.places === 'own', openTab: edit && lib.tab };
 }
 
 /** True if the user can change the status and the settings of *personId*. */

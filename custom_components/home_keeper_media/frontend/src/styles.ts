@@ -152,7 +152,7 @@ a.hkm-row-title:hover { text-decoration: underline; }
 .hkm-summary h1 { font-size: 12px; font-weight: 500; }
 .hkm-row-acts { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
 .hkm-plain { border: none; margin: 0; padding: 0; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
-.hkm-plain[hidden] { display: none; }
+.hkm-plain[hidden], [data-k="d-same"]:empty { display: none; }
 .hkm-problems { margin: 8px 0 0; padding-left: 20px; font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
 
 /* Cards and boxes */
@@ -199,6 +199,8 @@ a.hkm-row-title:hover { text-decoration: underline; }
 .hkm-star.on svg { fill: var(--hkm-star); stroke: var(--hkm-star); }
 .hkm-fields { display: flex; flex-wrap: wrap; gap: 12px; }
 .hkm-field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--hkm-muted); flex: 1 1 180px; min-width: 0; }
+.hkm-problem { color: var(--hkm-error-ink); }
+.hkm-field.bad :is(input, select) { border-color: var(--hkm-error); }
 .hkm-field.small { flex: 0 1 140px; }
 .hkm-field.wide { flex: 1 1 100%; }
 .hkm-field input, .hkm-field select, .hkm-field textarea, .hkm-input, .hkm-notes-form textarea { height: 40px; padding: 0 10px; border: 1px solid var(--hkm-outline); border-radius: 8px; background: var(--hkm-surface); color: var(--hkm-text); font: 14px var(--hkm-font); width: 100%; min-width: 0; }

@@ -32,6 +32,7 @@ from .models import (
     KIND_MOVIE,
     KINDS,
     PLACE_SECTIONS,
+    RANGES,
     STATUS_FIELDS,
     STATUSES,
     Record,
@@ -67,13 +68,14 @@ def choices() -> Record:
 
 
 def limits() -> Record:
-    """The number of characters that each type of text can have."""
+    """The most characters of each type of text, and the range of each number."""
     return {
         "name": MAX_NAME,
         "short": MAX_SHORT,
         "title": MAX_TITLE,
         "note": MAX_NOTE,
         "long": MAX_LONG,
+        **{name: {"min": low, "max": high} for name, (low, high) in RANGES.items()},
     }
 
 

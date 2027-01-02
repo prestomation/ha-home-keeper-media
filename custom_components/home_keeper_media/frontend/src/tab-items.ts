@@ -18,6 +18,7 @@ import {
   loanLabel,
   nav,
   navBar,
+  numberInput,
   options,
   peopleChoices,
   personDot,
@@ -221,8 +222,8 @@ function stars(rating: number | null): string {
   return `<div class="hkm-stars" role="group" aria-label="${tx('field.rating')}">${out.join('')}</div>`;
 }
 
-function statusField(name: string, type: string, value: unknown, attrs = ''): string {
-  return `<label class="hkm-field small">${tx(`field.${name}`)}<input type="${type}" ${attrs} data-chg="status-field" data-key="${name}" data-k="s-${name}" value="${escapeHTML(value)}" /></label>`;
+function statusField(name: string, type: string, value: unknown): string {
+  return `<label class="hkm-field small">${tx(`field.${name}`)}<input ${type} data-chg="status-field" data-key="${name}" data-k="s-${name}" value="${escapeHTML(value)}" /></label>`;
 }
 
 /** The status of 1 person. An admin can select the person. */
@@ -250,7 +251,7 @@ function statusSection(ctx: ViewCtx, item: Item): string {
   }).join('');
   return `<section class="hkm-card">${head}
     <div class="hkm-reading"><div class="hkm-segs" role="group" aria-label="${tx('field.status')}">${segs}</div>${stars(mine?.rating ?? null)}</div>
-    <div class="hkm-fields">${statusField('started', 'date', mine?.started)}${statusField('finished', 'date', mine?.finished)}${statusField('times', 'number', mine?.times ?? 0, 'min="0" max="1000" inputmode="numeric"')}</div>
+    <div class="hkm-fields">${statusField('started', 'type="date"', mine?.started)}${statusField('finished', 'type="date"', mine?.finished)}${statusField('times', numberInput(ctx.lib, 'times'), mine?.times ?? 0)}</div>
     ${mine ? button(t('item.clear_status'), 'clear-status', 'text', 'clear-status') : ''}
     ${household}
   </section>`;
@@ -297,8 +298,7 @@ export function renderItem(ctx: ViewCtx, item: Item | undefined): string {
     : '';
   const loans = (ctx.idx.openLoans.get(item.id) ?? []).map((loan) => loanBox(ctx, loan)).join('');
   const posterActions = ctx.can.edit
-    ? `<div class="hkm-cover-actions">${button(t(item.poster ? 'poster.change' : 'poster.add'), 'pick-poster', 'tonal', 'pick-poster')}${item.poster ? button(t('poster.remove'), 'remove-poster', 'text', 'remove-poster') : ''}</div>
-      <input type="file" accept="image/jpeg,image/png,image/webp" data-chg="poster-file" data-k="poster-file" aria-label="${tx('poster.add')}" hidden />`
+    ? `<div class="hkm-cover-actions">${button(t(item.poster ? 'poster.change' : 'poster.add'), 'pick-poster', 'tonal', 'pick-poster')}${item.poster ? button(t('poster.remove'), 'remove-poster', 'text', 'remove-poster') : ''}</div>`
     : '';
   return `${navBar(ctx.lib, ctx.route)}
   ${back}

@@ -91,7 +91,8 @@ export function state() {
       statuses: ['want', 'started', 'done', 'dropped'],
       conditions: ['new', 'fine', 'good', 'fair', 'poor'],
     },
-    limits: { name: 100, short: 200, title: 500, note: 2000, long: 20000 },
+    limits: { name: 100, short: 200, title: 500, note: 2000, long: 20000, year: { min: 1000, max: 2200 }, runtime: { min: 1, max: 100000 }, times: { min: 0, max: 1000 }, yearly_goal: { min: 1, max: 10000 } },
+    tab: true,
   };
 }
 

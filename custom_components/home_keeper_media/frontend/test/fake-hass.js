@@ -24,7 +24,6 @@ export function fakeHass({ state = fixture(), replies = {}, ...rest } = {}) {
   const hass = {
     language: 'en',
     config: { currency: 'EUR' },
-    panels: { 'home-keeper': {} },
     states: Object.fromEntries([person(ALEX, 'Alex'), person(SAM, 'Sam'), person(JO, 'Jo')].map((row) => [row.entity_id, row])),
     areas: { living_room: { area_id: 'living_room', name: 'Lounge' } },
     connection: {

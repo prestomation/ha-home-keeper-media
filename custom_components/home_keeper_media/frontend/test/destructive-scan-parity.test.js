@@ -14,9 +14,10 @@ import { scan } from './destructive-scan-lib.js';
 // `file::function that holds it::command`. Each entry says why, and an entry that
 // nothing needs any more fails the test, so this list cannot collect dead names.
 const ALLOW = {
-  'tab.ts::_dryRun::importData':
-    'The test run. It sends dry_run, so it writes nothing. The import is in _runImport, and ' +
-    'the only call of it is inside the confirm dialog.',
+  'flow.ts::_import::importData':
+    'readImport calls it for the test run, which writes nothing. runImport calls it for the ' +
+    'import, and the only call of runImport is inside the confirm dialog.',
+  'tab.ts::(top level)::importData': 'The function that Flow gets. It runs nothing by itself.',
   'tab.ts::_pickedPoster::_uploadPoster':
     'The function `send`. It runs at once only if the item has no picture of the user. Else ' +
     'the next line gives it to _confirm.',

@@ -622,6 +622,10 @@
         "note": {
           "name": "备注",
           "description": "一条简短备注。"
+        },
+        "off_wishlist": {
+          "name": "移出心愿单",
+          "description": "将条目移出心愿单，即使之前已有副本。"
         }
       }
     },

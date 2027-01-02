@@ -44,8 +44,7 @@ export function renderImport(ctx: ViewCtx): string {
     <section class="hkm-dialog wide" role="dialog" aria-modal="true" aria-labelledby="hkm-import-title" data-scroll>
       <div class="hkm-dlg-head"><h2 id="hkm-import-title">${tx('import.title')}</h2><button type="button" class="hkm-iconbtn" data-act="import-close" data-k="import-x" aria-label="${tx('action.close')}">${ICONS.close}</button></div>
       <p class="hkm-muted small">${tx('import.hint')}</p>
-      ${s.done ? '' : `<div class="hkm-file${s.fileName ? '' : ' empty'}"><span>${s.fileName ? escapeHTML(s.fileName) : tx('import.file_hint')}</span>${pick}</div>
-      <input type="file" accept=".json,application/json" data-chg="import-file" data-k="import-file" aria-label="${tx('import.choose_file')}" hidden />`}
+      ${s.done ? '' : `<div class="hkm-file${s.fileName ? '' : ' empty'}"><span>${s.fileName ? escapeHTML(s.fileName) : tx('import.file_hint')}</span>${pick}</div>`}
       ${s.busy ? `<div class="hkm-muted" role="status">${tx('import.working')}</div>` : ''}
       ${s.error ? `<div class="hkm-error" role="alert">${escapeHTML(s.error)}</div>` : ''}
       ${table(ctx)}

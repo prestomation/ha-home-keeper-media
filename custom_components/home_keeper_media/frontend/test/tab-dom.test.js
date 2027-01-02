@@ -728,7 +728,7 @@ describe('rooms and shelves', () => {
     await click('eb-b-wall');
     type('note', 'Pine');
     await submit();
-    expect(fake.calls('update_bookcase')).toEqual([{ bookcase_id: 'b-wall', name: 'Wall case', note: 'Pine' }]);
+    expect(fake.calls('update_bookcase')).toEqual([{ bookcase_id: 'b-wall', note: 'Pine' }]);
     await click('es-s-low');
     type('name', 'Lower');
     await submit();
@@ -736,7 +736,7 @@ describe('rooms and shelves', () => {
     await click('edit-room');
     type('area_id', '');
     await submit();
-    expect(fake.calls('update_room')).toEqual([{ room_id: 'r-living', name: 'Living room', area_id: null }]);
+    expect(fake.calls('update_room')).toEqual([{ room_id: 'r-living', area_id: null }]);
     await click('add-room');
     type('name', 'Den');
     await submit();
@@ -860,7 +860,7 @@ describe('a user who is not an admin', () => {
       tab.route = { path };
       await flush();
       expect($$('[data-act]').map((el) => el.dataset.act).filter((act) => admin.includes(act)), path).toEqual([]);
-      expect($$('[data-chg="wish-buy"], [data-chg="status-person"], [data-chg="poster-file"], [data-key="wishlist_todo"]'), path).toEqual([]);
+      expect($$('[data-chg="wish-buy"], [data-chg="status-person"], [data-act="pick-poster"], [data-key="wishlist_todo"]'), path).toEqual([]);
       expect(text()).not.toMatch(/undefined|null|NaN/);
     }
     expect(fake.calls('list_todo_entities')).toEqual([]);

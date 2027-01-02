@@ -654,6 +654,12 @@ def test_wishlist(state, ctx):
     owned = tr.wish(state, "n5", "alex", ctx)
     second = tr.add_copy(owned.state, "n5", {}, ctx)
     assert second.state["items"]["n5"]["wishlist"] is not None
+    # "Got it" takes the item off the list, also with a copy from before.
+    got = tr.add_copy(owned.state, "n5", {}, ctx, off_wishlist=True)
+    assert got.state["items"]["n5"]["wishlist"] is None
+    assert [name for name, _ in fired(got)] == ["wishlist_removed", "copy_added"]
+    none = tr.add_copy(state, "n5", {}, ctx, off_wishlist=True)
+    assert [name for name, _ in fired(none)] == ["copy_added"]
     assert refused(tr.wish, state, "n5", "", ctx)[0] == "field_required"
 
 

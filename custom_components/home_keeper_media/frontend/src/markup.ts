@@ -3,7 +3,7 @@
 
 import type { MediaApi } from './api';
 import { formatDate, t, tn } from './i18n';
-import type { Format, Item, Lib, Loan, Person, Shelf, Status } from './types';
+import type { Format, Item, Lib, Loan, Person, Ranges, Shelf, Status } from './types';
 import {
   buildPath,
   dueKind,
@@ -80,12 +80,31 @@ export function poster(item: Item, size: 'tile' | 'thumb' | 'large' = 'tile'): s
   return `<span class="hkm-cover hkm-cover-${size}${src ? ' has-img' : ''}" style="--c:${bg};--ink:${ink}"${path} aria-hidden="true">${inner}</span>`;
 }
 
-/** Sign the posters that *root* shows, then call *onSigned* if there is a new address. */
-export function wirePosters(root: ParentNode, api: MediaApi, onSigned: () => void): void {
-  const paths = [...root.querySelectorAll<HTMLElement>('[data-poster]')].map((el) => el.dataset.poster!);
-  void posterUrls.ensure(paths, (path) => api.signPath(path, SIGN_SECONDS), Date.now()).then((signed) => {
-    if (signed) onSigned();
-  });
+/** Signs the posters that an element shows, and signs them again before the addresses end. */
+export class PosterSigner {
+  private _timer: ReturnType<typeof setTimeout> | undefined;
+  /** The number of the last render. An older one does no more work. */
+  private _run = 0;
+
+  /** After each render of *root*. *draw* renders it again with the new addresses. */
+  wire(root: ParentNode, api: MediaApi, draw: () => void): void {
+    this.stop();
+    const run = this._run;
+    const paths = [...root.querySelectorAll<HTMLElement>('[data-poster]')].map((el) => el.dataset.poster!);
+    void posterUrls.ensure(paths, (path) => api.signPath(path, SIGN_SECONDS), Date.now()).then((signed) => {
+      if (run !== this._run) return;
+      if (signed) return draw();
+      const wait = posterUrls.wait(paths, Date.now());
+      // A page can stay open for days with no other render, such as on a tablet on a wall.
+      if (wait !== null) this._timer = setTimeout(() => this.wire(root, api, draw), wait);
+    });
+  }
+
+  /** The element left the page. */
+  stop(): void {
+    this._run += 1;
+    clearTimeout(this._timer);
+  }
 }
 
 // ── Items ────────────────────────────────────────────────────────────────────
@@ -140,6 +159,10 @@ type Weight = 'primary' | 'tonal' | 'text' | 'outline' | 'danger';
 export function button(label: string, act: string, weight: Weight, key: string, attrs = ''): string {
   return `<button type="button" class="hkm-btn ${weight}" data-act="${act}" data-k="${escapeHTML(key)}" ${attrs}>${escapeHTML(label)}</button>`;
 }
+
+/** The attributes of an input for a number, with the range from the backend. */
+export const numberInput = (lib: Lib, name: keyof Ranges): string =>
+  `type="number" min="${lib.limits[name].min}" max="${lib.limits[name].max}" inputmode="numeric"`;
 
 /** The attribute with the id of a record. */
 export const dataId = (id: string): string => `data-id="${escapeHTML(id)}"`;

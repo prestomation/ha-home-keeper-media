@@ -50,8 +50,8 @@ from typing import NamedTuple
 _REPO = Path(__file__).resolve().parents[1]
 _DEFAULT_CHANGELOG = _REPO / "CHANGELOG.md"
 
-# The root of the live docs site. A beta links the prerelease build under ``next/``.
-# release.yml passes the root of the repository that runs it, so a fork or a copy of
+# The root of the live docs site, which shows the last stable release. For a beta,
+# release.yml gives the address of the files at the tag of the beta. release.yml passes the root of the repository that runs it, so a fork or a copy of
 # this script in another repository gets its own site.
 SITE_ROOT = "https://prestomation.github.io/ha-home-keeper-media/"
 
@@ -273,8 +273,17 @@ def bullet_docs(bullet: Bullet) -> list[str]:
 
 
 def docs_links(pages: list[str], docs_base: str) -> list[dict[str, str]]:
-    """``[{path, url}]`` for each page, on the site at *docs_base*."""
+    """``[{path, url}]`` for each page, on the site at *docs_base*.
+
+    A *docs_base* with ``/blob/`` is the repository at a tag. Its links go to the files.
+    """
     base = docs_base.rstrip("/")
+    if "/blob/" in base:
+        return [
+            {"path": page, "url": f"{base}/{page}"}
+            for page in pages
+            if path_problem(page) is None
+        ]
     links = []
     for page in pages:
         route = guide_route(page)

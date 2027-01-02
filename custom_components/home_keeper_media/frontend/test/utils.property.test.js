@@ -100,16 +100,22 @@ describe('text', () => {
     );
   });
 
-  it('reads a number, or nothing', async () => {
+  it('reads a number, and never takes a text for an empty field', async () => {
     await fc.assert(
-      fc.property(fc.string(), (text) => {
-        const n = u.numberOrNull(text);
-        expect(n === null || Number.isFinite(n)).toBe(true);
+      fc.property(fc.oneof(fc.string(), fc.stringMatching(/^[-$ ]?\d{0,5}[.,' e]?\d{0,4}[.,]?\d{0,3}$/)), (text) => {
+        const n = u.readNumber(text);
+        expect(n === null).toBe(text.trim() === '');
+        expect(typeof n !== 'number' || Number.isFinite(n)).toBe(true);
       }),
     );
+  });
+
+  it('reads back each price that it can read', async () => {
     await fc.assert(
-      fc.property(fc.double({ noNaN: true, noDefaultInfinity: true }), (n) => {
-        expect(u.numberOrNull(String(n).replace('.', ','))).toBe(n + 0);
+      fc.property(fc.integer({ min: 0, max: 1e11 }), (cents) => {
+        const price = (cents / 100).toFixed(2);
+        expect(u.readNumber(price)).toBe(cents / 100);
+        expect(u.readNumber(price.replace('.', ','))).toBe(cents / 100);
       }),
     );
   });
@@ -153,12 +159,13 @@ describe('what a user can do', () => {
   const lib = fc.record({
     me: fc.record({ person_id: fc.option(fc.constantFrom(...WHO)), is_admin: fc.boolean() }),
     places: fc.constantFrom('own', 'shared', 'waiting'),
+    tab: fc.boolean(),
   });
   it('is only the own person for a user who is not an admin', async () => {
     await fc.assert(
       fc.property(lib, fc.option(fc.constantFrom(...WHO, '')), (l, wanted) => {
         const can = accessOf(l);
-        expect([can.edit, can.openTab]).toEqual([l.me.is_admin, l.me.is_admin]);
+        expect([can.edit, can.openTab]).toEqual([l.me.is_admin, l.me.is_admin && l.tab]);
         expect(can.places).toBe(l.me.is_admin && l.places === 'own');
         const person = personFor(l, wanted);
         expect(person).toBe(wanted && l.me.is_admin ? wanted : l.me.person_id);

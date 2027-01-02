@@ -41,6 +41,8 @@ export interface DialogState {
   initial: Values;
   busy: boolean;
   error: string;
+  /** The field that the user must correct, with the text for it. */
+  problem: { field: string; text: string } | null;
   /** The search in the lookup. `results` is null before the first search. */
   results: LookupResult[] | null;
   searching: boolean;
@@ -57,6 +59,7 @@ export const openDialog = (id: number, dialog: Dialog): DialogState => ({
   initial: {},
   busy: false,
   error: '',
+  problem: null,
   results: null,
   searching: false,
   search: 0,
@@ -67,8 +70,14 @@ export const openDialog = (id: number, dialog: Dialog): DialogState => ({
 /** The form is on the page with these first values. */
 export const started = (state: DialogState, values: Values): DialogState => ({ ...state, values, initial: values });
 
-/** Keep what the user typed. A field that is not in the form now keeps its text. */
-export const typed = (state: DialogState, values: Values): DialogState => ({ ...state, values: { ...state.values, ...values } });
+/**
+ * Keep what the user typed. A field that is not in the form now keeps its text. A new kind
+ * drops the picked movie, because it is the record of a movie.
+ */
+export function typed(state: DialogState, values: Values): DialogState {
+  const now = { ...state.values, ...values };
+  return { ...state, values: now, picked: now.kind === state.values.kind ? state.picked : null };
+}
 
 /** The fields of the search. They are not data of the library. */
 const SEARCH_FIELDS = ['query', 'query_year'];
@@ -113,11 +122,14 @@ export function pick(state: DialogState, key: string | null): DialogState {
 
 // ── Send ─────────────────────────────────────────────────────────────────────
 
-export const startSend = (state: DialogState): DialogState => ({ ...state, busy: true, error: '' });
+export const startSend = (state: DialogState): DialogState => ({ ...state, busy: true, error: '', problem: null });
+
+/** What stops a form: an error of a command, or a field that the user must correct. */
+export type Failure = { error: string } | { problem: { field: string; text: string } };
 
 /** The commands of dialog *id* failed. The form stays with its text. */
-export function sendFailed(state: DialogState | null, id: number, error: string): DialogState | null {
-  return state?.id === id ? { ...state, busy: false, error } : state;
+export function sendFailed(state: DialogState | null, id: number, failure: Failure): DialogState | null {
+  return state?.id === id ? { ...state, busy: false, ...failure } : state;
 }
 
 // ── A new state of the library ───────────────────────────────────────────────

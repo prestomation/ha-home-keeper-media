@@ -1,7 +1,7 @@
 // The pages for the loans, the wishlist and the settings.
 
 import { formatDate, t } from './i18n';
-import { button, byline, dataId, dueText, formatLabel, itemPath, loanLabel, nav, navBar, options, personDot, poster, tx, type Option } from './markup';
+import { button, byline, dataId, dueText, formatLabel, itemPath, loanLabel, nav, navBar, numberInput, options, personDot, poster, tx, type Option } from './markup';
 import type { ViewCtx } from './tab-types';
 import { tmdbNotice } from './tmdb';
 import type { Item, Loan, Person } from './types';
@@ -106,7 +106,7 @@ function personRow(ctx: ViewCtx, person: Person, lists: Option[]): string {
   return `<tr>
     <th scope="row"><span class="hkm-who">${personDot(person)}<span>${escapeHTML(person.name)}</span></span></th>
     <td><label class="hkm-check"><input type="checkbox" data-chg="person" data-key="share_status" ${id} data-k="ps-${k}"${person.share_status ? ' checked' : ''} /><span class="hkm-sr">${tx('settings.share_status')}</span></label></td>
-    <td><input class="hkm-input narrow" type="number" min="1" max="10000" inputmode="numeric" data-chg="person" data-key="yearly_goal" ${id} data-k="pg-${k}" value="${escapeHTML(person.yearly_goal)}" aria-label="${tx('settings.yearly_goal')}" /></td>
+    <td><input class="hkm-input narrow" ${numberInput(ctx.lib, 'yearly_goal')} data-chg="person" data-key="yearly_goal" ${id} data-k="pg-${k}" value="${escapeHTML(person.yearly_goal)}" aria-label="${tx('settings.yearly_goal')}" /></td>
     ${todo}
   </tr>`;
 }

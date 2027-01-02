@@ -318,12 +318,11 @@ jobs:
           REPO: ${{ github.event.repository.name }}
           SERVER: ${{ github.server_url }}
         run: |
-          # The docs links go to the rendered site. A stable links the live site. A
-          # beta links the prerelease build under next/, because the live site shows
-          # only the last stable. The comment text is built by render_comment() in
+          # A stable links the live site. A beta links the guide in the repository at
+          # its tag, because the live site shows only the last stable. The comment text is built by render_comment() in
           # ci/release-issues.py, so the unit tests pin the exact text.
           SITE="https://${OWNER,,}.github.io/${REPO}/"
-          if [ "$PRERELEASE" = "true" ]; then DOCS_BASE="${SITE}next/"; else DOCS_BASE="$SITE"; fi
+          if [ "$PRERELEASE" = "true" ]; then DOCS_BASE="$SERVER/$OWNER/$REPO/blob/v$VERSION/"; else DOCS_BASE="$SITE"; fi
           # The bodies go to a file, not to $GITHUB_OUTPUT, so their size has no
           # output limit. The next step of this job reads the file.
           python3 ci/release-issues.py --version "$VERSION" \

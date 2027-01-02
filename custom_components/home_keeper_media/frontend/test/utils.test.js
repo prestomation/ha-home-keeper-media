@@ -182,9 +182,10 @@ describe('filters', () => {
   });
   it('finds 1 item by its title', () => {
     const { items } = state();
-    expect(u.itemByTitle(items, ' orbit of elan ').id).toBe('i-orbit');
-    expect(u.itemByTitle(items, 'orbit')).toBeNull();
-    expect(u.itemByTitle([...items, { ...items[0] }], 'The Glass Harbor')).toBeNull();
+    const ids = (rows, text) => u.itemsByTitle(rows, text).map((item) => item.id);
+    expect(ids(items, ' orbit of elan ')).toEqual(['i-orbit']);
+    expect([ids(items, 'orbit'), ids([...items, { id: 'x', title: '' }], ' ')]).toEqual([[], []]);
+    expect(ids([...items, { ...items[0], id: 'b', title: ' the glass harbor ' }], 'The Glass Harbor')).toEqual(['i-harbor', 'b']);
   });
   it('gives no row without a person', () => {
     const [harbor] = state().items;
@@ -219,7 +220,11 @@ describe('dates and numbers', () => {
     expect([null, -2, -1, 0, 1, 3, 4].map(u.dueKind)).toEqual(['none', 'overdue', 'overdue', 'today', 'soon', 'soon', 'later']);
   });
   it('reads a number', () => {
-    expect(['7,5', ' 12 ', '0', 3, '', null, undefined, 'x', '1/0'].map(u.numberOrNull)).toEqual([7.5, 12, 0, 3, null, null, null, null, null]);
+    expect(['', '  ', null, undefined].map(u.readNumber)).toEqual([null, null, null, null]);
+    expect(['7,5', ' 12 ', '0', 3, '-2', '.5', '7.', '0,125', '1234,5', '1234.567', '12.3456'].map(u.readNumber)).toEqual([7.5, 12, 0, 3, -2, 0.5, 7, 0.125, 1234.5, 1234.567, 12.3456]);
+    // The stored value must not go away because of one of these.
+    const unclear = ['x', '1,234.50', '1.234,50', '$15', '12 EUR', '1,234', '1.234', '-12.345', '1/0', '1e5', '0x10', 'Infinity', '-', ',', '1 234', '9'.repeat(400)];
+    expect(unclear.map(u.readNumber)).toEqual(unclear.map(() => undefined));
   });
   it('reads a list', () => {
     expect(u.splitList(' a b, c;d\n,, ')).toEqual(['a b', 'c', 'd']);

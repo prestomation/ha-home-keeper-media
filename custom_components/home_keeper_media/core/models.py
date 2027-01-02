@@ -85,6 +85,13 @@ STATUSES = ("want", "started", "done", "dropped")
 DIRECTIONS = ("out", "in")
 
 _NAME = text_of(MAX_NAME, required=True)
+#: The lowest and the highest value of a number. ``get_state`` sends them to a client.
+RANGES = {
+    "year": (1000, 2200),
+    "runtime": (1, 100_000),
+    "times": (0, MAX_TIMES),
+    "yearly_goal": (1, 10_000),
+}
 
 PLACE_FIELDS: dict[str, dict[str, Check]] = {
     "rooms": {"name": _NAME, "area_id": id_or_none, "order": count_of(MAX_ORDER)},
@@ -103,7 +110,7 @@ PLACE_FIELDS: dict[str, dict[str, Check]] = {
 ITEM_FIELDS: dict[str, Check] = {
     "title": text_of(MAX_TITLE, required=True),
     "creators": str_list,
-    "year": int_of(1000, 2200),
+    "year": int_of(*RANGES["year"]),
     "barcode": barcode,
     "description": text_of(MAX_LONG),
     "genres": str_list,
@@ -131,7 +138,7 @@ KINDS: dict[str, Kind] = {
     KIND_MOVIE: Kind(
         fields={
             "original_title": text_of(MAX_TITLE),
-            "runtime": int_of(1, 100_000),
+            "runtime": int_of(*RANGES["runtime"]),
             "directors": str_list,
             "cast": str_list,
         },
@@ -170,13 +177,13 @@ STATUS_FIELDS: dict[str, Check] = {
     "rating": int_of(1, 5),
     "started": iso_date,
     "finished": iso_date,
-    "times": count_of(MAX_TIMES),
+    "times": count_of(RANGES["times"][1]),
     "private_notes": text_of(MAX_LONG),
 }
 PERSON_FIELDS: dict[str, Check] = {
     "share_status": boolean,
     "wishlist_todo": id_or_none,
-    "yearly_goal": int_of(1, 10_000),
+    "yearly_goal": int_of(*RANGES["yearly_goal"]),
 }
 
 _BLANK_PLACE: dict[str, Record] = {

@@ -86,7 +86,9 @@ FIELDS: dict[str, dict[Any, Any]] = {
     "add_item": _ITEM | {vol.Optional("copy"): _COPY, vol.Optional("ref"): _REF},
     "update_item": _ids("item_id") | _ITEM,
     "delete_item": _ids("item_id"),
-    "add_copy": _ids("item_id") | _COPY,
+    "add_copy": _ids("item_id")
+    | _COPY
+    | {vol.Optional("off_wishlist", default=False): _BOOL},
     "update_copy": _ids("copy_id") | _COPY,
     "move_copy": _ids("copy_id") | {vol.Required("shelf_id"): _TEXT},
     "delete_copy": _ids("copy_id"),
@@ -265,8 +267,12 @@ async def _copy(req: Request, step: Step) -> Record:
 
 
 async def _add_copy(req: Request) -> Record:
-    item_id, data = req.data["item_id"], req.without("item_id")
-    return await _copy(req, lambda s, ctx: transitions.add_copy(s, item_id, data, ctx))
+    item_id, off = req.data["item_id"], req.data["off_wishlist"]
+    data = req.without("item_id", "off_wishlist")
+    return await _copy(
+        req,
+        lambda s, ctx: transitions.add_copy(s, item_id, data, ctx, off_wishlist=off),
+    )
 
 
 async def _update_copy(req: Request) -> Record:

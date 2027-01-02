@@ -115,6 +115,7 @@ export function normalizeState(raw: RawState): Lib {
     today: raw.today,
     choices: raw.choices,
     limits: raw.limits,
+    tab: raw.tab,
   };
 }
 
@@ -395,10 +396,10 @@ export function filterItems(
   return { items: sortItems(base.filter((item) => matchesStatus(item, f.status, me)), f.sort, me), counts };
 }
 
-/** The item with the title *text*, if there is exactly 1. */
-export function itemByTitle(items: Item[], text: string): Item | null {
-  const found = items.filter((item) => fold(item.title) === fold(text).trim());
-  return found.length === 1 ? found[0] : null;
+/** The items with the title *text*. A remake has the title of the first movie. */
+export function itemsByTitle(items: Item[], text: string): Item[] {
+  const wanted = fold(text).trim();
+  return wanted ? items.filter((item) => fold(item.title).trim() === wanted) : [];
 }
 
 // ── Drawing ──────────────────────────────────────────────────────────────────
@@ -465,10 +466,18 @@ export function dueKind(left: number | null): DueKind {
   return left <= 3 ? 'soon' : 'later';
 }
 
-/** A number from a field, or null for an empty one. A comma is a decimal point too. */
-export function numberOrNull(value: unknown): number | null {
-  const text = String(value ?? '').trim().replace(',', '.');
-  return text && Number.isFinite(Number(text)) ? Number(text) : null;
+/**
+ * The number in a field: null for an empty field, and undefined for a text that is no clear
+ * number. The caller must not use undefined as null, because null deletes the old value.
+ *
+ * A comma is a decimal point too. So "1,234" can be 1.234 or 1234, and is no clear number.
+ */
+export function readNumber(value: unknown): number | null | undefined {
+  const text = String(value ?? '').trim();
+  if (!text) return null;
+  if (!/^-?(\d+([.,]\d*)?|[.,]\d+)$/.test(text) || /^-?[1-9]\d{0,2}[.,]\d{3}$/.test(text)) return undefined;
+  const number = Number(text.replace(',', '.'));
+  return Number.isFinite(number) ? number : undefined;
 }
 
 /** A list from a field with commas. */
@@ -568,6 +577,9 @@ export const SIGN_SECONDS = 3600;
 /** After this time an address is signed again, long before it ends. */
 export const RESIGN_MS = 45 * 60 * 1000;
 
+/** After a sign that failed, the next try comes after this time. */
+export const SIGN_RETRY_MS = 60 * 1000;
+
 /** An address is not used in its last minute, so an image does not start with a dead one. */
 const USE_MS = (SIGN_SECONDS - 60) * 1000;
 
@@ -606,5 +618,11 @@ export class PosterUrls {
         return job;
       });
     return (await Promise.all(jobs)).includes(true);
+  }
+
+  /** The time from *now* until `ensure` must sign 1 of the paths again, in ms. Null for no path. */
+  wait(paths: Iterable<string>, now: number): number | null {
+    const times = [...paths].map((path) => (this._entries.get(path)?.at ?? -Infinity) + RESIGN_MS - now);
+    return times.length ? Math.max(Math.min(...times), SIGN_RETRY_MS) : null;
   }
 }

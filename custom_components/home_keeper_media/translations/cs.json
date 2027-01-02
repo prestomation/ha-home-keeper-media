@@ -622,6 +622,10 @@
         "note": {
           "name": "Poznámka",
           "description": "Krátká poznámka."
+        },
+        "off_wishlist": {
+          "name": "Odebrat ze seznamu přání",
+          "description": "Odebere položku ze seznamu přání, i když už měla výtisk."
         }
       }
     },

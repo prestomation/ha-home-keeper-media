@@ -622,6 +622,10 @@
         "note": {
           "name": "Muistiinpano",
           "description": "Lyhyt muistiinpano."
+        },
+        "off_wishlist": {
+          "name": "Pois toivelistalta",
+          "description": "Poista kohde toivelistalta, vaikka siitä oli jo kappale."
         }
       }
     },

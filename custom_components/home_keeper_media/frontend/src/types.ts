@@ -157,7 +157,10 @@ export interface Choices {
 }
 
 /** The number of characters that each type of text can have. */
-export type Limits = Record<'name' | 'short' | 'title' | 'note' | 'long', number>;
+export type TextLimits = Record<'name' | 'short' | 'title' | 'note' | 'long', number>;
+/** The lowest and the highest value of each number. */
+export type Ranges = Record<'year' | 'runtime' | 'times' | 'yearly_goal', { min: number; max: number }>;
+export type Limits = TextLimits & Ranges;
 
 export interface RawState {
   items: Item[];
@@ -173,6 +176,8 @@ export interface RawState {
   today: string;
   choices: Choices;
   limits: Limits;
+  /** True while the Media tab is in the panel of Home Keeper, and is not turned off. */
+  tab: boolean;
 }
 
 export interface Person {
@@ -205,6 +210,8 @@ export interface Lib {
   today: string;
   choices: Choices;
   limits: Limits;
+  /** True while a link to the Media tab works. */
+  tab: boolean;
 }
 
 /** 1 result of `lookup`. */
@@ -242,8 +249,6 @@ export interface HomeAssistant {
   config?: { currency?: string };
   states?: Record<string, { entity_id: string; state: string; attributes: Record<string, unknown> }>;
   areas?: Record<string, { area_id: string; name: string }>;
-  /** The panels that the user can open, by the first part of the address. */
-  panels?: Record<string, unknown>;
   connection: {
     sendMessagePromise<T = unknown>(msg: Record<string, unknown>): Promise<T>;
     addEventListener?(event: 'ready', cb: () => void): void;
