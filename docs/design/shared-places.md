@@ -6,7 +6,7 @@ implements:
   - custom_components/home_keeper_media/library.py
   - custom_components/home_keeper_media/shelf_items.py
 related: [architecture, core]
-source_hash: a72832450238
+source_hash: 03223b20bd92
 ---
 
 # Shared places

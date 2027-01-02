@@ -463,11 +463,19 @@ def test_a_loan_can_end_and_open_again(state, ctx):
     ]
     only = tr.update_loan(state, "n7", {"returned": "2026-02-01"})
     assert fired(only) == [("loan_returned", ids)]
-    # The task of the time before is done, so its link goes.
     assert end.state["local"] == state["local"]
     back = tr.update_loan(end.state, "n7", {"returned": None})
     assert back.record["returned"] is None
-    assert back.state["local"] == {"tasks": {}}
+    # The task can be open, such as when Home Keeper was off.
+    assert back.state["local"] == {"tasks": {"n7": {"task_id": "t", "due": None}}}
+    for link, kept in (
+        ({"due": "2026-03-01"}, {"n7": {"due": None}}),
+        # The user can want a task again.
+        ({"task_id": None}, {}),
+    ):
+        linked = tr.remember(end.state, "tasks", "n7", link).state
+        opened = tr.update_loan(linked, "n7", {"returned": None}).state
+        assert opened["local"] == {"tasks": kept}
     assert fired(back) == [("loan_updated", ids | {"changed": ["returned"]})]
     other = tr.update_loan(end.state, "n7", {"returned": "2026-03-01"})
     assert fired(other) == [("loan_updated", ids | {"changed": ["returned"]})]

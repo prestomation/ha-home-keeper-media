@@ -57,6 +57,7 @@ only_mutate = [
     "custom_components/home_keeper_media/core/places.py",
     "custom_components/home_keeper_media/core/projections.py",
     "custom_components/home_keeper_media/core/rules.py",
+    "custom_components/home_keeper_media/core/schedule.py",
     "custom_components/home_keeper_media/core/transfer.py",
     "custom_components/home_keeper_media/core/transitions.py",
     "custom_components/home_keeper_media/core/up_next.py",

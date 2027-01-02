@@ -6,8 +6,16 @@ link for each loan with a task::
 
     {"task_id": id, "due": the due date that the loan and the task had last}
 
-``{"task_id": None}`` says that the user deleted the task, and the loan then gets no
-other one.
+* ``{"task_id": None}`` says that the user deleted the task, and the loan then gets no
+  other one.
+* ``{"due": ...}`` with no ``task_id`` says that Home Keeper can have a new task whose
+  id is not known. The link is there before the task, so the end of the loan always
+  finds an open task.
+* ``due`` is None after the loan opens again. If the task of the link is done, that was
+  before, so the loan stays open and gets a new task.
+
+Home Keeper can be off for a time, and a change can come during each call of Home
+Keeper. So :func:`is_due` checks a step again before the caller does it.
 """
 
 from __future__ import annotations
@@ -18,6 +26,7 @@ from typing import Any, Literal
 
 from . import rules
 from .models import Record, State
+from .transitions import Change, Context, remember, return_loan, update_loan
 
 SOURCE = "home_keeper_media"
 #: The key of the task texts in ``selector`` of ``strings.json``.
@@ -33,8 +42,8 @@ class Step:
     * ``due``: give the task the due date of the loan, and link it.
     * ``take``: give the loan the date ``due`` of the task, and link it.
     * ``complete``: complete the task, and forget the link.
-    * ``return``: return the loan, because its task is done.
-    * ``delete``: delete the task.
+    * ``return``: return the loan, because its task is done, and forget the link.
+    * ``delete``: delete the task, and forget the link.
     * ``forget``: forget the link.
     """
 
@@ -56,6 +65,10 @@ def link_of(state: State, loan_id: Any) -> Record:
     """The link of a loan, or an empty dict."""
     link: Record = state["local"].get("tasks", {}).get(loan_id) or {}
     return link
+
+
+def _is_refused(link: Record) -> bool:
+    return link.get("task_id", "") is None
 
 
 def wants_task(loan: Record) -> bool:
@@ -104,8 +117,9 @@ def plan(state: State, tasks: list[Record], entry_id: str, zone: tzinfo) -> list
         if loan_id not in state["loans"]:
             if _is_from(task, entry_id):
                 steps.append(Step("delete", loan_id, task["id"]))
-        elif link_of(state, loan_id).get("task_id") == task["id"]:
-            found[loan_id] = task
+        elif (link := link_of(state, loan_id)).get("task_id") == task["id"]:
+            if link.get("due") or not _is_done(task):
+                found[loan_id] = task
         elif not _is_done(task):
             found.setdefault(loan_id, task)
     for loan_id, loan in state["loans"].items():
@@ -117,9 +131,11 @@ def plan(state: State, tasks: list[Record], entry_id: str, zone: tzinfo) -> list
             elif link:
                 steps.append(Step("forget", loan_id))
         elif loan_task is None:
-            if wants_task(loan) and (not link or link["task_id"]):
+            if _is_refused(link):
+                continue
+            if wants_task(loan):
                 steps.append(Step("add", loan_id))
-            elif link.get("task_id"):
+            elif link:
                 steps.append(Step("forget", loan_id))
         elif _is_done(loan_task):
             steps.append(Step("return", loan_id))
@@ -139,3 +155,69 @@ def _same_due(loan: Record, link: Record, key: str, due: str) -> list[Step]:
         # Only the task changed since the link.
         return [Step("take", loan["id"], key, due)]
     return [Step("due", loan["id"], key)]
+
+
+def is_due(step: Step, planned: State, state: State) -> bool:
+    """Whether *step* of a plan for the document *planned* still fits.
+
+    A change of the loan or of its link asks for the next pass, which plans again.
+    """
+    loan_id = step.loan_id
+    old, new = planned["loans"].get(loan_id), state["loans"].get(loan_id)
+    return old is new and link_of(planned, loan_id) == link_of(state, loan_id)
+
+
+def store_link(state: State, loan_id: str, row: Record | None) -> Change:
+    """Store the link of a loan. The user can delete the loan during a call."""
+    if loan_id not in state["loans"]:
+        return Change(state, {}, ())
+    return remember(state, "tasks", loan_id, row)
+
+
+class Deleted:
+    """The tasks that the user deleted since the start.
+
+    The document gets a refusal a moment later. A call of Home Keeper can also give the
+    id of a task that the user deleted in the meantime. The caller itself deletes only a
+    task that its loan does not want, and then forgets the link.
+    """
+
+    def __init__(self) -> None:
+        self._by_user: set[str] = set()
+
+    def is_refusal(self, state: State, loan_id: Any, task_id: Any) -> bool:
+        """Note a deleted task. Whether the user wants no task for this loan."""
+        loan, link = state["loans"].get(loan_id), link_of(state, loan_id)
+        if loan is None or not wants_task(loan):
+            return False
+        self._by_user.add(task_id)
+        # A link without an id has a task whose id is not known yet.
+        return bool(link) and link.get("task_id", task_id) == task_id
+
+    def is_by_user(self, link: Record) -> bool:
+        """Whether the user deleted the task of this link."""
+        return link.get("task_id") in self._by_user
+
+    def link(self, task_id: str | None, due: str | None) -> Record:
+        """The link to a task after a call, or the refusal if the task is gone."""
+        link = {"task_id": task_id, "due": due}
+        return {"task_id": None} if self.is_by_user(link) else link
+
+
+def apply(
+    step: Step, planned: State, deleted: Deleted, state: State, ctx: Context
+) -> Change:
+    """The change of the document for a step that needs no call of Home Keeper."""
+    change = Change(state, {}, ())
+    if not is_due(step, planned, state):
+        return change
+    loan_id, row = step.loan_id, None
+    match step.do:
+        case "link":
+            row = deleted.link(step.task_id, state["loans"][loan_id]["due"])
+        case "take":
+            change = update_loan(state, loan_id, {"due": step.due})
+            row = deleted.link(step.task_id, step.due)
+        case "return":
+            change = return_loan(state, loan_id, ctx)
+    return change.then(lambda new, _: store_link(new, loan_id, row))

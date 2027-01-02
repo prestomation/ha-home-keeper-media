@@ -5,7 +5,7 @@ implements:
   - custom_components/home_keeper_media/core/loan_tasks.py
   - custom_components/home_keeper_media/loan_sync.py
 related: [store-and-services, architecture]
-source_hash: 87c17e0449a1
+source_hash: d6f0b23a2128
 ---
 
 # Loan tasks
@@ -35,8 +35,14 @@ task of ours. So a change during a stop of Home Assistant is found later.
 
 The source of the task has the id of the loan: `{"home_keeper_media": {"loan_id": "…"}}`. So a task
 finds its loan with no other data. The document has the link in `local.tasks`, with the id of the
-task and the due date that both had last. The value `{"task_id": null}` says that the user deleted
-the task. Only the event `home_keeper_task_deleted` of the linked task writes it.
+task and the due date that both had last. It has 3 more forms:
+
+- `{"task_id": null}` says that the user deleted the task. The event `home_keeper_task_deleted` of
+  the linked task writes it.
+- `{"due": "…"}` is there before a new task, until Home Keeper gives its id. So a stop during that
+  call loses no task.
+- A link with `"due": null` says that the loan opened again. Its task can still be open, such as
+  when Home Keeper was off at the end of the loan. If the task is done, the loan gets a new one.
 
 Each user can add a task with such a source. So only the task in the link can end its loan.
 
@@ -55,8 +61,11 @@ Home Keeper stores a due date as a time, and its panel gives that time in UTC. T
 the day of that time in the time zone of the home.
 
 If both due dates changed, the date of the loan goes to the task. A due date before the start of the
-loan does not fit the loan, so the task gets the date of the loan back. A loan that opens again gets
-a new task.
+loan does not fit the loan, so the task gets the date of the loan back.
+
+The user can change a loan or a task during each call of Home Keeper. So a step runs only while the
+loan and its link are the ones of the plan. Each change asks for the next pass. The model test does
+each call in small steps, and the user, an error or a stop can come between them.
 
 A step that fails leaves the other steps as they are. The next pass comes 60 seconds later, with 1
 warning in the log until all steps work.

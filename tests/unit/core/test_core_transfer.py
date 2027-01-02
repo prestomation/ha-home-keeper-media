@@ -523,14 +523,15 @@ def test_a_to_do_item_goes_with_its_wish(state):
         assert result.state["local"] == local
 
 
-def test_a_loan_that_an_import_opens_again_gets_a_new_task(state):
+def test_a_loan_that_an_import_opens_again_keeps_its_task(state):
     state = tr.remember(state, "tasks", "n7", {"task_id": "t"}).state
     data = transfer.build_export(state)
     assert plan(state, data).state["local"] == state["local"]
     ended = tr.update_loan(state, "n7", {"returned": "2027-01-01"}).state
     result = plan(ended, data)
     assert result.state["loans"]["n7"]["returned"] is None
-    assert result.state["local"]["tasks"] == {}
+    link = {"task_id": "t", "due": None}
+    assert result.state["local"]["tasks"] == {"n7": link}
     both_ended = transfer.build_export(ended)
     assert plan(ended, both_ended).state["local"] == ended["local"]
 

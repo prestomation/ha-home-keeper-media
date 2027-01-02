@@ -33,6 +33,7 @@ ALLOWED_LOGS = {
     "test_loan_sync.py::test_remove_works_when_home_keeper_fails",
     "test_loan_sync.py::test_1_step_that_fails_stops_no_other_step",
     "test_loan_sync.py::test_a_step_that_fails_gets_a_new_try",
+    "test_loan_sync.py::test_a_home_keeper_that_hangs",
     "test_store.py::test_a_failed_save_changes_nothing",
     "test_store.py::test_a_file_that_is_gone_is_no_new_start",
     "test_store_file.py::test_a_file_that_is_no_storage_file",

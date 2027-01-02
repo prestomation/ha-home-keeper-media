@@ -19,7 +19,6 @@ from functools import partial
 from time import monotonic
 from typing import Any
 
-import voluptuous as vol
 from homeassistant.components.todo import DOMAIN as TODO_DOMAIN
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN
@@ -46,7 +45,7 @@ from .core.transitions import (
     rename_list,
     wish,
 )
-from .runner import Runner
+from .runner import FAILURES, Runner, async_call
 from .store import MediaStore
 
 _LOGGER = logging.getLogger(__name__)
@@ -54,8 +53,6 @@ _LOGGER = logging.getLogger(__name__)
 SWEEP = timedelta(minutes=10)
 # A list that is gone for this many seconds gets a repair issue.
 START_TIME = 120.0
-
-_FAILURES = (HomeAssistantError, LookupError, TypeError, vol.Invalid)
 
 
 @callback
@@ -160,7 +157,7 @@ class WishlistSync:
             try:
                 await self._async_do(step)
                 added = added or step.do == "add"
-            except (MediaError, *_FAILURES) as err:
+            except FAILURES as err:
                 # The list is the one of the user, and the next pass tries again.
                 _LOGGER.debug("Cannot change %s: %r", step.entity_id, err)
         if added:
@@ -202,13 +199,8 @@ class WishlistSync:
     async def _async_call(
         self, service: str, entity_id: str, data: Record, *, reply: bool = False
     ) -> Any:
-        return await self._hass.services.async_call(
-            TODO_DOMAIN,
-            service,
-            data | {"entity_id": entity_id},
-            blocking=True,
-            return_response=reply,
-        )
+        data = data | {"entity_id": entity_id}
+        return await async_call(self._hass, TODO_DOMAIN, service, data, reply=reply)
 
     async def _async_read(self, entity_id: str) -> list[Record] | None:
         """The to-do items of a list, or None if the list does not answer."""
@@ -219,7 +211,7 @@ class WishlistSync:
             status = {"status": ["needs_action", "completed"]}
             reply = await self._async_call("get_items", entity_id, status, reply=True)
             return list(reply[entity_id]["items"])
-        except _FAILURES as err:
+        except FAILURES as err:
             _LOGGER.debug("Cannot read %s: %r", entity_id, err)
             return None
 

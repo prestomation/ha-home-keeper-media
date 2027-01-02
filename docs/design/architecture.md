@@ -9,8 +9,9 @@ implements:
   - custom_components/home_keeper_media/diagnostics.py
   - custom_components/home_keeper_media/home_keeper.py
   - custom_components/home_keeper_media/runner.py
+  - custom_components/home_keeper_media/core/schedule.py
 related: [core, shared-places, store-and-services]
-source_hash: 255cf8873594
+source_hash: 48f6294b33ec
 ---
 
 # Architecture
@@ -46,7 +47,7 @@ Home Keeper gives it a place in the panel.
 | `services.py`, `websocket_api.py` | The ways in | Yes |
 | `library.py`, `shelf_items.py` | The link to Home Keeper Library ([shared places](shared-places.md)) | Yes |
 | `loan_sync.py`, `wishlist_sync.py` | The links to the tasks and to the to-do lists | Yes |
-| `runner.py` | 1 run of a link for many changes, and a new try after a failure | Yes |
+| `runner.py` | 1 run of a link for many changes, a new try after a failure, and the time limit of each call | Yes |
 | `sensor.py`, `todo.py` | The [entities](entities.md) | Yes |
 | `__init__.py` | Setup, unload and removal of the config entry | Yes |
 
