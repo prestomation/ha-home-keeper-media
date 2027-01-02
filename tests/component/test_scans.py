@@ -779,10 +779,11 @@ async def test_the_photos_go_with_the_item(hass, fake, call, scan, rows) -> None
 
 async def test_delete_all_scan_photos(hass, call, scan, home, hass_ws_client) -> None:
     gone = async_capture_events(hass, f"{DOMAIN}_scan_photos_removed")
+    # It comes before the first upload, because no address can be added after a request.
+    client = await hass_ws_client(hass)
     await scan()
     await call("confirm_scan", scan_id=A)
     await scan(B)
-    client = await hass_ws_client(hass)
 
     async def settings() -> dict[str, Any]:
         await client.send_json_auto_id({"type": f"{DOMAIN}/get_scan_settings"})
