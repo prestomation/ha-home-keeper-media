@@ -164,6 +164,9 @@
     "status_not_found": {
       "message": "La personne n'a pas de statut pour ce média."
     },
+    "library_slow": {
+      "message": "Home Keeper Library n'a pas répondu à temps. La modification peut encore arriver. Vérifiez les pièces et les étagères avant de réessayer."
+    },
     "places_shared": {
       "message": "Home Keeper Library gère les pièces et les étagères. Réessayez après son démarrage."
     },

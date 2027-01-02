@@ -10,7 +10,7 @@ implements:
   - custom_components/home_keeper_media/core/document.py
   - custom_components/home_keeper_media/core/transfer.py
 related: [architecture, shared-places, store-and-services]
-source_hash: a883a0bde200
+source_hash: 5917aff9756c
 ---
 
 # Pure core

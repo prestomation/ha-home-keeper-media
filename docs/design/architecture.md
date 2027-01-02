@@ -12,7 +12,7 @@ implements:
   - custom_components/home_keeper_media/alone.py
   - custom_components/home_keeper_media/core/schedule.py
 related: [core, shared-places, store-and-services, movie-lookup]
-source_hash: fc9408790986
+source_hash: 868f73e89e95
 ---
 
 # Architecture

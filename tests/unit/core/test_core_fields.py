@@ -7,6 +7,7 @@ from datetime import date
 from pathlib import Path
 
 import pytest
+from core_support import examples
 from hypothesis import example, given, settings
 from hypothesis import strategies as st
 
@@ -139,7 +140,7 @@ def test_fold():
     assert f.fold(None) == ""
 
 
-@settings(max_examples=1000)
+@settings(max_examples=examples(1000))
 @example("\u03d3")
 @example("\u1fbe\u0345")
 @given(st.text())

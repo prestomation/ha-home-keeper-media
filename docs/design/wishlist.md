@@ -5,7 +5,7 @@ implements:
   - custom_components/home_keeper_media/core/wishlist.py
   - custom_components/home_keeper_media/wishlist_sync.py
 related: [store-and-services, entities]
-source_hash: 0cec3665f8f5
+source_hash: 1408d0b1a4f2
 ---
 
 # Wishlist and to-do lists
@@ -57,7 +57,9 @@ state `unavailable` or `unknown` is not read.
 
 **A slow list.** A call ends after 60 seconds. The to-do item of a call that failed can still come,
 so the link then has `is_late`. The next try is 10 minutes later, and only if the to-do item is not
-there. The passes run 1 at a time, so a request during a call adds no second to-do item.
+there. The passes run 1 at a time, so a request during a call adds no second to-do item. With 2
+items of the same title, a new to-do item goes to the link that surely has one before it goes to a
+late link.
 
 **A list that is gone.** 2 minutes after the first miss, 1 repair issue names the lists that should
 have a to-do item and are not there. A list counts only for a thing that is not bought yet, and only
@@ -76,6 +78,8 @@ list of Home Keeper Library cannot be it either, because each new to-do item the
   wishlist in that time, the to-do item stays.
 - **A stop during the call that adds a to-do item** loses the link. The next pass finds the to-do
   item by its text. If the item left the wishlist before that, the to-do item stays.
+- **A list that is empty for more than 10 minutes** looks the same as a list whose to-do items the
+  user deleted. So the links go away, and the to-do items stay if they come back.
 - **The time of a missing to-do item is only in memory.** A restart starts it again.
 - **The row in `local.todo_remove` stays** if its list never comes back. It is small, and the pass
   does not read a list that is gone.

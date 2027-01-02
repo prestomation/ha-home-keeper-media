@@ -83,6 +83,11 @@ def is_open(loan: Record) -> bool:
     return loan["returned"] is None
 
 
+def is_refused(link: Record | None) -> bool:
+    """Whether a link of ``loan_tasks.py`` says that the user deleted the task."""
+    return link is not None and link.get("task_id", "") is None
+
+
 def wants_task(loan: Record) -> bool:
     """Whether the loan has a task in Home Keeper now."""
     return is_open(loan) and loan["due"] is not None

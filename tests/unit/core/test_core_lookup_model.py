@@ -12,7 +12,7 @@ from datetime import datetime, timedelta
 
 import hypothesis.strategies as st
 import pytest
-from core_support import NOW, check_events, hex_context
+from core_support import NOW, check_events, examples, hex_context
 from hypothesis import settings
 from hypothesis.stateful import (
     RuleBasedStateMachine,
@@ -611,7 +611,7 @@ class ContentMachine(RuleBasedStateMachine):
 
 for machine in (TokenMachine, ContentMachine):
     machine.TestCase.settings = settings(
-        max_examples=5 * settings().max_examples, stateful_step_count=40
+        max_examples=examples(500), stateful_step_count=40
     )
 TestToken = TokenMachine.TestCase
 TestContent = ContentMachine.TestCase

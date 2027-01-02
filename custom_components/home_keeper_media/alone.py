@@ -48,5 +48,9 @@ class Alone:
     async def async_close(self) -> None:
         """Wait for the job that runs, and refuse each later one."""
         self._closed = True
+        await self.async_done()
+
+    async def async_done(self) -> None:
+        """Wait for each job that came before."""
         async with self._lock:
             pass

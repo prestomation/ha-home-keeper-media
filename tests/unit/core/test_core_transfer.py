@@ -7,7 +7,7 @@ import json
 import re
 
 import pytest
-from core_support import NOW, TODAY, context, hex_context, small, todo_link
+from core_support import NOW, TODAY, context, examples, hex_context, small, todo_link
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
@@ -835,7 +835,7 @@ _files = st.fixed_dictionaries(
 )
 
 
-@settings(max_examples=300)
+@settings(max_examples=examples(300))
 @given(st.lists(_files, min_size=2, max_size=3))
 def test_an_import_mixes_no_records_and_is_the_same_2_times(files):
     """Each good row has its own record, whatever ids and titles a file has."""
