@@ -648,7 +648,7 @@
           "description": "Lyhyt muistiinpano."
         },
         "off_wishlist": {
-          "name": "Pois toivelistalta",
+          "name": "Poisto toivelistalta",
           "description": "Poista kohde toivelistalta, vaikka siitä oli jo kappale."
         }
       }
@@ -858,7 +858,7 @@
           "description": "Henkilön ID tai entiteetti. Oletus on käyttäjän henkilö."
         },
         "buy": {
-          "name": "Osta",
+          "name": "Suunniteltu osto",
           "description": "Lisää kohde henkilön toiveiden tehtävälistalle."
         }
       }
@@ -934,7 +934,7 @@
           "description": "Henkilön ID tai entiteetti. Oletus on käyttäjän henkilö."
         },
         "share_status": {
-          "name": "Jaa tila",
+          "name": "Jaettu tila",
           "description": "Muut käyttäjät näkevät tilan. Kun asetus on pois päältä, henkilön anturit ja tehtävälista eivät ole käytettävissä."
         },
         "yearly_goal": {
@@ -960,7 +960,7 @@
           "description": "Kohteen laji. Käytä arvoa \"other\" musiikille, peleille ja kaikelle muulle."
         },
         "query": {
-          "name": "Haettava nimi",
+          "name": "Hakuteksti",
           "description": "Nimi tai sen osa."
         },
         "year": {

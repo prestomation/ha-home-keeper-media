@@ -648,7 +648,7 @@
           "description": "Een korte notitie."
         },
         "off_wishlist": {
-          "name": "Van de verlanglijst halen",
+          "name": "Verwijdering van de verlanglijst",
           "description": "Haalt het item van de verlanglijst, ook als het al een exemplaar had."
         }
       }
@@ -858,7 +858,7 @@
           "description": "De ID of de entiteit van de persoon. De standaard is de persoon van de gebruiker."
         },
         "buy": {
-          "name": "Kopen",
+          "name": "Geplande aankoop",
           "description": "Het item op de takenlijst voor de verlanglijst van de persoon zetten."
         }
       }
@@ -934,7 +934,7 @@
           "description": "De ID of de entiteit van de persoon. De standaard is de persoon van de gebruiker."
         },
         "share_status": {
-          "name": "Status delen",
+          "name": "Gedeelde status",
           "description": "Andere gebruikers zien de status. Als dit uit staat, zijn de sensoren en de takenlijst van de persoon niet beschikbaar."
         },
         "yearly_goal": {
@@ -960,7 +960,7 @@
           "description": "De soort van het item. Gebruik \"other\" voor muziek, spellen en al het andere."
         },
         "query": {
-          "name": "Te vinden titel",
+          "name": "Zoektekst",
           "description": "De titel of een deel ervan."
         },
         "year": {

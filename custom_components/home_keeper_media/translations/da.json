@@ -648,7 +648,7 @@
           "description": "En kort note."
         },
         "off_wishlist": {
-          "name": "Fjern fra ønskelisten",
+          "name": "Fjernelse fra ønskelisten",
           "description": "Fjern mediet fra ønskelisten, også hvis det havde et eksemplar før."
         }
       }
@@ -858,7 +858,7 @@
           "description": "Personens ID eller entitet. Standard er brugerens person."
         },
         "buy": {
-          "name": "Køb",
+          "name": "Planlagt køb",
           "description": "Sæt mediet på personens opgaveliste for ønsker."
         }
       }
@@ -934,7 +934,7 @@
           "description": "Personens ID eller entitet. Standard er brugerens person."
         },
         "share_status": {
-          "name": "Del status",
+          "name": "Delt status",
           "description": "Andre brugere ser statussen. Når den er slået fra, er personens sensorer og opgaveliste utilgængelige."
         },
         "yearly_goal": {
@@ -960,7 +960,7 @@
           "description": "Mediets type. Brug \"other\" til musik, spil og alt andet."
         },
         "query": {
-          "name": "Titel, der skal findes",
+          "name": "Søgetekst",
           "description": "Titlen eller en del af den."
         },
         "year": {

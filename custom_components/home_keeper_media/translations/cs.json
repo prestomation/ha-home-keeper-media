@@ -648,7 +648,7 @@
           "description": "Krátká poznámka."
         },
         "off_wishlist": {
-          "name": "Odebrat ze seznamu přání",
+          "name": "Odebrání ze seznamu přání",
           "description": "Odebere položku ze seznamu přání, i když už měla výtisk."
         }
       }
@@ -858,7 +858,7 @@
           "description": "ID nebo entita osoby. Výchozí je osoba uživatele."
         },
         "buy": {
-          "name": "Koupit",
+          "name": "Plánovaný nákup",
           "description": "Dát položku na seznam úkolů s přáními osoby."
         }
       }
@@ -934,7 +934,7 @@
           "description": "ID nebo entita osoby. Výchozí je osoba uživatele."
         },
         "share_status": {
-          "name": "Sdílet stav",
+          "name": "Sdílený stav",
           "description": "Ostatní uživatelé vidí stav. Když je vypnuto, senzory a seznam úkolů osoby nejsou dostupné."
         },
         "yearly_goal": {
@@ -960,7 +960,7 @@
           "description": "Druh položky. Pro hudbu, hry a vše ostatní použijte „other“."
         },
         "query": {
-          "name": "Hledaný název",
+          "name": "Hledaný text",
           "description": "Název nebo jeho část."
         },
         "year": {

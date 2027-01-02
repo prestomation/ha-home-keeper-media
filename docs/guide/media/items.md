@@ -55,7 +55,7 @@ it.
 1. Select **Add item**.
 2. Keep **Movie** in **Kind**.
 3. Type the **Title**, or [find the movie with the title search](movie-lookup.md).
-4. Keep **We own a copy** checked if you own one.
+4. Keep **Owned copy** checked if you own one.
 5. Select the **Format** and the **Shelf**.
 6. Select **Add**.
 
@@ -71,7 +71,7 @@ The formats of a movie are:
 
 1. Select **Add item**.
 2. Select **Other** in **Kind**.
-3. Enter **What it is**, such as `Vinyl` or `Board game`.
+3. Enter the **Label**, such as `Vinyl` or `Board game`.
 4. Enter the **Title**.
 5. Select **Add**.
 

@@ -10,9 +10,9 @@ is on the wishlist 1 time.
 1. Open **Wishlist**.
 2. Select **Add to wishlist**.
 3. Enter the **Title**. A new title also adds the item. If an item has this title, select the
-   right one in **Which item**, or **A new item with this title**.
+   right one in **Matching item**, or **New item**.
 4. Select the **Person**.
-5. Select **Buy** if you want the item on the to-do list of that person.
+5. Select **Planned purchase** if you want the item on the to-do list of that person.
 6. Select **Add**.
 
 You can also select **Add to wishlist** on the page of an item.
@@ -23,7 +23,7 @@ You can also select **Add to wishlist** on the page of an item.
 
 ## Items to buy
 
-**Buy** marks an item that you plan to buy. Set or clear it on each line of the wishlist.
+**Planned purchase** marks an item that you plan to buy. Set or clear it on each line of the wishlist.
 
 ## The to-do list of the wishlist
 
@@ -33,14 +33,14 @@ list of another integration.
 1. Open **Settings** in the **Media** tab.
 2. Select the list in **Wishlist to-do list** for the person.
 
-Each item with **Buy** goes on that list, with its title and year. The **Change** button at the
-top of the wishlist also opens these settings.
+Each item with **Planned purchase** goes on that list, with its title and year. The **Change**
+button at the top of the wishlist also opens these settings.
 
 | What happens | Result |
 |---|---|
 | You complete the to-do item | The wishlist shows **Bought**. |
-| You delete the to-do item | **Buy** goes off after 10 to 20 minutes. The item stays. |
-| You clear **Buy** or remove the entry | The open to-do item goes away. |
+| You delete the to-do item | **Planned purchase** goes off after 10 to 20 minutes. The item stays. |
+| You clear **Planned purchase** or remove the entry | The open to-do item goes away. |
 | You select another list | The to-do item moves to that list. |
 
 If the list already has an open to-do item with the same text, Home Keeper Media uses it. If a

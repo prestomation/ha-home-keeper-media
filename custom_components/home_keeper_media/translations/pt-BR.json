@@ -648,7 +648,7 @@
           "description": "Uma nota curta."
         },
         "off_wishlist": {
-          "name": "Tirar da lista de desejos",
+          "name": "Remoção da lista de desejos",
           "description": "Tira o item da lista de desejos, mesmo que ele já tivesse um exemplar."
         }
       }
@@ -858,7 +858,7 @@
           "description": "O ID ou a entidade da pessoa. O padrão é a pessoa do usuário."
         },
         "buy": {
-          "name": "Comprar",
+          "name": "Compra planejada",
           "description": "Colocar o item na lista de tarefas de desejos da pessoa."
         }
       }
@@ -934,7 +934,7 @@
           "description": "O ID ou a entidade da pessoa. O padrão é a pessoa do usuário."
         },
         "share_status": {
-          "name": "Compartilhar status",
+          "name": "Status compartilhado",
           "description": "Os outros usuários veem o status. Quando desligado, os sensores e a lista de tarefas da pessoa ficam indisponíveis."
         },
         "yearly_goal": {
@@ -960,7 +960,7 @@
           "description": "O tipo do item. Use \"other\" para música, jogos e todo o resto."
         },
         "query": {
-          "name": "Título a encontrar",
+          "name": "Texto da pesquisa",
           "description": "O título ou uma parte dele."
         },
         "year": {

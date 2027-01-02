@@ -648,7 +648,7 @@
           "description": "Krótka notatka."
         },
         "off_wishlist": {
-          "name": "Usuń z listy życzeń",
+          "name": "Usunięcie z listy życzeń",
           "description": "Usuwa pozycję z listy życzeń, także gdy miała już egzemplarz."
         }
       }
@@ -858,7 +858,7 @@
           "description": "ID lub encja osoby. Domyślnie jest to osoba użytkownika."
         },
         "buy": {
-          "name": "Kup",
+          "name": "Planowany zakup",
           "description": "Umieść pozycję na liście zadań z życzeniami osoby."
         }
       }
@@ -934,7 +934,7 @@
           "description": "ID lub encja osoby. Domyślnie jest to osoba użytkownika."
         },
         "share_status": {
-          "name": "Udostępniaj status",
+          "name": "Udostępniony status",
           "description": "Inni użytkownicy widzą status. Gdy wyłączone, czujniki i lista zadań osoby są niedostępne."
         },
         "yearly_goal": {
@@ -960,7 +960,7 @@
           "description": "Rodzaj pozycji. Użyj „other” dla muzyki, gier i wszystkiego innego."
         },
         "query": {
-          "name": "Szukany tytuł",
+          "name": "Szukany tekst",
           "description": "Tytuł lub jego część."
         },
         "year": {

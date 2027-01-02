@@ -695,7 +695,7 @@ describe('loans', () => {
 });
 
 describe('wishlist', () => {
-  it('adds, sets Buy, gets and removes', async () => {
+  it('adds, plans a purchase, gets and removes', async () => {
     const fake = await open('/wishlist');
     expect(text('[data-wish]')).toContain('Paper Comet');
     await change(k('buy-i-wish'), false);
@@ -1120,7 +1120,7 @@ describe('a command', () => {
     expect(fake.calls('clear_status')).toEqual([{ item_id: 'i-harbor', person_id: SAM }]);
   });
 
-  it('changes Buy for the person of the wish', async () => {
+  it('changes the planned purchase for the person of the wish', async () => {
     const s = state();
     s.items.find((row) => row.id === 'i-wish').wishlist.person_id = JO;
     const fake = await open('/wishlist', { state: s });

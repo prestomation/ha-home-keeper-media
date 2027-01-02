@@ -39,6 +39,12 @@ summary: Rules for the Media tab and the card, such as addresses, escaping, ques
 ## Texts
 
 - Each text is a key in all files of `src/locales/`. Use the same words as `translations/`.
+- **A name is a noun phrase of 1 to 3 words** that names the thing, such as "Completion action" and
+  not "Reset or run when done". This applies to a field, a section, a switch, a column and a tab of
+  the Media tab, the card and its editor. The help text says what it does.
+- Only a button or a confirm dialog starts with a verb. A status is a state, such as "Started".
+- The screen, the service, the guide and the CHANGELOG use the same name. Home Keeper Library has
+  the same name for the same thing.
 - A count has each plural form of `Intl.PluralRules` for its language.
 - `i18n-parity.test.js` finds a missing key, an unused key and English text. Put a word that is the
   same in a language in its list.

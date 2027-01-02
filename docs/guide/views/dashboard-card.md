@@ -49,7 +49,7 @@ also set it in the **Media** tab.
 A user who is not an admin sees the card of their own person. If the user has no linked
 person, the card asks for one.
 
-**Household** shows only people with **Share status** on. It shows their started, finished and
+**Household** shows only people with **Shared status** on. It shows their started, finished and
 stopped items.
 
 For an admin, the titles link to the items in the **Media** tab.

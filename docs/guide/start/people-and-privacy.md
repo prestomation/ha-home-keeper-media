@@ -15,7 +15,7 @@ belongs to 1 Home Assistant `person`. Link a user to a person in **Settings → 
 | Import and export | Yes | No |
 | Set the status of their own person | Yes | Yes |
 | Set the status of another person | Yes | No |
-| Set **Share status** and **Yearly goal** for their own person | Yes | Yes |
+| Set **Shared status** and **Yearly goal** for their own person | Yes | Yes |
 | Select the **Wishlist to-do list** of a person | Yes | No |
 | Read the items and the shelves | Yes | Yes |
 
@@ -26,11 +26,11 @@ the user to a person to set a status.
 
 ## Share your statuses
 
-**Share status** is on for each person at first. An admin changes it in the **Settings** page
+**Shared status** is on for each person at first. An admin changes it in the **Settings** page
 of the **Media** tab. Each user can also change their own with the service
 `home_keeper_media.set_person_settings`.
 
-When **Share status** is off for a person:
+When **Shared status** is off for a person:
 
 - Other users who are not admins cannot read the statuses, ratings and dates of that person.
 - The dashboard card does not show that person under **Household**.

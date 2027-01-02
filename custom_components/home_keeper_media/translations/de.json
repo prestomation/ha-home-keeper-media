@@ -648,7 +648,7 @@
           "description": "Eine kurze Notiz."
         },
         "off_wishlist": {
-          "name": "Von der Wunschliste nehmen",
+          "name": "Entfernung von der Wunschliste",
           "description": "Nimmt das Medium von der Wunschliste, auch wenn es schon ein Exemplar hatte."
         }
       }
@@ -858,7 +858,7 @@
           "description": "Die ID oder die Entität der Person. Standard ist die Person des Benutzers."
         },
         "buy": {
-          "name": "Kaufen",
+          "name": "Geplanter Kauf",
           "description": "Das Medium auf die To-do-Liste für die Wunschliste der Person setzen."
         }
       }
@@ -934,7 +934,7 @@
           "description": "Die ID oder die Entität der Person. Standard ist die Person des Benutzers."
         },
         "share_status": {
-          "name": "Status teilen",
+          "name": "Geteilter Status",
           "description": "Andere Benutzer sehen den Status. Wenn aus, sind die Sensoren und die To-do-Liste der Person nicht verfügbar."
         },
         "yearly_goal": {
@@ -960,7 +960,7 @@
           "description": "Die Art des Mediums. Verwende „other“ für Musik, Spiele und alles andere."
         },
         "query": {
-          "name": "Gesuchter Titel",
+          "name": "Suchtext",
           "description": "Der Titel oder ein Teil davon."
         },
         "year": {

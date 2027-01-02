@@ -648,7 +648,7 @@
           "description": "Une courte note."
         },
         "off_wishlist": {
-          "name": "Retirer de la liste de souhaits",
+          "name": "Retrait de la liste de souhaits",
           "description": "Retire le média de la liste de souhaits, même s'il avait déjà un exemplaire."
         }
       }
@@ -858,7 +858,7 @@
           "description": "L'ID ou l'entité de la personne. Par défaut, la personne de l'utilisateur."
         },
         "buy": {
-          "name": "Acheter",
+          "name": "Achat prévu",
           "description": "Mettre le média sur la liste de tâches des souhaits de la personne."
         }
       }
@@ -934,7 +934,7 @@
           "description": "L'ID ou l'entité de la personne. Par défaut, la personne de l'utilisateur."
         },
         "share_status": {
-          "name": "Partager le statut",
+          "name": "Statut partagé",
           "description": "Les autres utilisateurs voient le statut. Si désactivé, les capteurs et la liste de tâches de la personne sont indisponibles."
         },
         "yearly_goal": {
@@ -960,7 +960,7 @@
           "description": "Le type du média. Utilisez « other » pour la musique, les jeux et tout le reste."
         },
         "query": {
-          "name": "Titre à trouver",
+          "name": "Texte recherché",
           "description": "Le titre ou une partie du titre."
         },
         "year": {

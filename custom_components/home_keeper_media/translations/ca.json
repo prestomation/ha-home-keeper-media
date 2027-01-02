@@ -648,7 +648,7 @@
           "description": "Una nota curta."
         },
         "off_wishlist": {
-          "name": "Treu de la llista de desitjos",
+          "name": "Retirada de la llista de desitjos",
           "description": "Treu l'element de la llista de desitjos, encara que ja en tingués un exemplar."
         }
       }
@@ -858,7 +858,7 @@
           "description": "L'ID o l'entitat de la persona. Per defecte és la persona de l'usuari."
         },
         "buy": {
-          "name": "Compra",
+          "name": "Compra prevista",
           "description": "Posa l'element a la llista de tasques de desitjos de la persona."
         }
       }
@@ -934,7 +934,7 @@
           "description": "L'ID o l'entitat de la persona. Per defecte és la persona de l'usuari."
         },
         "share_status": {
-          "name": "Comparteix l'estat",
+          "name": "Estat compartit",
           "description": "Els altres usuaris veuen l'estat. Si està desactivat, els sensors i la llista de tasques de la persona no estan disponibles."
         },
         "yearly_goal": {
@@ -960,7 +960,7 @@
           "description": "El tipus de l'element. Fes servir «other» per a música, jocs i tota la resta."
         },
         "query": {
-          "name": "Títol que cal trobar",
+          "name": "Text de cerca",
           "description": "El títol o una part del títol."
         },
         "year": {
