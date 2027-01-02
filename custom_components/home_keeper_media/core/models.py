@@ -20,7 +20,7 @@ later version adds a kind with 1 more entry.
 
 ``local`` has 1 map for each purpose: ``tasks`` by loan id, ``todo`` by item id,
 ``todo_remove`` for the to-do items that must go, and ``lookup`` by item id for what a
-lookup filled in the item (``content.py``).
+lookup filled in the item (``marks.py``).
 
 ``poster`` of an item is the file of the picture that the user gave, or None.
 
@@ -300,6 +300,7 @@ def blank_lookup() -> Record:
         "language": "",
         "at": "",
         "tried": "",
+        "fails": 0,
         "filled": {},
         "poster": "",
         "poster_due": False,

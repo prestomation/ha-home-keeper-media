@@ -73,7 +73,7 @@ class TmdbClient:
     async def async_check(self) -> None:
         """Ask TMDB for a small reply. Raise ``MediaError`` if that does not work."""
         if await self._get("configuration", self._key()) is None:
-            raise MediaError("lookup_offline")
+            raise MediaError("lookup_bad_reply")
 
     async def search(self, title: str, year: int | None = None) -> list[Found]:
         """The movies with this title, then the box sets."""
@@ -108,7 +108,7 @@ class TmdbClient:
             return None
         if (found := tmdb.content(reply)) is None:
             _LOGGER.debug("TMDB gave a reply that is not a record")
-            raise MediaError("lookup_offline")
+            raise MediaError("lookup_bad_reply")
         return found
 
     async def picture(self, name: str) -> bytes | None:
@@ -140,7 +140,7 @@ class TmdbClient:
             return await self._hass.async_add_executor_job(_content, body)
         except (ValueError, RecursionError):
             _LOGGER.debug("TMDB gave a reply that is not JSON")
-        raise MediaError("lookup_offline")
+        raise MediaError("lookup_bad_reply")
 
     async def _wait(self) -> None:
         """Wait for the next free moment."""
@@ -176,7 +176,7 @@ class TmdbClient:
                         return bytes(body)
                 wait = response.headers.get("Retry-After", "")
         except (TimeoutError, aiohttp.ClientError, OSError) as err:
-            problem = type(err).__name__
+            problem, is_offline = type(err).__name__, True
         else:
             if status == HTTPStatus.NOT_FOUND:
                 return None
@@ -187,7 +187,9 @@ class TmdbClient:
                 raise MediaError("lookup_busy")
             if key == "lookup_refused":
                 raise MediaError("lookup_refused")
-            problem = f"HTTP {status}" if key else "too large"
+            problem, is_offline = f"HTTP {status}" if key else "too large", False
         # This is outside the `except`, so the error has no cause with the headers.
         _LOGGER.debug("TMDB cannot be read: %s", problem)
-        raise MediaError("lookup_offline")
+        if is_offline:
+            raise MediaError("lookup_offline")
+        raise MediaError("lookup_bad_reply")

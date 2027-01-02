@@ -6,6 +6,7 @@ import asyncio
 import json
 import logging
 from datetime import timedelta
+from unittest.mock import Mock
 
 import aiohttp
 import pytest
@@ -17,7 +18,8 @@ from homeassistant.util import dt as dt_util
 
 from custom_components.home_keeper_media import tmdb_client
 from custom_components.home_keeper_media.const import CONF_TMDB_TOKEN, DOMAIN
-from custom_components.home_keeper_media.core import content
+from custom_components.home_keeper_media.core import batch, content
+from custom_components.home_keeper_media.core.fields import MediaError
 from custom_components.home_keeper_media.core.lookup import Access
 
 HARBOR = {"source": "tmdb", "id": "900001"}
@@ -58,7 +60,7 @@ async def later(hass, store, days: float) -> None:
 
 async def run(hass, work) -> None:
     """Do 1 pass with no wait after the last one."""
-    work._next_read = 0.0
+    work._pace.restart()
     await work._runner.async_run()
     await hass.async_block_till_done()
 
@@ -111,11 +113,11 @@ async def test_search_refuses_a_wrong_call(hass, keyed, tmdb, call) -> None:
 @pytest.mark.parametrize(
     ("answer", "key"),
     [
-        ((200, b"{"), "lookup_offline"),
-        ((200, b"\xff\xfe"), "lookup_offline"),
-        ((200, b"[" * 100_000), "lookup_offline"),
-        ((302, b"", {"Location": "https://evil.example"}), "lookup_offline"),
-        ((500, b""), "lookup_offline"),
+        ((200, b"{"), "lookup_bad_reply"),
+        ((200, b"\xff\xfe"), "lookup_bad_reply"),
+        ((200, b"[" * 100_000), "lookup_bad_reply"),
+        ((302, b"", {"Location": "https://evil.example"}), "lookup_bad_reply"),
+        ((500, b""), "lookup_bad_reply"),
         ((429, b""), "lookup_busy"),
         (aiohttp.ClientConnectionError("x"), "lookup_offline"),
         (TimeoutError(), "lookup_offline"),
@@ -142,7 +144,7 @@ async def test_a_reply_of_another_shape_has_no_results(keyed, tmdb, call) -> Non
 async def test_a_reply_that_is_too_large(keyed, tmdb, call, monkeypatch) -> None:
     monkeypatch.setattr(tmdb_client, "MAX_JSON", 20)
     key = await error(call, "lookup", kind="movie", query="harbor")
-    assert key == "lookup_offline"
+    assert key == "lookup_bad_reply"
 
 
 async def test_a_busy_source_gets_no_request_for_some_time(
@@ -404,7 +406,7 @@ async def test_a_link_from_an_import_gets_its_content(hass, keyed, tmdb, call) -
 async def test_the_background_reads_in_small_batches(
     hass, keyed, tmdb, call, work, store, monkeypatch
 ) -> None:
-    monkeypatch.setattr(content, "BATCH", 2)
+    monkeypatch.setattr(batch, "BATCH", 2)
     writes = []
     write = store._async_write
 
@@ -418,16 +420,16 @@ async def test_the_background_reads_in_small_batches(
     await settle(hass)
     movies = [path for path in tmdb.paths() if path.startswith("/3/")]
     assert (len(movies), len(writes)) == (2, 1)
-    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=content.PACE))
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=batch.PACE))
     await hass.async_block_till_done(wait_background_tasks=True)
     # The clock of the event loop did not move, so this pass waits again.
     assert tmdb.calls == []
     for _ in range(2):
-        assert content.QUICK < work._next_read - hass.loop.time() <= content.PACE
+        assert batch.QUICK < work._pace.left(hass.loop.time()) <= batch.PACE
         await run(hass, work)
     assert len(writes) == 3
     # The last batch had all items, so the next link waits only some seconds.
-    assert 0 < work._next_read - hass.loop.time() <= content.QUICK
+    assert 0 < work._pace.left(hass.loop.time()) <= batch.QUICK
     await run(hass, work)
     assert len(writes) == 3
 
@@ -437,11 +439,11 @@ async def test_an_offline_source_stops_the_batch(
 ) -> None:
     for number in (1, 2, 3):
         await call("add_item", title="A", refs={"tmdb": f"90000{number}"})
-    tmdb.answer = {"/3/": (500, b"")}
+    tmdb.answer = {"/3/": aiohttp.ClientConnectionError("x")}
     await settle(hass)
     assert len(tmdb.paths()) == 1
     assert store.state["local"].get("lookup", {}) == {}
-    assert work._next_read - hass.loop.time() > content.PACE
+    assert work._pace.left(hass.loop.time()) > batch.PACE
     tmdb.answer = {}
     await run(hass, work)
     assert len(store.state["local"]["lookup"]) == 3
@@ -459,6 +461,116 @@ async def test_a_record_that_is_gone_stops_no_other_item(
     tmdb.paths()
     await run(hass, work)
     assert tmdb.calls == []
+
+
+async def test_a_record_that_always_fails_stops_no_other_item(
+    hass, keyed, tmdb, call, work, store
+) -> None:
+    for number in (1, 2, 3, 4):
+        await call("add_item", title="A", refs={"tmdb": f"90000{number}"})
+    tmdb.answer = {
+        "/900001": (500, b""),
+        "/900002": (200, b'{"id": 900002}'),
+        "/900003": (200, b'{"title": "A", "release_date": "2999-01-01"}'),
+    }
+    await settle(hass)
+    assert len(tmdb.paths()) >= 4
+    rows = {row["id"]: row for row in store.state["local"]["lookup"].values()}
+    assert {key for key, row in rows.items() if row["at"]} == {"900003", "900004"}
+    assert rows["900001"]["fails"] == rows["900002"]["fails"] == 1
+    await run(hass, work)
+    assert tmdb.calls == []
+    tmdb.answer = {}
+    await later(hass, store, 0.1)
+    await run(hass, work)
+    assert all(row["at"] for row in store.state["local"]["lookup"].values())
+
+
+def set_token(hass, keyed, token: str | None) -> None:
+    data = {CONF_TMDB_TOKEN: token} if token else {}
+    hass.config_entries.async_update_entry(keyed, data=data)
+    keyed.runtime_data.lookups.async_token_changed()
+
+
+async def test_an_old_batch_does_not_delay_a_new_token(
+    hass, keyed, tmdb, call, work, store, monkeypatch
+) -> None:
+    await call("add_item", title="A", refs={"tmdb": "900001"})
+    waits = []
+    monkeypatch.setattr(work._runner, "async_request", waits.append)
+    work._pace.restart()
+    tmdb.hold = asyncio.Event()
+    due = list(store.state["items"])
+    task = hass.async_create_task(work._async_read_due(due))
+    await tmdb.waiting.wait()
+    set_token(hass, keyed, "y" * 50)
+    tmdb.answer = {"/3/": aiohttp.ClientConnectionError("x")}
+    tmdb.hold.set()
+    await task
+    assert waits == [0, 0]
+    assert work._pace.left(hass.loop.time()) == 0
+
+
+@pytest.mark.parametrize("what", ["refresh_item", "add_item"])
+async def test_content_does_not_come_in_after_the_token_is_gone(
+    hass, keyed, tmdb, call, store, what
+) -> None:
+    item_id = (await call("add_item", title="A"))["item"]["id"]
+    before = store.state
+    tmdb.hold = asyncio.Event()
+    data = {"item_id": item_id} if what == "refresh_item" else {}
+    task = hass.async_create_task(error(call, what, ref=HARBOR, **data))
+    await tmdb.waiting.wait()
+    set_token(hass, keyed, None)
+    tmdb.hold.set()
+    assert await task == "lookup_no_key"
+    await hass.async_block_till_done()
+    assert store.state["items"] == before["items"]
+    assert await poster_files(hass) == []
+
+
+async def test_a_batch_is_not_used_after_the_token_is_gone(
+    hass, keyed, tmdb, call, work, store
+) -> None:
+    await call("add_item", title="A", refs={"tmdb": "900001"})
+    before = store.state
+    tmdb.hold = asyncio.Event()
+    pass_ = hass.async_create_task(run(hass, work))
+    await tmdb.waiting.wait()
+    set_token(hass, keyed, None)
+    tmdb.hold.set()
+    await pass_
+    assert store.state["items"] == before["items"]
+    assert not store.state["local"].get("lookup")
+    assert await poster_files(hass) == []
+
+
+@pytest.mark.parametrize("refs", [{}, {"tmdb": "900002"}])
+async def test_a_link_that_changes_during_a_refresh_stays(
+    hass, keyed, tmdb, call, store, refs
+) -> None:
+    item_id = (await call("add_item", ref=HARBOR))["item"]["id"]
+    tmdb.hold, tmdb.waiting = asyncio.Event(), asyncio.Event()
+    other = {"source": "tmdb", "id": "900003"}
+    task = hass.async_create_task(
+        error(call, "refresh_item", item_id=item_id, ref=other)
+    )
+    await tmdb.waiting.wait()
+    await call("update_item", item_id=item_id, refs=refs)
+    tmdb.hold.set()
+    tmdb.hold = None
+    assert await task == "lookup_changed"
+    assert store.state["items"][item_id]["refs"] == refs
+
+
+async def test_no_request_follows_a_redirect(hass, keyed, work, monkeypatch) -> None:
+    """The token must not go to another address."""
+    http = Mock()
+    http.get.side_effect = aiohttp.ClientConnectionError("x")
+    monkeypatch.setattr(tmdb_client, "async_get_clientsession", lambda _hass: http)
+    with pytest.raises(MediaError):
+        await work.async_search("movie", "x")
+    assert http.get.call_args.kwargs["allow_redirects"] is False
 
 
 async def test_the_content_is_read_again_before_6_months(

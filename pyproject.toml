@@ -49,11 +49,13 @@ also_copy = [
 # The pure core. The rest of the integration imports Home Assistant, and only the slower
 # tiers run it. A new core module goes in this list (tests/unit/test_mutation_surface.py).
 only_mutate = [
+    "custom_components/home_keeper_media/core/batch.py",
     "custom_components/home_keeper_media/core/content.py",
     "custom_components/home_keeper_media/core/document.py",
     "custom_components/home_keeper_media/core/fields.py",
     "custom_components/home_keeper_media/core/loan_tasks.py",
     "custom_components/home_keeper_media/core/lookup.py",
+    "custom_components/home_keeper_media/core/marks.py",
     "custom_components/home_keeper_media/core/models.py",
     "custom_components/home_keeper_media/core/places.py",
     "custom_components/home_keeper_media/core/projections.py",

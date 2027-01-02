@@ -37,6 +37,7 @@
       "invalid_token": "Das ist kein API-Lesezugriffstoken. Kopiere es noch einmal.",
       "lookup_refused": "TMDB lehnt dieses Token ab.",
       "lookup_offline": "TMDB antwortet gerade nicht. Versuche es später noch einmal.",
+      "lookup_bad_reply": "TMDB hat eine Antwort gegeben, die nicht verwendet werden kann. Versuche es später noch einmal.",
       "lookup_busy": "TMDB erhält gerade zu viele Anfragen. Versuche es in einigen Minuten noch einmal."
     },
     "abort": {
@@ -235,6 +236,9 @@
     "lookup_offline": {
       "message": "TMDB antwortet gerade nicht. Versuche es später noch einmal."
     },
+    "lookup_bad_reply": {
+      "message": "TMDB hat eine Antwort gegeben, die nicht verwendet werden kann. Versuche es später noch einmal."
+    },
     "lookup_busy": {
       "message": "TMDB erhält gerade zu viele Anfragen. Versuche es in einigen Minuten noch einmal."
     },
@@ -249,6 +253,9 @@
     },
     "lookup_no_link": {
       "message": "Das Medium hat keine Verknüpfung. Wähle zuerst einen Datensatz."
+    },
+    "lookup_changed": {
+      "message": "Die Verknüpfung des Mediums hat sich während der Suche geändert. Versuche es noch einmal."
     },
     "poster_unreadable": {
       "message": "Home Keeper Media kann dieses Bild nicht lesen. Verwende eine JPEG-, PNG- oder WebP-Datei."

@@ -37,6 +37,7 @@
       "invalid_token": "Dette er ikke et API-lesetoken. Kopier det på nytt.",
       "lookup_refused": "TMDB avviser dette tokenet.",
       "lookup_offline": "TMDB svarer ikke nå. Prøv igjen senere.",
+      "lookup_bad_reply": "TMDB ga et svar som ikke kan brukes. Prøv igjen senere.",
       "lookup_busy": "TMDB får for mange forespørsler nå. Prøv igjen om noen minutter."
     },
     "abort": {
@@ -235,6 +236,9 @@
     "lookup_offline": {
       "message": "TMDB svarer ikke nå. Prøv igjen senere."
     },
+    "lookup_bad_reply": {
+      "message": "TMDB ga et svar som ikke kan brukes. Prøv igjen senere."
+    },
     "lookup_busy": {
       "message": "TMDB får for mange forespørsler nå. Prøv igjen om noen minutter."
     },
@@ -249,6 +253,9 @@
     },
     "lookup_no_link": {
       "message": "Mediet har ingen lenke. Velg først en post."
+    },
+    "lookup_changed": {
+      "message": "Lenken til mediet ble endret under søket. Prøv igjen."
     },
     "poster_unreadable": {
       "message": "Home Keeper Media kan ikke lese dette bildet. Bruk en JPEG-, PNG- eller WebP-fil."

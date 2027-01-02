@@ -13,6 +13,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from .core.projections import POSTERS_URL
+
 _DOMAIN = "home_keeper_media"
 
 
@@ -97,9 +99,11 @@ class HttpCall:
     admin_only: bool
 
 
+#: The address of ``poster_view.py``.
+POSTER_PATH = POSTERS_URL + "{name}"
 HTTP_CALLS: tuple[HttpCall, ...] = (
-    HttpCall("GET", f"/api/{_DOMAIN}/posters/{{name}}", admin_only=False),
-    HttpCall("POST", f"/api/{_DOMAIN}/posters/{{name}}", admin_only=True),
+    HttpCall("GET", POSTER_PATH, admin_only=False),
+    HttpCall("POST", POSTER_PATH, admin_only=True),
 )
 
 _ITEM = ("id", "kind")

@@ -11,7 +11,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
-from . import rules
+from . import marks, rules
 from .fields import MAX_SHORT, MAX_TIMES, MediaError, boolean, iso_date, text
 from .models import (
     COPY_FIELDS,
@@ -303,6 +303,9 @@ def update_item(state: State, item_id: str, data: Record, ctx: Context) -> Chang
     if changed:
         item["updated_at"] = ctx.now
         draft.put("items", item)
+        if row := marks.touched(state, old, item):
+            rows = state["local"].get(marks.LOCAL, {})
+            draft.section("local")[marks.LOCAL] = rows | {item_id: row}
         draft.fire("item_updated", id=item_id, kind=item["kind"], changed=changed)
     return draft.done(item)
 
@@ -321,7 +324,7 @@ def delete_item(state: State, item_id: str) -> Change:
             _put_rows(draft, person, {k: v for k, v in rows.items() if k != item_id})
     del draft.section("items")[item_id]
     draft.leave_list(item_id)
-    draft.drop_local("lookup", item_id)
+    draft.drop_local(marks.LOCAL, item_id)
     draft.fire("item_removed", id=item_id, kind=item["kind"])
     return draft.done(item)
 

@@ -15,9 +15,9 @@ from homeassistant.components.http import KEY_HASS_USER, HomeAssistantView
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError, Unauthorized
 
+from .api_surface import POSTER_PATH
 from .const import DOMAIN
 from .core.fields import MediaError
-from .core.projections import POSTERS_URL
 from .posters import TYPES
 from .runtime import loaded
 from .services import async_take_poster, error_of
@@ -36,7 +36,7 @@ _STATUS = {
 class PosterView(HomeAssistantView):
     """Shows the posters, and takes the own poster of an item."""
 
-    url = POSTERS_URL + "{name}"
+    url = POSTER_PATH
     name = f"api:{DOMAIN}:posters"
     requires_auth = True
 

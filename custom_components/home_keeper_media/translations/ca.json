@@ -37,6 +37,7 @@
       "invalid_token": "Això no és un token d'accés de lectura de l'API. Torna'l a copiar.",
       "lookup_refused": "TMDB rebutja aquest token.",
       "lookup_offline": "TMDB no respon ara. Torna-ho a provar més tard.",
+      "lookup_bad_reply": "TMDB dona una resposta que no es pot fer servir. Torna-ho a provar més tard.",
       "lookup_busy": "TMDB rep massa peticions ara. Torna-ho a provar d'aquí a uns minuts."
     },
     "abort": {
@@ -235,6 +236,9 @@
     "lookup_offline": {
       "message": "TMDB no respon ara. Torna-ho a provar més tard."
     },
+    "lookup_bad_reply": {
+      "message": "TMDB dona una resposta que no es pot fer servir. Torna-ho a provar més tard."
+    },
     "lookup_busy": {
       "message": "TMDB rep massa peticions ara. Torna-ho a provar d'aquí a uns minuts."
     },
@@ -249,6 +253,9 @@
     },
     "lookup_no_link": {
       "message": "L'element no té cap enllaç. Primer selecciona un registre."
+    },
+    "lookup_changed": {
+      "message": "L'enllaç de l'element ha canviat durant la cerca. Torna-ho a provar."
     },
     "poster_unreadable": {
       "message": "Home Keeper Media no pot llegir aquesta imatge. Fes servir un fitxer JPEG, PNG o WebP."

@@ -15,11 +15,12 @@ import re
 from http import HTTPStatus
 from typing import Any
 
-from .fields import MAX_LONG, MAX_SHORT, MAX_TITLE
+from .fields import MAX_LONG, MAX_SHORT, MAX_TITLE, Check, MediaError
 from .lookup import Content, Found
-from .models import KIND_MOVIE, Record
+from .models import ITEM_FIELDS, KIND_MOVIE, KINDS, Record
 
 MAX_RESULTS = 10
+_MOVIE = KINDS[KIND_MOVIE].fields
 MAX_CAST = 12
 MAX_NAMES = 20
 #: The seconds to wait if the answer "too many requests" gives no time, and the most.
@@ -86,7 +87,7 @@ def status_error(status: int, *, with_token: bool) -> str | None:
         return "lookup_busy"
     if with_token and status in (HTTPStatus.UNAUTHORIZED, HTTPStatus.FORBIDDEN):
         return "lookup_refused"
-    return "lookup_offline"
+    return "lookup_bad_reply"
 
 
 def busy_seconds(retry_after: str) -> int:
@@ -108,13 +109,18 @@ def _text(value: Any, limit: int = MAX_TITLE) -> str:
     return value.strip()[:limit].strip() if isinstance(value, str) else ""
 
 
+def _checked(check: Check, value: Any) -> Any:
+    """A value that an item can have, or None."""
+    try:
+        return check(value, "")
+    except MediaError:
+        return None
+
+
 def _year(value: Any) -> int | None:
-    found = re.match(r"([12][0-9]{3})-", value) if isinstance(value, str) else None
-    return int(found[1]) if found else None
-
-
-def _number(value: Any, high: int) -> int | None:
-    return value if type(value) is int and 0 < value <= high else None
+    found = re.match("[0-9]{4}(?=-)", value) if isinstance(value, str) else None
+    year: int | None = _checked(ITEM_FIELDS["year"], int(found[0]) if found else None)
+    return year
 
 
 def _records(value: Any) -> list[Record]:
@@ -139,9 +145,9 @@ def results(reply: Any, *, box_set: bool) -> list[Found]:
     """The results in a reply of ``/search/movie`` or ``/search/collection``."""
     found = []
     for record in _records(reply.get("results") if isinstance(reply, dict) else None):
-        number = _number(record.get("id"), 10**10 - 1)
+        number = record.get("id")
         title = _title(record)
-        if number is None or not title:
+        if type(number) is not int or not 0 < number < 10**10 or not title:
             continue
         found.append(
             Found(
@@ -178,7 +184,7 @@ def content(reply: Any) -> Content | None:
             "genres": _names(reply.get("genres")),
             KIND_MOVIE: {
                 "original_title": _text(reply.get("original_title")),
-                "runtime": _number(reply.get("runtime"), 100_000),
+                "runtime": _checked(_MOVIE["runtime"], reply.get("runtime")),
                 "directors": _names(crew),
                 "cast": _names(credits_.get("cast"), MAX_CAST),
             },

@@ -15,7 +15,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
-from . import content, rules, transfer
+from . import content, marks, rules, transfer
 from .fields import barcode, fold
 from .models import (
     COPY_FIELDS,
@@ -130,7 +130,7 @@ class View:
         kind = item["kind"]
         sections = {kind: blank_kind(kind)} | item["kinds"]
         out: Record = _copy(_without(item, _NOT_IN_A_REPLY) | sections)
-        ref = content.ref_of(item)
+        ref = marks.ref_of(item)
         poster = content.poster_of(self._state, item)
         out["ref"] = {"source": ref.source, "id": ref.id} if ref else None
         out["poster"] = POSTERS_URL + poster[0] if poster else None
@@ -286,7 +286,7 @@ class View:
             shown = self.status(row["person_id"], row)
             notes += bool(row["private_notes"]) and "private_notes" not in shown
             data["statuses"][index] = shown
-        rows = self._state["local"].get(content.LOCAL, {}).values()
+        rows = self._state["local"].get(marks.LOCAL, {}).values()
         return _copy(data), {
             "private_notes": notes,
             "lookup_content": sum(bool(row["at"]) for row in rows),

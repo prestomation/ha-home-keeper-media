@@ -37,6 +37,7 @@
       "invalid_token": "Tämä ei ole API-lukutunnus. Kopioi se uudelleen.",
       "lookup_refused": "TMDB hylkää tämän tunnuksen.",
       "lookup_offline": "TMDB ei vastaa nyt. Yritä myöhemmin uudelleen.",
+      "lookup_bad_reply": "TMDB antoi vastauksen, jota ei voi käyttää. Yritä myöhemmin uudelleen.",
       "lookup_busy": "TMDB saa nyt liikaa pyyntöjä. Yritä uudelleen muutaman minuutin kuluttua."
     },
     "abort": {
@@ -235,6 +236,9 @@
     "lookup_offline": {
       "message": "TMDB ei vastaa nyt. Yritä myöhemmin uudelleen."
     },
+    "lookup_bad_reply": {
+      "message": "TMDB antoi vastauksen, jota ei voi käyttää. Yritä myöhemmin uudelleen."
+    },
     "lookup_busy": {
       "message": "TMDB saa nyt liikaa pyyntöjä. Yritä uudelleen muutaman minuutin kuluttua."
     },
@@ -249,6 +253,9 @@
     },
     "lookup_no_link": {
       "message": "Kohteella ei ole linkkiä. Valitse ensin tietue."
+    },
+    "lookup_changed": {
+      "message": "Kohteen linkki muuttui haun aikana. Yritä uudelleen."
     },
     "poster_unreadable": {
       "message": "Home Keeper Media ei voi lukea tätä kuvaa. Käytä JPEG-, PNG- tai WebP-tiedostoa."

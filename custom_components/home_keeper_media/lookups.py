@@ -11,7 +11,7 @@ links takes about 1 day, and it never holds up the home.
 
 **Loop guard.** A pass writes to the document, and that change asks for the next pass.
 An item that was read is not due for 150 days, and one that the source does not have is
-not due for 1 day. So that pass finds nothing for them, and it saves nothing.
+not due for 1 hour or more. So that pass finds nothing for them, and it saves nothing.
 
 **The token** is in the data of the config entry, and this module reads it there for
 each request. If the source refuses it, Home Assistant asks the user for a new one, and
@@ -39,7 +39,8 @@ from homeassistant.helpers.dispatcher import (
 from homeassistant.helpers.event import async_track_time_interval
 
 from .const import CONF_TMDB_TOKEN, SIGNAL_CHANGED, SIGNAL_LOOKUP
-from .core import content, transitions
+from .core import content, marks, transitions
+from .core.batch import Batch, Pace
 from .core.fields import MediaError
 from .core.lookup import (
     SOURCES,
@@ -51,8 +52,8 @@ from .core.lookup import (
     check_ref_kind,
     source_of,
 )
-from .core.models import Record, blank_lookup
-from .core.transitions import Change
+from .core.models import Record, State, blank_lookup
+from .core.transitions import Change, Context
 from .posters import PosterFiles
 from .runner import Runner
 from .store import MediaStore, Step
@@ -86,7 +87,7 @@ class Lookups:
         #: 1 refresh of an item at a time, so the last link that a user asks for wins.
         self._locks: WeakValueDictionary[str, asyncio.Lock] = WeakValueDictionary()
         self._runner = Runner(hass, entry, self._async_pass)
-        self._next_read = 0.0
+        self._pace = Pace()
         self._next_clean = 0.0
 
     @callback
@@ -110,7 +111,7 @@ class Lookups:
         """Use the token that a flow checked, or work without the removed one."""
         self._access = Access()
         self._tell()
-        self._next_read = 0.0
+        self._pace.restart()
         self._runner.async_request(0)
 
     # ── The token ────────────────────────────────────────────────────────────
@@ -181,7 +182,7 @@ class Lookups:
 
     async def async_read(self, ref: Ref) -> content.Reading:
         """Read a record for a new item."""
-        return await self._async_read(ref, blank_lookup(), poster=True)
+        return await self._async_read(ref, blank_lookup(), True)
 
     async def async_refresh(
         self, item_id: str, ref: Ref | None, context: HAContext | None
@@ -190,19 +191,19 @@ class Lookups:
         # The variable keeps the lock in the map while a call waits for it.
         lock = self._locks.setdefault(item_id, asyncio.Lock())
         async with lock:
-            state = self._store.state
-            item = transitions.get(state, "items", item_id)
+            start = self._store.state
+            item = transitions.get(start, "items", item_id)
             if ref:
                 check_ref_kind(ref, item["kind"])
-            if (wanted := ref or content.ref_of(item)) is None:
+            if (wanted := ref or marks.ref_of(item)) is None:
                 raise MediaError("lookup_no_link")
-            row = content.row_of(state, item_id)
-            poster = ref is not None or content.takes_poster(state, item_id)
-            reading = await self._async_read(wanted, row, poster=poster)
+            row, link = marks.row_of(start, item_id), ref is not None
+            poster = marks.wants_poster(row, link=link)
+            reading = await self._async_read(wanted, row, poster)
             await self.async_use(
                 [reading],
-                lambda s, ctx: content.fill(
-                    s, item_id, reading, ctx, link=ref is not None
+                lambda s, ctx: content.refresh(
+                    s, start, item_id, reading, ctx, link=link
                 ),
                 context,
             )
@@ -216,10 +217,17 @@ class Lookups:
         """Do the change that uses these readings, and delete the posters that it drops.
 
         If the caller is cancelled, the change can still come. A poster that nothing
-        uses then goes away with the next clean-up.
+        uses then goes away with the next clean-up. If the user removed the token during
+        the read, the content must not come in.
         """
+
+        def use(state: State, ctx: Context) -> Change:
+            if self._token is None:
+                raise MediaError("lookup_no_key")
+            return step(state, ctx)
+
         try:
-            change = await self._store.async_apply(step, context=context)
+            change = await self._store.async_apply(use, context=context)
         except (MediaError, HomeAssistantError):
             await self._posters.async_delete([r.poster for r in readings])
             raise
@@ -228,9 +236,7 @@ class Lookups:
 
     # ── Reads ────────────────────────────────────────────────────────────────
 
-    async def _async_read(
-        self, ref: Ref, row: Record, *, poster: bool
-    ) -> content.Reading:
+    async def _async_read(self, ref: Ref, row: Record, poster: bool) -> content.Reading:
         """Read a record with its poster. *row* is what the item has of a lookup.
 
         If only the poster does not come, the one that is there stays, and a pass asks
@@ -238,7 +244,7 @@ class Lookups:
         """
         provider = self._providers[ref.source]
         language = provider.language
-        file, due = "", False
+        file: str | None = ""
         async with self._asking():
             found = await provider.fetch(ref.id)
             if found is None:
@@ -248,15 +254,14 @@ class Lookups:
                 try:
                     data = await provider.picture(found.poster)
                 except MediaError:
-                    is_same = ref == Ref(row["source"], row["id"])
-                    file, due = row["poster"] if is_same else "", True
+                    file = None
                 else:
                     if data is not None:
                         saved = await self._posters.async_save(
                             ref.source, data, row["poster"]
                         )
                         file = saved or ""
-        return content.Reading(ref, found, language, file, due)
+        return content.reading(ref, found, language, row, file)
 
     # ── The background work ──────────────────────────────────────────────────
 
@@ -290,36 +295,23 @@ class Lookups:
     async def _async_read_due(self, due: list[str]) -> None:
         """Read the next batch, and store it as 1 change."""
         loop = self._hass.loop
-        if (wait := self._next_read - loop.time()) > 0:
+        if wait := self._pace.left(loop.time()):
             self._runner.async_request(wait)
             return
-        # This stays if the batch stops with an error, such as a full disk.
-        self._next_read = loop.time() + content.RETRY
-        stopped = False
-        start = self._store.state
-        readings: dict[str, content.Reading] = {}
-        missing: dict[str, Ref] = {}
-        for item_id in due[: content.BATCH]:
-            state = self._store.state
-            if not content.is_unchanged(state, start, item_id):
-                continue
-            if (ref := content.ref_of(state["items"][item_id])) is None:
-                continue
-            row = content.row_of(state, item_id)
-            poster = content.takes_poster(state, item_id)
+        number = self._pace.start(loop.time())
+        batch = Batch(self._store.state, due)
+        while read := batch.next(self._store.state):
             try:
-                readings[item_id] = await self._async_read(ref, row, poster=poster)
+                batch.took(await self._async_read(read.ref, read.row, read.poster))
             except MediaError as err:
-                if err.key != "lookup_not_found":
-                    stopped = True
-                    break
-                missing[item_id] = ref
-        if readings or missing:
-            await self.async_use(
-                readings.values(),
-                lambda s, ctx: content.fill_batch(s, start, readings, missing, ctx),
-            )
-        pace = content.pause(len(due), stopped=stopped)
-        self._next_read = loop.time() + pace
+                batch.fail(err.key)
+        if batch.readings or batch.failed:
+            try:
+                await self.async_use(batch.readings.values(), batch.step)
+            except MediaError as err:
+                # The user removed the token, or the entry closes.
+                _LOGGER.debug("The batch is not used: %s", err.key)
+                return
+        self._pace.end(number, loop.time() + batch.pause())
         if self.ready:
-            self._runner.async_request(pace)
+            self._runner.async_request(self._pace.left(loop.time()))

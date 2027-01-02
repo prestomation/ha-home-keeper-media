@@ -11,6 +11,7 @@ import json
 from datetime import datetime, timedelta
 
 import hypothesis.strategies as st
+import pytest
 from core_support import NOW, check_events, hex_context
 from hypothesis import settings
 from hypothesis.stateful import (
@@ -21,8 +22,17 @@ from hypothesis.stateful import (
     rule,
 )
 
-from custom_components.home_keeper_media.core import content, document, lookup, models
+from custom_components.home_keeper_media.core import (
+    content,
+    document,
+    lookup,
+    marks,
+    models,
+    transfer,
+)
 from custom_components.home_keeper_media.core import transitions as tr
+from custom_components.home_keeper_media.core.batch import Batch
+from custom_components.home_keeper_media.core.fields import MediaError
 from custom_components.home_keeper_media.core.lookup import Access, Content, Ref
 
 # ── The token ────────────────────────────────────────────────────────────────
@@ -156,7 +166,9 @@ class ContentMachine(RuleBasedStateMachine):
         #: The items whose poster of TMDB the user removed.
         self.no_poster: set[str] = set()
         #: A read that takes some time, with the document from before it.
-        self.batch: tuple | None = None
+        self.batch: tuple[models.State, Batch] | None = None
+        #: The records that always give a bad reply, or a bad value.
+        self.bad: dict[str, str] = {}
 
     # ── Help ─────────────────────────────────────────────────────────────────
 
@@ -220,6 +232,13 @@ class ContentMachine(RuleBasedStateMachine):
                 del self.typed[key, field]
         self.no_poster.discard(key)
 
+    def forget_the_link(self, key: str, *stays: str) -> None:
+        """The item has no link, so each value that is left belongs to the user."""
+        self.forget_the_emptied_fields(key)
+        for field in stays:
+            if value := read(self.state["items"][key], field):
+                self.typed[key, field] = value
+
     # ── The user ─────────────────────────────────────────────────────────────
 
     @initialize(record=RECORDS)
@@ -263,8 +282,9 @@ class ContentMachine(RuleBasedStateMachine):
         data = {section: {name: value}} if section else {name: value}
         self.apply(tr.update_item(self.state, key, data, self.context))
         self.typed[key, field] = value
-        if empty and field not in content.row_of(self.state, key)["filled"]:
-            # No read saw the value, so the field is as one that was always empty.
+        has_link = marks.ref_of(self.state["items"][key])
+        if empty and not has_link and key not in self.state["local"].get("lookup", {}):
+            # A later link fills each field that is empty.
             del self.typed[key, field]
 
     @precondition(lambda self: self.has_token)
@@ -281,26 +301,34 @@ class ContentMachine(RuleBasedStateMachine):
         """
         if (key := self.pick(n)) is None:
             return
-        link = content.ref_of(self.state["items"][key])
+        start = self.state
+        link = marks.ref_of(start["items"][key])
         wanted = record or (link and link.id)
         if wanted not in self.source:
             return
-        poster = bool(record) or content.takes_poster(self.state, key)
+        poster = marks.wants_poster(marks.row_of(self.state, key), link=bool(record))
         reading = self.read_record(wanted, poster=poster, comes=comes)
         if meanwhile == "no poster":
             self.remove_the_poster(n)
         elif meanwhile == "no link":
             self.unlink(n)
+        is_link = bool(record)
+        if marks.ref_of(self.state["items"][key]) != link:
+            # The user who removed the link was later, so the item has no link.
+            with pytest.raises(MediaError, match="lookup_changed"):
+                content.refresh(
+                    self.state, start, key, reading, self.context, link=is_link
+                )
+            self.drop_unused(reading)
+            return
         self.apply(
-            content.fill(self.state, key, reading, self.context, link=bool(record))
+            content.refresh(self.state, start, key, reading, self.context, link=is_link)
         )
         self.drop_unused(reading)
         if record:
             # A new link fills each empty field, also one that the user emptied.
             self.forget_the_emptied_fields(key)
-        has_link = bool(record) or meanwhile != "no link"
-        refs = self.state["items"][key]["refs"]
-        assert refs == ({"tmdb": wanted} if has_link else {})
+        assert self.state["items"][key]["refs"] == {"tmdb": wanted}
 
     @rule(n=ITEMS)
     def unlink(self, n):
@@ -309,7 +337,7 @@ class ContentMachine(RuleBasedStateMachine):
         self.apply(content.unlink_item(self.state, key))
         self.assert_no_content(key, title_stays=("title",))
         assert key not in self.state["local"].get("lookup", {})
-        self.forget_the_emptied_fields(key)
+        self.forget_the_link(key, "title")
 
     @rule(n=ITEMS, link=st.none() | RECORDS)
     def change_the_refs_with_a_service(self, n, link):
@@ -366,6 +394,12 @@ class ContentMachine(RuleBasedStateMachine):
         if there:
             self.source[record] = next(self.numbers)
 
+    @rule(record=RECORDS, how=st.sampled_from(["", "bad reply", "bad value"]))
+    def break_a_record(self, record, how):
+        self.bad = {k: v for k, v in self.bad.items() if k != record}
+        if how:
+            self.bad[record] = how
+
     @rule(hours=st.sampled_from([1, 20, 24 * 40, 24 * 160, 24 * 400]))
     def wait(self, hours):
         self.now += timedelta(hours=hours)
@@ -387,13 +421,13 @@ class ContentMachine(RuleBasedStateMachine):
         change = content.tidy(self.state, self.now.isoformat(), self.languages)
         self.apply(change)
         for key, item in self.state["items"].items():
-            row = content.row_of(self.state, key)
-            link = content.ref_of(item)
+            row = marks.row_of(self.state, key)
+            link = marks.ref_of(item)
             if link is None:
-                self.assert_no_content(key, title_stays=content.NAME_FIELDS)
-                self.forget_the_emptied_fields(key)
+                self.assert_no_content(key, title_stays=marks.NAME_FIELDS)
+                self.forget_the_link(key, "title")
             if not self.has_token or link != Ref(row["source"], row["id"]):
-                self.assert_no_content(key, title_stays=content.NAME_FIELDS)
+                self.assert_no_content(key, title_stays=marks.NAME_FIELDS)
             if row["at"]:
                 age = self.now - datetime.fromisoformat(row["at"])
                 assert age < timedelta(days=lookup.TMDB.keep_days)
@@ -410,19 +444,24 @@ class ContentMachine(RuleBasedStateMachine):
     def start_a_batch(self):
         due = self.tidy()
         self.drop_batch()
-        readings, missing = {}, {}
-        for key in due[: content.BATCH]:
-            ref = content.ref_of(self.state["items"][key])
-            if ref.id in self.source:
-                poster = content.takes_poster(self.state, key)
-                readings[key] = self.read_record(ref.id, poster=poster, comes=True)
+        batch = Batch(self.state, due)
+        while read := batch.next(self.state):
+            record = read.ref.id
+            how = self.bad.get(record)
+            if record not in self.source:
+                batch.fail("lookup_not_found")
+            elif how == "bad reply":
+                batch.fail("lookup_bad_reply")
             else:
-                missing[key] = ref
-        self.batch = (self.state, readings, missing)
+                reading = self.read_record(record, poster=read.poster, comes=True)
+                if how:
+                    reading.content.values["year"] = 2999
+                batch.took(reading)
+        self.batch = (self.state, batch)
 
     def drop_batch(self):
         if self.batch:
-            for reading in self.batch[1].values():
+            for reading in self.batch[1].readings.values():
                 self.drop_unused(reading)
         self.batch = None
 
@@ -430,17 +469,17 @@ class ContentMachine(RuleBasedStateMachine):
     @rule()
     def end_the_batch(self):
         """The user can have done anything since the start of the batch."""
-        start, readings, missing = self.batch
+        start, batch = self.batch
         before = self.state
-        change = content.fill_batch(self.state, start, readings, missing, self.context)
+        change = batch.step(self.state, self.context)
         self.apply(change)
         self.drop_batch()
         for key, item in before["items"].items():
             assert self.state["items"][key]["refs"] == item["refs"]
-            row = content.row_of(before, key)
-            if row != content.row_of(start, key):
+            row = marks.row_of(before, key)
+            if row != marks.row_of(start, key):
                 assert self.state["items"][key] == item
-                assert content.row_of(self.state, key) == row
+                assert marks.row_of(self.state, key) == row
 
     @precondition(lambda self: self.has_token)
     @rule(n=ITEMS, record=RECORDS, comes=st.booleans())
@@ -453,16 +492,61 @@ class ContentMachine(RuleBasedStateMachine):
 
     @rule()
     def work_until_nothing_is_due(self):
-        """With a token, each item with a good link has the newest content."""
+        """A bad record stops no other one, and each good one has its newest content."""
         self.drop_batch()
-        for _ in range(3):
+        new: dict[str, content.Reading] = {}
+        for _ in range(4):
             self.start_a_batch()
-            _, readings, missing = self.batch
-            self.end_the_batch()
-            if not readings and not missing:
+            new |= self.batch[1].readings
+            if not self.batch[1].readings and not self.batch[1].failed:
                 break
+            self.end_the_batch()
         else:
             raise AssertionError("the background never stops")
+        if not self.has_token:
+            return
+        for key, item in self.state["items"].items():
+            row, ref = marks.row_of(self.state, key), marks.ref_of(item)
+            if key not in new or self.bad.get(ref.id):
+                continue
+            assert (row["id"], row["language"]) == (ref.id, self.language)
+            values = new[key].content.values
+            for field in FIELDS:
+                section, _, name = field.rpartition(".")
+                want = (values[section] if section else values)[name]
+                if (key, field) not in self.typed:
+                    assert read(item, field) == want, field
+
+    @rule(days=st.sampled_from([1, 30]))
+    def a_bad_record_stops_no_other_one(self, days):
+        """After its pause at the latest, each good link has content."""
+        self.has_token = True
+        self.now += timedelta(days=days)
+        self.work_until_nothing_is_due()
+        for key, item in self.state["items"].items():
+            ref, row = marks.ref_of(item), marks.row_of(self.state, key)
+            if ref and ref.id in self.source and ref.id not in self.bad:
+                pause = content.pause_after(row["fails"])
+                is_waiting = row["tried"] and self.now < pause + (
+                    datetime.fromisoformat(row["tried"])
+                )
+                assert row["at"] or is_waiting
+
+    @rule()
+    def move_to_a_new_home(self):
+        """The export goes into an empty document. The files do not come with it."""
+        self.drop_batch()
+        data = json.loads(json.dumps(transfer.build_export(self.state)))
+        for key in self.state["items"]:
+            if marks.ref_of(self.state["items"][key]) is None:
+                self.forget_the_link(key, *marks.NAME_FIELDS)
+        plan = transfer.plan_import(models.empty_state(), data, self.context)
+        assert plan.problems == []
+        again = transfer.plan_import(self.state, data, self.context)
+        assert all(again.state[name] == self.state[name] for name in self.state)
+        self.state, self.files, self.known = plan.state, {}, set()
+        for key in self.state["items"]:
+            self.assert_no_content(key, title_stays=marks.NAME_FIELDS)
 
     @rule()
     def clean_up(self):
@@ -478,7 +562,7 @@ class ContentMachine(RuleBasedStateMachine):
             assert file in named or fresh, file
         self.apply(content.lost_posters(self.state, missing))
         for key, item in self.state["items"].items():
-            file = content.row_of(self.state, key)["poster"]
+            file = marks.row_of(self.state, key)["poster"]
             assert not file or file in self.files
             # The picture of a user cannot come back, so its name stays.
             assert item["poster"] is None or content.is_own(item["poster"])
@@ -493,7 +577,7 @@ class ContentMachine(RuleBasedStateMachine):
 
     def assert_no_content(self, key, title_stays):
         for field in FIELDS:
-            if field in title_stays:
+            if field in title_stays or (key, field) in self.typed:
                 continue
             value = read(self.state["items"][key], field)
             assert "tmdb" not in str(value), (field, value)

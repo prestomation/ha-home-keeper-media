@@ -37,6 +37,7 @@
       "invalid_token": "Dit is geen API-leestoken. Kopieer het opnieuw.",
       "lookup_refused": "TMDB weigert dit token.",
       "lookup_offline": "TMDB geeft nu geen antwoord. Probeer het later opnieuw.",
+      "lookup_bad_reply": "TMDB geeft een antwoord dat niet bruikbaar is. Probeer het later opnieuw.",
       "lookup_busy": "TMDB krijgt nu te veel verzoeken. Probeer het over enkele minuten opnieuw."
     },
     "abort": {
@@ -235,6 +236,9 @@
     "lookup_offline": {
       "message": "TMDB geeft nu geen antwoord. Probeer het later opnieuw."
     },
+    "lookup_bad_reply": {
+      "message": "TMDB geeft een antwoord dat niet bruikbaar is. Probeer het later opnieuw."
+    },
     "lookup_busy": {
       "message": "TMDB krijgt nu te veel verzoeken. Probeer het over enkele minuten opnieuw."
     },
@@ -249,6 +253,9 @@
     },
     "lookup_no_link": {
       "message": "Het item heeft geen koppeling. Selecteer eerst een record."
+    },
+    "lookup_changed": {
+      "message": "De koppeling van het item is tijdens het zoeken gewijzigd. Probeer het opnieuw."
     },
     "poster_unreadable": {
       "message": "Home Keeper Media kan deze afbeelding niet lezen. Gebruik een JPEG-, PNG- of WebP-bestand."
