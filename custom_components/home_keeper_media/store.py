@@ -21,7 +21,7 @@ from homeassistant.core import Context as HAContext
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.dispatcher import async_dispatcher_send
-from homeassistant.helpers.storage import STORAGE_DIR, Store
+from homeassistant.helpers.storage import STORAGE_DIR
 from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN, SIGNAL_CHANGED, STORAGE_KEY, STORAGE_VERSION
@@ -30,6 +30,7 @@ from .core.fields import MediaError
 from .core.models import State, empty_state
 from .core.transitions import Change, Context, Event
 from .core.wishlist import Titles
+from .scan_kit.checked_store import CheckedStore, NotSaved
 
 #: What Home Assistant raises for a file that it cannot use as a storage file.
 _BAD_FILE = (HomeAssistantError, LookupError, NotImplementedError, TypeError)
@@ -57,27 +58,13 @@ async def async_keep(hass: HomeAssistant, path: str) -> str | None:
     return kept
 
 
-class _File(Store[dict[str, Any]]):
-    """The storage file. ``failed`` is True after a write that failed.
-
-    Home Assistant logs a failed write, and ``async_save`` then returns as if it worked.
-    """
-
-    failed = False
-
-    async def _async_write_data(self, *args: Any) -> None:
-        self.failed = True
-        await super()._async_write_data(*args)
-        self.failed = False
-
-
 class MediaStore:
     """The document, its file and its events."""
 
     def __init__(self, hass: HomeAssistant) -> None:
         self._hass = hass
         # A document is never changed in place, so a thread can make its JSON.
-        self._file = _File(
+        self._file: CheckedStore[dict[str, Any]] = CheckedStore(
             hass, STORAGE_VERSION, STORAGE_KEY, serialize_in_event_loop=False
         )
         # 1 change at a time, so each change starts from the result of the one before.
@@ -202,9 +189,9 @@ class MediaStore:
             async_dispatcher_send(self._hass, SIGNAL_CHANGED, change)
 
     async def _async_write(self, state: State) -> None:
-        self._file.failed = False
-        await self._file.async_save(state)
-        if self._file.failed:
+        try:
+            await self._file.async_save(state)
+        except NotSaved as err:
             raise HomeAssistantError(
                 translation_domain=DOMAIN, translation_key="save_failed"
-            )
+            ) from err

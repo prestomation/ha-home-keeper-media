@@ -12,6 +12,9 @@ the to-do item is off the list.
 ``todo.add_item`` of Home Assistant gives no uid, so a new link has None until the next
 plan finds the to-do item by its text. A link without a uid never adds a second to-do
 item, also if the list changed the text.
+
+A call that fails or needs too long can still have added the to-do item. The link then
+has ``"is_late": True``, and the next try waits until the to-do item can be there.
 """
 
 from __future__ import annotations
@@ -23,31 +26,55 @@ from typing import Any, Literal
 from . import rules
 from .fields import fold
 from .models import Record, State
-from .transitions import TODO_REMOVE
+from .transitions import (
+    TODO_REMOVE,
+    Change,
+    Context,
+    leave_list,
+    remember,
+    wish,
+)
 
 #: The to-do items of each list by its entity id. None is a list that did not answer.
 Lists = dict[str, list[Record] | None]
+
+
+Do = Literal["add", "again", "link", "leave", "drop", "gone", "keep"]
 
 
 @dataclass(frozen=True)
 class Step:
     """1 step for the caller.
 
-    * ``add``: add ``text`` to the list, and store ``link``.
+    * ``add``: add ``text`` to the list, and store ``link``, or :func:`is_late`.
+    * ``again``: the same, because an earlier ``add`` did not work.
     * ``link``: store ``link``.
     * ``leave``: forget the link, and remember to remove the to-do item ``uid``.
     * ``drop``: remove the to-do item ``uid``, if it is set, and forget the row ``key``
       of ``local.todo_remove``.
-    * ``keep``: turn ``buy`` off, because the to-do item is gone. The caller waits until
-      the to-do item is gone for some time, because a list can load its items late.
+    * ``gone``: forget the row ``key``, because the list does not have the to-do item.
+    * ``keep``: turn ``buy`` off, because the to-do item is gone.
     """
 
-    do: Literal["add", "link", "leave", "drop", "keep"]
+    do: Do
     key: str
     entity_id: str
     uid: str | None = None
     text: str = ""
     link: Record | None = None
+
+    @property
+    def adds(self) -> bool:
+        """Whether the list gets a new to-do item."""
+        return self.do in ("add", "again")
+
+    @property
+    def waits(self) -> bool:
+        """Whether the to-do item must be missing for some time before this step.
+
+        A list can load its items late, and it can need long for a new one.
+        """
+        return self.do in ("again", "gone", "keep")
 
 
 def text_of(item: Record) -> str:
@@ -88,10 +115,10 @@ def _is_done(row: Record) -> bool:
 
 def _target(state: State, item: Record) -> Any:
     """The list where the item must be, or None."""
-    wish = item["wishlist"]
-    if not wish or not wish["buy"]:
+    entry = item["wishlist"]
+    if not entry or not entry["buy"]:
         return None
-    return rules.settings_of(state, wish["person_id"])["wishlist_todo"]
+    return rules.settings_of(state, entry["person_id"])["wishlist_todo"]
 
 
 def _targets(state: State) -> dict[str, str]:
@@ -133,12 +160,14 @@ def plan(state: State, lists: Lists) -> list[Step]:
         (row["entity_id"], row["uid"]) for row in (*links.values(), *leaving.values())
     }
     steps: list[Step] = []
+    do: Do
     for key, left in sorted(leaving.items()):
         rows = lists.get(left["entity_id"])
         if rows is not None:
             row = _find_uid(rows, left["uid"])
-            uid = left["uid"] if row and not _is_done(row) else None
-            steps.append(Step("drop", key, left["entity_id"], uid))
+            uid = None if row and _is_done(row) else left["uid"]
+            do = "drop" if row else "gone"
+            steps.append(Step(do, key, left["entity_id"], uid))
     for key in sorted({*links, *targets}):
         link, target = links.get(key), targets.get(key)
         entity_id: str = link["entity_id"] if link else targets[key]
@@ -163,12 +192,54 @@ def plan(state: State, lists: Lists) -> list[Step]:
             new = {"entity_id": entity_id, "uid": uid, "bought": _is_done(row)}
             if new != link:
                 steps.append(Step("link", key, entity_id, link=new))
-        elif link is None:
+        elif link is None or link.get("is_late"):
             new = {"entity_id": entity_id, "uid": None, "bought": False}
-            steps.append(Step("add", key, entity_id, text=text, link=new))
+            do = "again" if link else "add"
+            steps.append(Step(do, key, entity_id, text=text, link=new))
         elif link["uid"]:
             steps.append(Step("keep", key, entity_id))
     return steps
+
+
+def _reason(step: Step, state: State) -> tuple[Any, Any]:
+    """What a step of a plan depends on."""
+    if step.do in ("drop", "gone"):
+        return state["local"].get(TODO_REMOVE, {}).get(step.key), None
+    item = state["items"].get(step.key)
+    return state["local"].get("todo", {}).get(step.key), item and _target(state, item)
+
+
+def is_due(step: Step, planned: State, state: State) -> bool:
+    """Whether *step* of a plan for the document *planned* still fits.
+
+    The user can change the wishlist during a call. That change asks for the next pass.
+    """
+    return _reason(step, planned) == _reason(step, state)
+
+
+def is_late(step: Step, state: State, _ctx: Context) -> Change:
+    """Store that the to-do item of an ``add`` can still come."""
+    return remember(state, "todo", step.key, (step.link or {}) | {"is_late": True})
+
+
+def done(step: Step, planned: State, state: State, ctx: Context) -> Change:
+    """The change of the document after the to-do list has its part of *step*.
+
+    The link to a new to-do item is always right, also if the item is off the wishlist.
+    """
+    if not step.adds and not is_due(step, planned, state):
+        return Change(state, {}, ())
+    match step.do:
+        case "add" | "again" | "link":
+            return remember(state, "todo", step.key, step.link)
+        case "leave":
+            return leave_list(state, step.key, step.uid)
+        case "drop" | "gone":
+            return remember(state, TODO_REMOVE, step.key, None)
+        case "keep":
+            person = state["items"][step.key]["wishlist"]["person_id"]
+            change = remember(state, "todo", step.key, None)
+            return change.then(lambda new, _: wish(new, step.key, person, ctx))
 
 
 def _find_uid(rows: list[Record], uid: Any) -> Record | None:

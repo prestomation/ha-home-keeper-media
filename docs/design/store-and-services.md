@@ -10,7 +10,7 @@ implements:
   - custom_components/home_keeper_media/texts.py
   - custom_components/home_keeper_media/core/projections.py
 related: [core, architecture, shared-places, cover-scan]
-source_hash: 50f83a47a6a5
+source_hash: db349c23cd64
 ---
 
 # Store and services
@@ -45,8 +45,9 @@ sections as before, it saves nothing. The entities, the links and the open tabs 
 signal. These steps are 1 task that goes on when the caller is cancelled. A step with `quiet` sends
 no signal. Only the [queue of the scans](cover-scan.md) uses it.
 
-Home Assistant logs a failed write, and `Store.async_save` then returns as usual. So the store has
-its own subclass that sees the failure. The call then fails with `save_failed`.
+Home Assistant logs a failed write, and `Store.async_save` then returns as usual. So the file is a
+`CheckedStore` of the scanner kit, which sees the failure. The call then fails with `save_failed`.
+It also fails while Home Assistant stops, because the file is then written later.
 
 **Setup.** `document.load` checks the file. Damage or a newer version gives a setup error with a
 translated reason. The first setup saves an empty document and then sets `has_document` in the data

@@ -95,6 +95,11 @@ def is_open(loan: Record) -> bool:
     return loan["returned"] is None
 
 
+def wants_task(loan: Record) -> bool:
+    """Whether the loan has a task in Home Keeper now."""
+    return is_open(loan) and loan["due"] is not None
+
+
 def is_overdue(loan: Record, today: str) -> bool:
     """Whether the loan is open and its due date is before *today*."""
     return is_open(loan) and loan["due"] is not None and loan["due"] < today
@@ -203,6 +208,14 @@ def done_in_year(state: State, person_id: str, year: int) -> int:
         row["status"] == "done" and (row["finished"] or "").startswith(f"{year:04d}-")
         for row in rows
     )
+
+
+def new_names(shown: dict[str, str], now: dict[str, str]) -> dict[str, str]:
+    """The people of *now* who need new entities: *shown* has another name, or none.
+
+    Both are ``{person id: name}``.
+    """
+    return {key: name for key, name in now.items() if shown.get(key) != name}
 
 
 # ── The rules of the document ────────────────────────────────────────────────

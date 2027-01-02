@@ -44,12 +44,14 @@ def next_step(state: State, library: Library) -> Step:
     return "wait" if library.status == "loading" else "release"
 
 
-def is_lost(state: State, library: Places) -> bool:
-    """Whether the library has no place, and the copy here has one.
+def is_lost(state: State, library: Places, owner: str, was_emptied: bool) -> bool:
+    """Whether the library *owner* of the copy here lost its places.
 
-    Home Assistant starts an integration with no data after damage to its file.
+    Home Assistant starts an integration with no data after damage to its file. With
+    *was_emptied*, the library told that a place is gone, so an empty one is right.
     """
-    return bool(state["rooms"]) and not library["rooms"]
+    is_empty = bool(state["rooms"]) and not library["rooms"]
+    return state["shelf_owner"] == owner and is_empty and not was_emptied
 
 
 def places_of(state: State) -> Places:
@@ -194,6 +196,22 @@ def adopt(state: State, library: Places, owner: str, plan: MergePlan) -> Change:
 def mirror(state: State, library: Places) -> Change:
     """Renew the copy. A copy on a shelf that the library deleted has no shelf then."""
     return _replace(state, library, state["shelf_owner"]).done({})
+
+
+def share(
+    library: Places, owner: str, was_emptied: bool, state: State, _ctx: Any = None
+) -> Change:
+    """Use the places of the library *owner*, or give what it lacks as the record.
+
+    The caller sends these places to the library and then asks again.
+    """
+    lost = is_lost(state, library, owner, was_emptied)
+    if state["shelf_owner"] == owner and not lost:
+        return mirror(state, library)
+    plan = plan_merge(state, library)
+    if plan.complete:
+        return adopt(state, library, owner, plan)
+    return Change(state, plan.missing, ())
 
 
 def release(state: State) -> Change:

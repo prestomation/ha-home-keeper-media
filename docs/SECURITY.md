@@ -95,9 +95,14 @@ can do this, with `set_person_settings`.
 
 Home Assistant shows each entity to each user, and each user can call the `todo` services. So:
 
-- The list "Up next" of a person takes a change only from that person, from an admin or from an
-  automation. Another user gets the error `todo_not_allowed`.
-- Assist gives no user with a change of a to-do list. So Assist cannot change the lists "Up next".
+- A service call of a user changes the list "Up next" only for their own person, or if the user is
+  an admin. Another user gets the error `todo_not_allowed`. An automation can change each list.
+- Assist, by voice and by chat, can change the list "Up next" of each person, because Home Assistant
+  gives no user with such a change. So a person who speaks to Assist can change the list of another
+  person. A new title on a list adds an item to the library.
+- From a to-do list, Assist gets only the titles, their ids and if they are done. A list has no
+  rating and no note. Assist reads and changes only the lists that are exposed to it. Home Assistant
+  exposes a new to-do list by default, and you can turn that off in the settings of the entity.
 - If a person does not share their status, the 3 entities of that person are unavailable and have
   no data.
 - A user can add a title to their own list "Up next". If the library has no item with that title,
