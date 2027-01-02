@@ -267,7 +267,7 @@ function notesSection(ctx: ViewCtx, item: Item): string {
   const tabs = names
     .map((name) => `<button type="button" class="hkm-subtab${tab === name ? ' on' : ''}" data-act="notes-tab" data-value="${name}" data-k="nt-${name}" aria-pressed="${tab === name}">${tx(`item.notes_${name}`)}</button>`)
     .join('');
-  const form = `<form data-form="notes" class="hkm-notes-form"><textarea name="text" rows="6" maxlength="20000" data-k="notes-text" aria-label="${tx(`item.notes_${tab}`)}">${escapeHTML(text)}</textarea><div class="hkm-dlg-actions">${button(t('action.cancel'), 'notes-cancel', 'text', 'notes-cancel')}<button class="hkm-btn primary" type="submit" data-k="notes-save">${tx('action.save')}</button></div></form>`;
+  const form = `<form data-form="notes" class="hkm-notes-form"><textarea name="text" rows="6" maxlength="20000" data-k="notes-text" data-keep="${escapeHTML(item.id)}/${tab}" aria-label="${tx(`item.notes_${tab}`)}">${escapeHTML(text)}</textarea><div class="hkm-dlg-actions">${button(t('action.cancel'), 'notes-cancel', 'text', 'notes-cancel')}<button class="hkm-btn primary" type="submit" data-k="notes-save">${tx('action.save')}</button></div></form>`;
   const view = `${markdownBlock(text) || `<p class="hkm-muted">${tx('item.no_notes')}</p>`}${canEdit ? button(t('action.edit_notes'), 'notes-edit', 'text', 'notes-edit') : ''}`;
   return `<section class="hkm-card"><div class="hkm-subtabs">${tabs}</div>${ctx.ui.editNotes && canEdit ? form : view}${tab === 'private' ? `<span class="hkm-muted small">${tx('item.private_hint')}</span>` : ''}</section>`;
 }

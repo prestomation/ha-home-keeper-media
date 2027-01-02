@@ -57,10 +57,10 @@ describe('setLanguage', () => {
 
 describe('t', () => {
   it('fills tokens and keeps unknown tokens', () => {
-    expect(t('book.page_of', { page: 3, pages: 10 })).toBe('Page 3 of 10');
-    expect(t('book.page_of', { page: 0 })).toBe('Page 0 of {pages}');
-    expect(t('book.page_of', { page: null, pages: '' })).toBe('Page {page} of ');
-    expect(t('book.page_of')).toBe('Page {page} of {pages}');
+    expect(t('card.goal_of', { done: 3, goal: 10, year: 2026 })).toBe('Finished in 2026: 3 of 10');
+    expect(t('card.goal_of', { done: 0 })).toBe('Finished in {year}: 0 of {goal}');
+    expect(t('card.goal_of', { done: null, goal: '', year: 1 })).toBe('Finished in 1: {done} of ');
+    expect(t('card.goal_of')).toBe('Finished in {year}: {done} of {goal}');
   });
   it('falls back to English, then to the key', () => {
     withKeys({ 'tmp.en': 'English only' }, () => {
@@ -128,5 +128,20 @@ describe('formatters', () => {
     expect(formatAgo(3)).toBe('3 days ago');
     setLanguage('de');
     expect(formatNumber(3890)).toBe('3.890');
+  });
+});
+
+describe('the forms of a count', () => {
+  const forms = (lang, numbers) => {
+    setLanguage(lang);
+    return numbers.map((n) => tn('count.books', n));
+  };
+  it('has each form that a language uses', () => {
+    expect(forms('en', [1, 12])).toEqual(['1 book', '12 books']);
+    expect(forms('pl', [1, 3, 12, 22])).toEqual(['1 książka', '3 książki', '12 książek', '22 książki']);
+    expect(forms('uk', [1, 2, 5, 21])).toEqual(['1 книга', '2 книги', '5 книг', '21 книга']);
+    expect(forms('ru', [1, 2, 5])).toEqual(['1 книга', '2 книги', '5 книг']);
+    expect(forms('cs', [1, 2, 5])).toEqual(['1 kniha', '2 knihy', '5 knih']);
+    expect(forms('zh-Hans', [1, 12])).toEqual(['1 本书', '12 本书']);
   });
 });

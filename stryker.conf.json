@@ -3,7 +3,7 @@
   "packageManager": "npm",
   "testRunner": "vitest",
   "vitest": {
-    "configFile": "vitest.stryker.config.js"
+    "configFile": "vitest.stryker.config.mjs"
   },
   "coverageAnalysis": "perTest",
   "reporters": ["progress", "clear-text", "json"],

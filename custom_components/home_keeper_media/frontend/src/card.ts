@@ -333,8 +333,10 @@ export class HomeKeeperMediaCardEditor extends HTMLElement {
   private _hass?: HomeAssistant;
 
   setConfig(config: CardConfig): void {
+    // The dashboard gives each change back. A render then would take the focus away.
+    const same = this.childElementCount > 0 && JSON.stringify(config) === JSON.stringify(this._config);
     this._config = { ...config };
-    this._render();
+    if (!same) this._render();
   }
 
   set hass(hass: HomeAssistant) {

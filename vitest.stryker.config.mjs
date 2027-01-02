@@ -1,10 +1,10 @@
 import { defineConfig, mergeConfig } from 'vitest/config';
 
-import baseConfig from './vitest.config.js';
+import baseConfig from './vitest.config.mjs';
 
 // Vitest config used only by Stryker (see stryker.conf.json).
 //
-// It is the normal config minus 3 kinds of test file:
+// It is the normal config minus these test files:
 //
 // - `*-parity.test.js` reads `src/*.ts` as text. Inside the Stryker sandbox it
 //   reads mutated source, so a mutant that changes a string literal turns it red
@@ -14,7 +14,7 @@ import baseConfig from './vitest.config.js';
 //   are the stricter measure of the pure module.
 // - `tests/frontend/` tests the scripts of the docs site, which no mutant changes.
 //
-// `ci/test-frontend.sh` still runs all 3 kinds on every PR.
+// The `frontend` job of `test.yml` runs them all on every PR.
 export default mergeConfig(
   baseConfig,
   defineConfig({

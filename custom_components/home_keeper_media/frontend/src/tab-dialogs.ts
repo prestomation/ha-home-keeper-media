@@ -76,7 +76,9 @@ class Form {
 
   check(name: string, label: string, first: boolean, hint = '', live = false): string {
     const on = this.values[name] ?? first;
-    return `<label class="hkm-check"><input type="checkbox" name="${name}" data-k="d-${name}"${live ? ' data-chg="dialog"' : ''}${on ? ' checked' : ''} /><span>${escapeHTML(label)}${hint && `<span class="hkm-muted small block">${escapeHTML(hint)}</span>`}</span></label>`;
+    // A name can have the id of a copy in it.
+    const safe = escapeHTML(name);
+    return `<label class="hkm-check"><input type="checkbox" name="${safe}" data-k="d-${safe}"${live ? ' data-chg="dialog"' : ''}${on ? ' checked' : ''} /><span>${escapeHTML(label)}${hint && `<span class="hkm-muted small block">${escapeHTML(hint)}</span>`}</span></label>`;
   }
 }
 

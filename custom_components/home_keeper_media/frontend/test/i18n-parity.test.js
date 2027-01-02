@@ -5,32 +5,30 @@ import { DEFAULT_LOCALE, LOCALES } from '../src/locales/index.ts';
 
 // Translation gates: key parity, placeholder parity, untranslated leaks, plural
 // completeness and key usage. Key usage reads `src/*.ts` off disk, so this file is
-// a `*-parity` test that the mutation run skips (see vitest.stryker.config.js).
+// a `*-parity` test that the mutation run skips (see vitest.stryker.config.mjs).
 
 const EN = LOCALES[DEFAULT_LOCALE];
 const OTHER = Object.keys(LOCALES).filter((l) => l !== DEFAULT_LOCALE);
 const PLURAL = /^(.*)\.(zero|one|two|few|many|other)$/;
 
-// Values that are the same as English by design: the product name, file format
-// names, the "ISBN" code and a bare "{name}: {list}" pair. Keep this list short.
-const IDENTICAL = new Set(['card.name', 'scan.isbn', 'import.source_goodreads', 'import.source_storygraph', 'wishlist.list_for']);
+// Names of disc formats. They are the same in each language.
+const IDENTICAL = new Set(['format.4k_bluray', 'format.bluray', 'format.dvd']);
 
-// Words that are the same as English in one language, reviewed one by one. "Person",
-// "Format", "Status", "Version", "Export" and "Optional" are the native words in the
-// Germanic languages listed. French uses "Page", "Format", "Source" and "Sections".
-// Italian uses "Area". Dutch and Danish use "Paperback", Polish uses "Audiobook",
-// Danish uses "Note" and the verb "Scan". Danish and Norwegian use the verb "Send".
+// Words that are the same as in English in 1 language. Each one was read by itself.
 const COGNATES = {
-  ca: ['copy.format'],
-  cs: ['settings.export'],
-  da: ['action.scan', 'common.person', 'common.version', 'copy.format', 'copy.note', 'filter.status_label', 'format.kind_paperback', 'ol.send_button', 'scan.scan_shelf'],
-  de: ['common.optional', 'common.person', 'common.version', 'copy.format', 'dialog.name', 'filter.status_label', 'import.source_library', 'settings.export'],
-  fr: ['book.page', 'book.page_n', 'book.pages.one', 'book.pages.other', 'common.version', 'copy.format', 'editor.sections', 'import.source'],
-  it: ['dialog.area', 'shelves.area'],
-  nb: ['common.person', 'copy.format', 'filter.status_label', 'ol.send_button'],
-  nl: ['filter.status_label', 'format.kind_paperback'],
-  pl: ['copy.format', 'format.kind_audiobook'],
-  sv: ['common.person', 'common.version', 'copy.format', 'filter.status_label', 'settings.export'],
+  ca: ['field.format', 'filter.format', 'format.digital'],
+  cs: ['action.export'],
+  da: ['common.version', 'field.format', 'field.note', 'field.person', 'field.status', 'filter.format', 'filter.status', 'format.digital', 'import.problems.one', 'import.section_statuses'],
+  de: ['action.export', 'common.version', 'field.barcode', 'field.format', 'field.genres', 'field.name', 'field.person', 'field.status', 'filter.format', 'filter.status', 'format.digital', 'import.section_statuses'],
+  es: ['format.digital'],
+  fi: ['card.title', 'nav.label'],
+  fr: ['common.version', 'count.minutes.one', 'count.minutes.other', 'editor.sections', 'field.format', 'field.genres', 'field.note', 'field.runtime', 'filter.format'],
+  it: ['card.title', 'field.area', 'field.cast', 'nav.label', 'shelves.area'],
+  nb: ['field.format', 'field.person', 'field.status', 'filter.format', 'filter.status', 'format.digital', 'import.problems.one', 'import.section_statuses'],
+  nl: ['card.title', 'count.items.one', 'count.items.other', 'field.cast', 'field.genres', 'field.status', 'filter.status', 'import.section_items', 'import.section_statuses', 'nav.items', 'nav.label'],
+  pl: ['card.title', 'field.format', 'field.status', 'filter.format', 'filter.status', 'import.problems.one', 'import.section_statuses', 'nav.label'],
+  'pt-BR': ['count.items.one', 'field.status', 'filter.status', 'format.digital', 'import.section_statuses'],
+  sv: ['action.export', 'common.version', 'field.format', 'field.person', 'field.status', 'filter.format', 'filter.status', 'format.digital', 'import.problems.one', 'import.section_statuses'],
 };
 
 const tokens = (s) => [...new Set(String(s).match(/\{\w+\}/g) ?? [])].sort();
@@ -39,7 +37,10 @@ describe.each(OTHER)('locale %s', (lang) => {
   const table = LOCALES[lang];
 
   it('has every English key and no extra key except plural forms', () => {
-    expect(Object.keys(EN).filter((k) => !(k in table))).toEqual([]);
+    // A language with no form "one", such as Chinese, has only "other".
+    const forms = new Intl.PluralRules(lang).resolvedOptions().pluralCategories;
+    const unused = (k) => EN[k.replace(/\.one$/, '.other')] !== undefined && k.endsWith('.one') && !forms.includes('one');
+    expect(Object.keys(EN).filter((k) => !(k in table) && !unused(k))).toEqual([]);
     const extra = Object.keys(table).filter((k) => !(k in EN));
     const bad = extra.filter((k) => {
       const m = k.match(PLURAL);
@@ -64,7 +65,7 @@ describe.each(OTHER)('locale %s', (lang) => {
 
   it('has every plural category that the language uses', () => {
     const cats = new Intl.PluralRules(lang).resolvedOptions().pluralCategories;
-    const bases = new Set(Object.keys(EN).map((k) => k.match(PLURAL)?.[1]).filter(Boolean));
+    const bases = new Set(Object.keys(EN).filter((k) => k.endsWith('.one')).map((k) => k.slice(0, -4)));
     const missing = [];
     for (const base of bases) for (const c of cats) if (table[`${base}.${c}`] === undefined) missing.push(`${base}.${c}`);
     expect(missing).toEqual([]);
@@ -72,38 +73,37 @@ describe.each(OTHER)('locale %s', (lang) => {
 });
 
 describe('key usage', () => {
-  const rel = 'custom_components/home_keeper_library/frontend/src';
+  const rel = 'custom_components/home_keeper_media/frontend/src';
   const dir = existsSync(resolve(process.cwd(), rel)) ? resolve(process.cwd(), rel) : resolve(process.cwd(), 'src');
   const SRC = readdirSync(dir)
     .filter((f) => f.endsWith('.ts'))
     .map((f) => readFileSync(`${dir}/${f}`, 'utf8'))
     .join('\n');
-  const literal = (fn) => [...SRC.matchAll(new RegExp(`\\b${fn}\\(\\s*'([^']+)'`, 'g'))].map((m) => m[1]);
-  const T_KEYS = new Set(literal('t'));
-  const TN_KEYS = new Set(literal('tn'));
-  // A dynamic key: t(`prefix.${x}`). Each key with that prefix counts as used.
-  const DYN = [...new Set([...SRC.matchAll(/\btn?\(\s*`([^`$]*)\$\{/g)].map((m) => m[1]))];
+  const base = (key) => key.match(PLURAL)?.[1];
+  // Each quoted text with the form of a key: a known first part, a dot and a name.
+  const groups = [...new Set(Object.keys(EN).map((key) => key.split('.')[0]))].join('|');
+  const QUOTED = new Set([...SRC.matchAll(new RegExp(`'((?:${groups})\\.[a-z0-9_]+)'`, 'g'))].map((m) => m[1]));
+  // A dynamic key, such as t(`prefix.${x}`). Each key with that prefix counts as used.
+  const DYN = [...new Set([...SRC.matchAll(/\bt[nx]?n?\(\s*`([^`$]*)\$\{/g)].map((m) => m[1]))];
 
-  it('every literal t() key is in English', () => {
-    expect([...T_KEYS].filter((k) => EN[k] === undefined)).toEqual([]);
+  it('has each key that the source names', () => {
+    const known = new Set(Object.keys(EN).map((key) => base(key) ?? key));
+    expect([...QUOTED].filter((key) => !known.has(key))).toEqual([]);
   });
 
-  it('every literal tn() key has an English .one and .other', () => {
-    expect([...TN_KEYS].filter((k) => EN[`${k}.other`] === undefined || EN[`${k}.one`] === undefined)).toEqual([]);
+  it('has the forms "one" and "other" for each count', () => {
+    const counts = [...SRC.matchAll(/\b(?:tn|txn)\(\s*'([^']+)'/g)].map((m) => m[1]);
+    expect(counts.length).toBeGreaterThan(5);
+    expect(counts.filter((key) => EN[`${key}.other`] === undefined || EN[`${key}.one`] === undefined)).toEqual([]);
   });
 
-  it('every English key is used', () => {
-    const used = (key) => {
-      const base = key.match(PLURAL)?.[1];
-      if (T_KEYS.has(key) || (base && TN_KEYS.has(base))) return true;
-      return DYN.some((p) => p.includes('.') && key.startsWith(p));
-    };
-    expect(Object.keys(EN).filter((k) => !used(k))).toEqual([]);
+  it('uses every key', () => {
+    const used = (key) => QUOTED.has(base(key) ?? key) || DYN.some((prefix) => key.startsWith(prefix));
+    expect(Object.keys(EN).filter((key) => !used(key))).toEqual([]);
   });
 
-  it('every dynamic prefix has keys', () => {
-    for (const p of DYN.filter((x) => x.includes('.'))) {
-      expect(Object.keys(EN).some((k) => k.startsWith(p)), p).toBe(true);
-    }
+  it('has keys for each dynamic prefix', () => {
+    expect(DYN).toContain('status.');
+    for (const prefix of DYN) expect(Object.keys(EN).some((key) => key.startsWith(prefix)), prefix).toBe(true);
   });
 });

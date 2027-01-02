@@ -5,7 +5,7 @@ import { mountConfirm } from '../src/confirm-dialog.ts';
 
 let host;
 let handle;
-const content = { title: 'Delete "Dune"?', body: 'Copies: 2\nYou cannot undo this.', confirmLabel: 'Delete book' };
+const content = { title: 'Delete "Winter Signal"?', body: 'Copies: 2\nYou cannot undo this.', confirmLabel: 'Delete item' };
 
 function mount(handlers = {}) {
   const h = { onCancel: vi.fn(), onConfirm: vi.fn(), ...handlers };
@@ -36,9 +36,9 @@ describe('mountConfirm', () => {
     mount();
     const modal = $('[role="alertdialog"]');
     expect(modal.getAttribute('aria-modal')).toBe('true');
-    expect(host.getElementById(modal.getAttribute('aria-labelledby')).textContent).toBe('Delete "Dune"?');
+    expect(host.getElementById(modal.getAttribute('aria-labelledby')).textContent).toBe('Delete "Winter Signal"?');
     expect(host.getElementById(modal.getAttribute('aria-describedby')).textContent).toBe('Copies: 2\nYou cannot undo this.');
-    expect($('[data-k="confirm-ok"]').textContent).toBe('Delete book');
+    expect($('[data-k="confirm-ok"]').textContent).toBe('Delete item');
     expect($('[data-k="confirm-ok"]').classList.contains('danger-primary')).toBe(true);
   });
 

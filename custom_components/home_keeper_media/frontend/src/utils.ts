@@ -261,7 +261,7 @@ export function parseRoute(path: string): TabRoute {
   const [head, id = null] = [...parts, last].map(decodePart);
   let view: View = 'items';
   if (head === 'items' && id) view = 'item';
-  else if (head in VIEW_QUERY && head !== 'item') view = head as View;
+  else if (Object.keys(VIEW_QUERY).includes(head) && head !== 'item') view = head as View;
   return { view, id: view === 'item' || view === 'shelves' ? id : null, query: cleanQuery(view, query) };
 }
 
