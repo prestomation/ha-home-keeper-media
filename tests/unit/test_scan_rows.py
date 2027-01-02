@@ -486,5 +486,5 @@ class PhotosModel(RuleBasedStateMachine):
 
 TestPhotosModel = PhotosModel.TestCase
 TestPhotosModel.settings = settings(
-    max_examples=800, stateful_step_count=40, deadline=None
+    max_examples=8 * settings().max_examples, stateful_step_count=40, deadline=None
 )

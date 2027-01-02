@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# The model tests and the property tests of the core and of the scans with random inputs, and 20 times as
-# many as on a pull request. A failure prints the sequence, and the seed makes the run
-# again:
+# The model tests and the property tests of the core and of the scans with random inputs,
+# and 20 times as many as on a pull request. A failure prints the sequence, and the seed
+# makes the run again:
 #
 #   SEED=123 bash ci/test-models.sh
 #
