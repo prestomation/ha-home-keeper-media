@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import ast
 import asyncio
+import gc
 import logging
 import time
 from pathlib import Path
@@ -60,7 +61,9 @@ ALLOWED_LOGS = {
 
 
 def _long_work() -> None:
-    time.sleep(LOOP_STEP_BUDGET + 0.05)
+    end = time.thread_time() + LOOP_STEP_BUDGET + 0.05
+    while time.thread_time() < end:
+        pass
 
 
 @pytest.mark.loop_steps_opt_out(reason="it makes a long step to test the monitor")
@@ -76,6 +79,22 @@ async def test_the_loop_step_monitor_sees_a_long_step(loop_steps: LoopSteps) -> 
     await done
     assert loop_steps.longest > LOOP_STEP_BUDGET
     assert loop_steps.where.endswith("long_step")
+
+
+async def test_the_garbage_collection_does_not_count(loop_steps: LoopSteps) -> None:
+    heap = [[] for _ in range(1_000_000)]
+    done = asyncio.get_running_loop().create_future()
+
+    def collect() -> None:
+        start = time.thread_time()
+        while time.thread_time() < start + LOOP_STEP_BUDGET + 0.05:
+            gc.collect()
+        done.set_result(len(heap))
+
+    await loop_steps.start_over()
+    asyncio.get_running_loop().call_soon(collect)
+    await done
+    assert 0 < loop_steps.longest <= LOOP_STEP_BUDGET
 
 
 async def test_a_long_preparation_does_not_count(loop_steps: LoopSteps) -> None:

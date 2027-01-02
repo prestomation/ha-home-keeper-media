@@ -25,10 +25,12 @@ Keeper Library. With it, the real library is there too, and ``with_library/`` ru
 from __future__ import annotations
 
 import asyncio
+import gc
 import logging
 import os
 import re
 import sys
+import threading
 import time
 from collections.abc import AsyncIterator, Awaitable, Callable, Iterator
 from datetime import timedelta
@@ -74,7 +76,16 @@ CHECKED_LOGGERS = (
 
 
 class LoopSteps:
-    """Times every event-loop step (each ``Handle._run``) while it is on."""
+    """Times every event-loop step (each ``Handle._run``) while it is on.
+
+    The time is the CPU time of the thread. With the time of a clock, a test fails by
+    chance when other programs keep the machine busy. A step that only waits is a
+    blocking call, which the ``blockbuster`` fixture finds.
+
+    The time of the garbage collection in a step does not count. A full collection walks
+    all objects of Home Assistant and of the tests, and it comes in any step. So its
+    time says nothing about that step.
+    """
 
     def __init__(self) -> None:
         self.on = False
@@ -107,25 +118,39 @@ class LoopSteps:
     def install(self) -> Iterator[None]:
         original = asyncio.events.Handle._run
         steps = self
+        thread = threading.get_ident()
+        collected = collection = 0.0
+
+        def note_collection(phase: str, _info: dict[str, int]) -> None:
+            nonlocal collected, collection
+            if threading.get_ident() != thread:
+                return
+            if phase == "start":
+                collection = time.thread_time()
+            else:
+                collected += time.thread_time() - collection
 
         def timed(handle: asyncio.Handle) -> None:
             if not steps.on:
                 return original(handle)
-            start = time.perf_counter()
+            before = collected
+            start = time.thread_time()
             try:
                 return original(handle)
             finally:
-                spent = time.perf_counter() - start
+                spent = time.thread_time() - start - (collected - before)
                 steps.samples.append(spent)
                 if spent > steps.longest:
                     steps.longest = spent
                     steps.where = steps.describe(handle)
 
+        gc.callbacks.append(note_collection)
         asyncio.events.Handle._run = timed  # type: ignore[method-assign]
         try:
             yield
         finally:
             asyncio.events.Handle._run = original  # type: ignore[method-assign]
+            gc.callbacks.remove(note_collection)
 
 
 @pytest.fixture(autouse=True)
