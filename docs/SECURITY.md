@@ -93,6 +93,7 @@ Home Assistant shows each entity to each user, and each user can call the `todo`
 
 - The list "Up next" of a person takes a change only from that person, from an admin or from an
   automation. Another user gets the error `todo_not_allowed`.
+- Assist gives no user with a change of a to-do list. So Assist cannot change the lists "Up next".
 - If a person does not share their status, the 3 entities of that person are unavailable and have
   no data.
 - A user can add a title to their own list "Up next". If the library has no item with that title,

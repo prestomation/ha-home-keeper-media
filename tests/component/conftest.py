@@ -61,6 +61,7 @@ from ha_harness import (  # noqa: E402
     async_fire_time_changed,
 )
 from homeassistant.core import Context  # noqa: E402
+from homeassistant.helpers import entity_registry as er  # noqa: E402
 from homeassistant.util import dt as dt_util  # noqa: E402
 
 import custom_components  # noqa: E402, F401
@@ -270,6 +271,16 @@ def add_person(hass, person_id: str, user_id: str | None = None) -> None:
         "home",
         {"id": person_id, "user_id": user_id, "friendly_name": person_id.title()},
     )
+
+
+@pytest.fixture
+def library_list(hass) -> str:
+    """A to-do list of Home Keeper Library, such as the books that a person wants."""
+    registry = er.async_get(hass)
+    key = ("todo", "home_keeper_library", "alex_want")
+    entity_id = registry.async_get_or_create(*key).entity_id
+    hass.states.async_set(entity_id, "0")
+    return str(entity_id)
 
 
 @pytest.fixture

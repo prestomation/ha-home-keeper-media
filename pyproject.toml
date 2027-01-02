@@ -61,6 +61,7 @@ only_mutate = [
     "custom_components/home_keeper_media/core/tmdb.py",
     "custom_components/home_keeper_media/core/transfer.py",
     "custom_components/home_keeper_media/core/transitions.py",
+    "custom_components/home_keeper_media/core/up_next.py",
     "custom_components/home_keeper_media/core/wishlist.py",
 ]
 pytest_add_cli_args = ["-p", "no:pytest_homeassistant"]

@@ -6,11 +6,14 @@
 * A deleted to-do item removes the status. The rating, the dates and the notes stay.
 
 Home Assistant lets each user change each to-do list. So each method here checks that
-the caller is the person or an admin.
+the caller is the person or an admin. Assist calls the methods with no service call and
+gives no user, so it cannot change these lists.
 """
 
 from __future__ import annotations
 
+import asyncio
+from contextvars import ContextVar
 from typing import Any
 
 from homeassistant.components.todo import (
@@ -19,22 +22,29 @@ from homeassistant.components.todo import (
     TodoListEntity,
     TodoListEntityFeature,
 )
-from homeassistant.core import HomeAssistant
+from homeassistant.core import Context as HAContext
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import people
 from .const import DOMAIN
-from .core import rules, transitions, wishlist
+from .core import rules, transitions, up_next, wishlist
 from .core.fields import MediaError
-from .core.models import Record, State
-from .core.transitions import Change, Context
 from .entity import PersonEntity, async_add_for_people
 from .runtime import MediaConfigEntry
 from .services import error_of
 from .store import Step
 
 PARALLEL_UPDATES = 0
+
+#: The context of the service call in this task, until a method takes it. The entity has
+#: only 1 context, which stays after the call, and a second call replaces it. It is in a
+#: list, so a task that got a copy of this variable sees that it is taken. The task is
+#: the one that made the call, and Home Assistant calls the method in a new one.
+_CALL: ContextVar[list[tuple[HAContext, asyncio.Task[Any] | None]]] = ContextVar(
+    f"{DOMAIN}_todo_call"
+)
 
 
 async def async_setup_entry(
@@ -91,46 +101,66 @@ class UpNextList(PersonEntity, TodoListEntity):
             for item in rules.with_status(self.document, self.person.id, "want")
         ]
 
+    @callback
+    def async_set_context(self, context: HAContext) -> None:
+        """Keep the context also for the service call of this task.
+
+        Home Assistant calls the method in the same step of the event loop. A read calls
+        no method, so the context goes away after that step, and the caller of the read
+        cannot use it before.
+        """
+        super().async_set_context(context)
+        call = [(context, asyncio.current_task())]
+        _CALL.set(call)
+        self.hass.loop.call_soon(call.clear)
+
     async def _async_change(self, step: Step) -> None:
-        """Change the document, if the caller is the person or an admin."""
-        # Home Assistant puts the context of the call on the entity first.
-        user_id = self._context.user_id if self._context else None
-        caller = await people.async_caller(self.hass, user_id)
-        if not caller.is_admin and caller.person_id != self.person.id:
+        """Change the document, if the caller is the person or an admin.
+
+        Call it before any other ``await``.
+        """
+        call = _CALL.get(None)
+        context, caller = call.pop() if call else (None, None)
+        if (
+            context is None
+            or caller is asyncio.current_task()
+            or not await self._async_may_change(context)
+        ):
             raise HomeAssistantError(
                 translation_domain=DOMAIN,
                 translation_key="todo_not_allowed",
                 translation_placeholders={"person": self.person.name},
             )
+        # The first read of many titles takes some time.
+        await self.hass.async_add_executor_job(self._store.titles.update, self.document)
         try:
-            await self._store.async_apply(step, context=self._context)
+            await self._store.async_apply(step, context=context)
         except MediaError as err:
             raise error_of(err) from err
 
+    async def _async_may_change(self, context: HAContext) -> bool:
+        caller = await people.async_caller(self.hass, context.user_id)
+        return up_next.may_change(
+            is_admin=caller.is_admin, caller=caller.person_id, person_id=self.person.id
+        )
+
     async def async_create_todo_item(self, item: TodoItem) -> None:
         """Give the status ``want`` to the item with this title."""
-        title = item.summary or ""
-
-        def step(state: State, ctx: Context) -> Change:
-            found = self._store.titles.find(state, title)
-            change = (
-                Change(state, found, ())
-                if found
-                else transitions.add_item(state, {"title": title}, ctx)
-            )
-            want = {"status": "want"}
-            return change.then(lambda s, record: self._set(s, record["id"], want, ctx))
-
-        # The first read of many titles takes some time.
-        await self.hass.async_add_executor_job(self._store.titles.update, self.document)
-        await self._async_change(step)
+        titles, title = self._store.titles, item.summary or ""
+        person_id = self.person.id
+        await self._async_change(
+            lambda state, ctx: up_next.add(state, titles, title, person_id, ctx)
+        )
 
     async def async_update_todo_item(self, item: TodoItem) -> None:
         """Set the status ``done`` when the to-do item is done."""
-        if item.uid is None or item.status != TodoItemStatus.COMPLETED:
-            return
-        uid, done = item.uid, {"status": "done"}
-        await self._async_change(lambda state, ctx: self._set(state, uid, done, ctx))
+        uid, person_id = item.uid or "", self.person.id
+        is_done = item.status == TodoItemStatus.COMPLETED
+        await self._async_change(
+            lambda state, ctx: up_next.update(
+                state, uid, person_id, ctx, is_done=is_done
+            )
+        )
 
     async def async_delete_todo_items(self, uids: list[str]) -> None:
         """Take the status ``want`` from each item."""
@@ -138,6 +168,3 @@ class UpNextList(PersonEntity, TodoListEntity):
         await self._async_change(
             lambda state, ctx: transitions.unwant(state, uids, person_id, ctx)
         )
-
-    def _set(self, state: State, item_id: str, data: Record, ctx: Context) -> Change:
-        return transitions.set_status(state, item_id, self.person.id, data, ctx)

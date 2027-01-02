@@ -65,10 +65,10 @@ async def test_subscribe(hass, home, ask, call) -> None:
     assert (await ask.client.receive_json())["event"] == {"type": "changed"}
 
 
-async def test_the_to_do_lists(hass, ask) -> None:
+async def test_the_to_do_lists(hass, ask, library_list) -> None:
     await settle(hass)
     hass.states.async_set("todo.shop", "0", {"friendly_name": "Shop"})
-    assert len(hass.states.async_all("todo")) == 2
+    assert len(hass.states.async_all("todo")) == 3
     reply = await ask("list_todo_entities")
     assert reply["result"] == {"lists": [{"entity_id": "todo.shop", "name": "Shop"}]}
 

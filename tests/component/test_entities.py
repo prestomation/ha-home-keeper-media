@@ -2,18 +2,26 @@
 
 from __future__ import annotations
 
+import asyncio
+import threading
+import time
 from datetime import timedelta
+from unittest.mock import patch
 
 import pytest
 from conftest import add_person, settle
-from ha_harness import async_fire_time_changed
+from ha_harness import async_capture_events, async_fire_time_changed
+from homeassistant.components.todo import intent as todo_intent
 from homeassistant.core import Context
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import intent
+from homeassistant.setup import async_setup_component
 from homeassistant.util import dt as dt_util
 
 from custom_components.home_keeper_media.const import DOMAIN
+from custom_components.home_keeper_media.core.wishlist import Titles
 
 
 @pytest.fixture
@@ -177,6 +185,88 @@ async def test_only_the_person_and_an_admin_change_a_list(
         with pytest.raises(HomeAssistantError):
             await todo(hass, sam, service, "alex", **data)
     assert await wanted(hass) == ["Dusk"]
+
+
+async def assist(hass, intent_type: str, item: str) -> None:
+    """Say a sentence of Assist about the list of Alex."""
+    name = hass.states.get(find(hass, "todo", "alex_up_next")).name
+    slots = {"item": {"value": item}, "name": {"value": name}}
+    with pytest.raises(intent.IntentError) as caught:
+        await intent.async_handle(hass, "test", intent_type, slots)
+    assert caught.value.__cause__.translation_key == "todo_not_allowed"
+
+
+async def test_assist_changes_no_list(hass, people, media, alex) -> None:
+    assert await async_setup_component(hass, "homeassistant", {})
+    assert await async_setup_component(hass, "intent", {})
+    await hass.async_block_till_done()
+    await todo(hass, alex, "add_item", item="Night Ferry")
+    before = media.store.state
+    # An older Home Assistant has fewer intents.
+    known = {
+        value for name, value in vars(todo_intent).items() if name.startswith("INTENT_")
+    }
+    assert known >= {"HassListAddItem", "HassListCompleteItem"}
+    for intent_type in sorted(known):
+        item = "Dusk" if intent_type == "HassListAddItem" else "Night Ferry"
+        # The entity has no context, the one of a change, or the one of a read.
+        await assist(hass, intent_type, item)
+        assert await wanted(hass) == ["Night Ferry"]
+        await assist(hass, intent_type, item)
+        await wanted(hass)
+        await asyncio.sleep(0)
+        await hass.async_create_task(assist(hass, intent_type, item))
+    assert media.store.state is before
+
+
+async def test_an_automation_gives_no_rights_to_assist(hass, people, media, alex):
+    """An automation runs in a copy of the task that changed the list."""
+    assert await async_setup_component(hass, "homeassistant", {})
+    assert await async_setup_component(hass, "intent", {})
+    done = asyncio.Event()
+
+    async def automation(_event) -> None:
+        done.set()
+        await assist(hass, todo_intent.INTENT_LIST_ADD_ITEM, "Dusk")
+
+    hass.bus.async_listen("home_keeper_media_item_added", automation)
+    await todo(hass, alex, "add_item", item="Dawn")
+    await done.wait()
+    await hass.async_block_till_done()
+    assert await wanted(hass) == ["Dawn"]
+
+
+async def test_2_calls_at_the_same_time(hass, people, media, alex, sam) -> None:
+    """Each call keeps its own user while the titles load in a thread."""
+    events = async_capture_events(hass, "home_keeper_media_item_added")
+    update = Titles.update
+
+    def slow(titles, state) -> None:
+        if threading.current_thread() is not threading.main_thread():
+            time.sleep(0.05)
+        update(titles, state)
+
+    with patch.object(Titles, "update", slow):
+        results = await asyncio.gather(
+            todo(hass, sam, "add_item", item="Dusk"),
+            todo(hass, alex, "add_item", item="Dawn"),
+            todo(hass, sam, "add_item", item="Noon"),
+            return_exceptions=True,
+        )
+    assert [getattr(err, "translation_key", None) for err in results] == [
+        "todo_not_allowed",
+        None,
+        "todo_not_allowed",
+    ]
+    assert await wanted(hass) == ["Dawn"]
+    assert [event.context.user_id for event in events] == [alex.id]
+
+
+async def test_a_new_text_changes_nothing(hass, people, media, alex) -> None:
+    await todo(hass, alex, "add_item", item="Night Ferry")
+    before = media.store.state
+    await todo(hass, alex, "update_item", item="Night Ferry", rename="Dusk")
+    assert media.store.state is before
 
 
 async def test_a_wrong_title_gives_a_translated_error(hass, people, alex) -> None:
