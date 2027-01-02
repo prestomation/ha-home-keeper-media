@@ -525,6 +525,26 @@ def test_a_stored_date_with_an_old_year_stays(state, ctx):
     assert row["started"] == "0002-01-04"
 
 
+def test_a_stored_loan_with_an_old_year_still_changes(state, ctx):
+    """0.1.0b5 stored the half-typed year 0002. The user can change the rest."""
+    state = tr.borrow(state, "n5", "alex", {"party": "P", "format": "dvd"}, ctx).state
+    vinyl = {"kind": "other", "other": {"label": "Vinyl"}}
+    state = tr.update_item(state, "n5", vinyl, ctx).state
+    dates = {"started": "0002-01-04", "due": "0002-02-04"}
+    state["loans"]["n7"] = state["loans"]["n7"] | dates
+    assert document.load(copy.deepcopy(state)) == state
+    plan = transfer.plan_import(
+        models.empty_state(), transfer.build_export(state), context("z")
+    )
+    assert plan.problems == []
+    for here in (state, plan.state):
+        (loan_id,) = here["loans"]
+        change = tr.update_loan(here, loan_id, {"note": "x"})
+        want = dates | {"format": "dvd", "note": "x"}
+        assert {name: change.record[name] for name in want} == want
+        assert fired(change)[0][1]["changed"] == ["note"]
+
+
 def test_update_and_delete_loan(state, ctx):
     state = tr.lend(state, "n6", {"party": "P"}, ctx).state
     change = tr.update_loan(state, "n7", {"due": "2026-12-01"})
