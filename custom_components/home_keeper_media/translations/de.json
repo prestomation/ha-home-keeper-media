@@ -22,7 +22,7 @@
     },
     "todo_list_missing": {
       "title": "Eine To-do-Liste fehlt",
-      "description": "Home Keeper Media setzt Dinge zum Kaufen auf diese To-do-Liste: {lists}. Home Assistant hat sie jetzt nicht. Füge die Liste wieder hinzu oder wähle mit der Aktion `home_keeper_media.set_person_settings` eine andere."
+      "description": "Home Keeper Media setzt Dinge zum Kaufen auf diese To-do-Liste: {lists}. In Home Assistant ist sie derzeit nicht vorhanden. Füge die Liste wieder hinzu oder wähle mit der Aktion `home_keeper_media.set_person_settings` eine andere."
     }
   },
   "entity": {

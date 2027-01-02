@@ -22,7 +22,7 @@
     },
     "todo_list_missing": {
       "title": "Manca un elenco di cose da fare",
-      "description": "Home Keeper Media mette le cose da comprare in questo elenco di cose da fare: {lists}. Home Assistant ora non lo ha. Aggiungi di nuovo l'elenco o scegline un altro con l'azione `home_keeper_media.set_person_settings`."
+      "description": "Home Keeper Media mette le cose da comprare in questo elenco di cose da fare: {lists}. Al momento non è presente in Home Assistant. Aggiungi di nuovo l'elenco o scegline un altro con l'azione `home_keeper_media.set_person_settings`."
     }
   },
   "entity": {

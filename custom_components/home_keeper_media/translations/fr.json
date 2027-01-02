@@ -22,7 +22,7 @@
     },
     "todo_list_missing": {
       "title": "Une liste de tâches est absente",
-      "description": "Home Keeper Media met les choses à acheter dans cette liste de tâches : {lists}. Home Assistant ne l'a pas en ce moment. Ajoutez de nouveau la liste, ou choisissez-en une autre avec l'action `home_keeper_media.set_person_settings`."
+      "description": "Home Keeper Media met les choses à acheter dans cette liste de tâches : {lists}. Elle est actuellement introuvable dans Home Assistant. Ajoutez de nouveau la liste, ou choisissez-en une autre avec l'action `home_keeper_media.set_person_settings`."
     }
   },
   "entity": {
