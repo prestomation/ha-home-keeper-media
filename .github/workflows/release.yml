@@ -211,6 +211,19 @@ jobs:
           prerelease: ${{ needs.release.outputs.prerelease == 'true' }}
           files: release-files/home_keeper_media.zip
 
+  # The docs site shows the newest stable release. This calls the workflow, because a
+  # release by the GITHUB_TOKEN starts no other workflow run.
+  deploy-docs:
+    needs: [release, publish]
+    if: >-
+      needs.publish.outputs.published == 'true' &&
+      needs.release.outputs.prerelease == 'false'
+    permissions:
+      contents: write
+    uses: ./.github/workflows/docs-deploy.yml
+    with:
+      ref: "v${{ needs.release.outputs.version }}"
+
   # Tell every issue this release fixes which version carries the fix. Merging a PR
   # doesn't put anything in a user's Home Assistant, and closing-on-merge is off for
   # this repo, so issues survive past merge on their own; the issue closes here, when

@@ -49,6 +49,8 @@ jobs:
         run: bash ci/test-frontend.sh
       - name: Build the bundles
         run: bash ci/build-frontend.sh
+      - name: Show how much of each language is translated
+        run: python3 ci/i18n-coverage.py --markdown >> "$GITHUB_STEP_SUMMARY"
 
   validate:
     runs-on: ubuntu-latest

@@ -179,5 +179,5 @@ export function navBar(lib: Lib, route: TabRoute, actions = ''): string {
       return `<a class="hkm-navchip${on ? ' on' : ''}" ${nav(buildPath({ view }))} data-k="nav-${view}"${on ? ' aria-current="page"' : ''}>${tx(`nav.${view}`)}${badge}</a>`;
     })
     .join('');
-  return `<div class="hkm-navrow"><nav class="hkm-nav" aria-label="${tx('nav.label')}">${chips}</nav><div class="hkm-spacer"></div><div class="hkm-actions">${actions}</div></div>`;
+  return `<div class="hkm-navrow"><nav class="hkm-nav" data-scroll="nav" aria-label="${tx('nav.label')}">${chips}</nav><div class="hkm-spacer"></div><div class="hkm-actions">${actions}</div></div>`;
 }

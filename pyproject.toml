@@ -47,6 +47,7 @@ also_copy = [
     "tests/unit",
     "tests/noise",
     "tests/integration/ha_config",
+    "website/scripts/doc-map.mjs",
 ]
 # The pure core. The rest of the integration imports Home Assistant, and only the slower
 # tiers run it. A new core module goes in this list (tests/unit/test_mutation_surface.py).
@@ -106,6 +107,7 @@ code_ref_ignore = ["media-tab.js", "media-card.js", "tab-scan.ts"]
 # Files whose text is searched for a `docs/...md` path that must exist.
 # Test fixtures name docs that do not exist on purpose.
 doc_ref_skip = [
+    "tests/frontend/**",
     "tests/unit/test_docs_cli.py",
     # Wrong `Docs:` paths, on purpose.
     "tests/unit/test_release_docs.py",

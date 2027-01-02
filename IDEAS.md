@@ -10,9 +10,6 @@ docs in `docs/design/` describe what is built.
 
 ## Planned for the first version
 
-- **Media tab and card.** The tab at `/home-keeper/media` in the panel of Home Keeper. The
-  frontend guardrails come with it. [DEVELOPING.md](docs/DEVELOPING.md#with-the-frontend) lists
-  them.
 - **Movie lookup.** A search on TMDB with the token of the user.
 - **Camera scanner.** A photo of a cover gives the title. It comes from a separate change.
 

@@ -7,11 +7,9 @@
 #   walkthrough.mp4  : h264/yuv420p, faststart: higher-quality download
 #   walkthrough.gif  : palette-optimised, embeds like a screenshot (<img>)
 #
-# Assumes (same as ci/test-e2e.sh): the Home Assistant Docker container is already
-# running on $HA_URL, the panel/card JS is built, and Chromium is installed. The
-# quickest way to satisfy that is to leave HA up first:
-#   KEEP_UP=1 bash ci/e2e-up.sh        # build panel + start HA (and run the suite)
-#   bash ci/capture-video.sh           # then capture the video
+# It records the Home Assistant of the browser tests:
+#   bash ci/e2e-up.sh
+#   bash ci/capture-video.sh
 #
 # CHROMIUM_EXEC names a Chromium that is here already, if Playwright cannot download one.
 set -euo pipefail

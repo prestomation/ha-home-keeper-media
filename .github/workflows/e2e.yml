@@ -1,0 +1,59 @@
+name: E2E (browser)
+
+# The tab and the card in a real browser, with the real Home Keeper and Home Keeper
+# Library. ci/companions.env has their versions. Each week, the same tests run against the
+# newest commits of both.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main, 'release/**']
+  schedule:
+    - cron: "52 4 * * 1"
+  workflow_dispatch:
+
+# A new push to a PR stops the run of the old commit.
+concurrency:
+  group: e2e-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+      - name: Install Playwright Chromium
+        working-directory: tests/e2e
+        run: |
+          npm ci --ignore-scripts
+          npx playwright install --with-deps chromium
+      - name: Use the newest companions
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        run: sed -i -E 's/^(HOME_KEEPER_REF|LIBRARY_REF)=.*/\1=main/' ci/companions.env
+      - name: Start Home Assistant
+        run: bash ci/e2e-up.sh
+      - name: Run the tests
+        run: bash ci/test-e2e.sh
+      - name: Keep the report
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report
+          path: |
+            tests/e2e/playwright-report/
+            tests/e2e/test-results/
+          retention-days: 7
+      - name: Show the log of Home Assistant
+        if: failure()
+        run: bash ci/e2e-down.sh logs
+      - name: Stop Home Assistant
+        if: always()
+        run: bash ci/e2e-down.sh

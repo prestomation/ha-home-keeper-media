@@ -8,7 +8,8 @@ const TEXT_TYPES = ['text', 'search', 'number', 'date'];
  * Set *html* into *container*, and give the focus back to the same control. The focused
  * text field keeps its value, so a change of the data does not remove what the user types.
  * A text area with `data-keep` keeps its text also without the focus, as long as the new
- * HTML has a text area with the same value of `data-keep`.
+ * HTML has a text area with the same value of `data-keep`. An element with `data-scroll` stays
+ * at its place in the same way.
  */
 export function renderKeepFocus(root: ShadowRoot, container: HTMLElement, html: string): void {
   const active = root.activeElement as HTMLElement | null;
@@ -23,12 +24,11 @@ export function renderKeepFocus(root: ShadowRoot, container: HTMLElement, html: 
     typed = active.value;
     sel = [active.selectionStart, active.selectionEnd];
   }
-  const scroll = container.querySelector('[data-scroll]')?.scrollTop ?? 0;
+  const places = new Map([...container.querySelectorAll<HTMLElement>('[data-scroll]')].map((el) => [el.dataset.scroll, [el.scrollLeft, el.scrollTop]]));
   const kept = new Map([...container.querySelectorAll<HTMLTextAreaElement>('textarea[data-keep]')].map((el) => [el.dataset.keep, el.value]));
   container.innerHTML = html;
   for (const el of container.querySelectorAll<HTMLTextAreaElement>('textarea[data-keep]')) el.value = kept.get(el.dataset.keep) ?? el.value;
-  const box = container.querySelector('[data-scroll]');
-  if (box) box.scrollTop = scroll;
+  for (const el of container.querySelectorAll<HTMLElement>('[data-scroll]')) [el.scrollLeft, el.scrollTop] = places.get(el.dataset.scroll) ?? [0, 0];
   if (!key) return;
   const el = container.querySelector<HTMLElement>(`[data-k="${CSS.escape(key)}"]`);
   if (!el) return;

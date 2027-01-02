@@ -18,6 +18,8 @@ Run the cheapest tier first.
 | Component | `tests/component` | `bash ci/test-python-component.sh` |
 | Component with the library | `tests/component` | `bash ci/test-with-library.sh main` |
 | Integration (Docker) | `tests/integration` | `bash ci/ha.sh up`, then `bash ci/test-python-integration.sh` |
+| Frontend | `frontend/test`, `tests/frontend` | `bash ci/test-frontend.sh` |
+| Browser (Docker) | `tests/e2e` | `bash ci/e2e-up.sh`, then `bash ci/test-e2e.sh` |
 | Noise budget (Docker) | `tests/noise` | `bash ci/test-noise.sh` |
 | Upgrade (Docker) | `tests/upgrade` | `bash ci/test-upgrade.sh` |
 | Mutation | the changed code | [ci-and-ha-versions.md](ci-and-ha-versions.md#mutation-testing) |

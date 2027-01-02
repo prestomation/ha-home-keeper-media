@@ -97,6 +97,8 @@ jobs:
       - run: pip install PyYAML
       - name: Check the docs (drift, coverage, length, history, links)
         run: python3 ci/docs.py check --base origin/${{ github.base_ref || 'main' }}
+      - name: Check the images of the guide
+        run: python3 ci/check_images.py
 
   changelog-release-gap:
     runs-on: ubuntu-latest

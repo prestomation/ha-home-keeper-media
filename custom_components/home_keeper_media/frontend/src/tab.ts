@@ -259,8 +259,13 @@ export class HomeKeeperMediaTab extends HTMLElement {
     }
     // The settings have the notice at all times.
     const notice = this._route.view !== 'settings' && ctx.lib.items.some((item) => item.ref) ? tmdbNotice() : '';
+    const moved = this._main.dataset.view !== this._route.view;
     this._main.dataset.view = this._route.view;
     renderKeepFocus(this._root, this._main, `${error}${this._viewHtml(ctx)}${notice}`);
+    // On a phone, the row of the pages is wider than the screen. Show the open one.
+    const bar = this._main.querySelector<HTMLElement>('.hkm-nav');
+    const chip = bar?.querySelector<HTMLElement>('.on');
+    if (moved && bar && chip) bar.scrollLeft = chip.offsetLeft - bar.offsetLeft - (bar.clientWidth - chip.offsetWidth) / 2;
     wireMarkdown(this._main);
     wirePosters(this._main, this._api!, () => this._render());
   }

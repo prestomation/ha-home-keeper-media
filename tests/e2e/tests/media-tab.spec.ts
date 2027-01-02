@@ -82,6 +82,11 @@ test.describe('items', { tag: '@responsive' }, () => {
     await expect(tab.locator('.hkm-star.on')).toHaveCount(0);
   });
 
+  test('shows the open page in the navigation', async ({ page }) => {
+    const tab = await openTab(page, '/settings');
+    await expect(tab.locator('[data-k="nav-settings"]')).toBeInViewport({ ratio: 0.9 });
+  });
+
   test('follows a change from another place with no reload', async ({ page }) => {
     await deleteItems('From a service');
     const tab = await openTab(page);

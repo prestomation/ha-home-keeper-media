@@ -8,17 +8,17 @@ Each change that a user can see is in this file. The format is
 
 ### Added
 
-- **[Media tab](https://prestomation.github.io/ha-home-keeper-media/docs/guide/library/items).**
+- **[Media tab](https://prestomation.github.io/ha-home-keeper-media/docs/guide/items).**
   The panel of Home Keeper has a page for your movies and other media. You search and filter the
   list, and add, edit or delete an item with its copies.
-- **[Books on shared shelves](https://prestomation.github.io/ha-home-keeper-media/docs/guide/library/rooms-and-shelves).**
+- **[Books on shared shelves](https://prestomation.github.io/ha-home-keeper-media/docs/guide/rooms-and-shelves).**
   Each shelf shows how many books are on it, with a link to them in Home Keeper Library.
-- **[Loans and wishlist pages](https://prestomation.github.io/ha-home-keeper-media/docs/guide/library/loans).**
+- **[Loans and wishlist pages](https://prestomation.github.io/ha-home-keeper-media/docs/guide/loans).**
   You lend, borrow and return an item, and you keep a list of what each person wants.
-- **[Media card](https://prestomation.github.io/ha-home-keeper-media/docs/guide/views/dashboard-card).**
+- **[Media card](https://prestomation.github.io/ha-home-keeper-media/docs/guide/dashboard-card).**
   Each user can add a card to a dashboard. It shows what the person watches, what is next and the
   goal of the year.
-- **[Import page](https://prestomation.github.io/ha-home-keeper-media/docs/guide/library/import-export).**
+- **[Import page](https://prestomation.github.io/ha-home-keeper-media/docs/guide/import-export).**
   You save the library as a file and import a file. The page shows what an import changes before you
   start it.
 

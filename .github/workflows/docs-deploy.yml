@@ -1,0 +1,98 @@
+name: Docs site — deploy
+
+on:
+  # Called by release.yml after a *stable* release is cut. We can't use the
+  # `release: [released]` event here: that release is created by release.yml
+  # with the default GITHUB_TOKEN, and events triggered by GITHUB_TOKEN never
+  # start a new workflow run (GitHub's anti-recursion safeguard) — so the event
+  # would silently never fire. A workflow_call runs inside the same triggering
+  # run, sidestepping that restriction. `ref` is the tag to build docs from, so
+  # the live site stays pinned to the released commit (not main HEAD).
+  workflow_call:
+    inputs:
+      ref:
+        description: Git ref (release tag) to build the docs from.
+        required: false
+        type: string
+  # Manual deploys: emergency fixes, or the one-time recovery of a release that
+  # shipped before this pipeline was wired up. Pass `ref` (e.g. v0.7.0) to pin
+  # to a tag; omit it to build from the default branch HEAD.
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Git ref (release tag) to build the docs from. Defaults to the branch HEAD.
+        required: false
+        type: string
+
+# The site goes to the root of the gh-pages branch. The previews of the PRs are on the same
+# branch, in pr-preview/ and pr-preview-media/, and stay there.
+#
+# `build` runs the npm packages and has no write token. `deploy` has the token and runs no
+# build step.
+permissions:
+  contents: read
+
+concurrency:
+  group: docs-deploy
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref || github.ref }}
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: website/package-lock.json
+      # ci/generate_api_docs.py needs only PyYAML, and no Home Assistant.
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - name: Install
+        working-directory: website
+        run: |
+          pip install PyYAML
+          npm ci --ignore-scripts
+      - name: Build
+        working-directory: website
+        env:
+          DOCS_BASE_URL: /${{ github.event.repository.name }}/
+        run: |
+          DOCS_VERSION=$(python3 -c "import json; print(json.load(open('../custom_components/home_keeper_media/manifest.json'))['version'])")
+          export DOCS_VERSION
+          npm run build
+      - uses: actions/upload-artifact@v7
+        with:
+          name: docs-site
+          path: website/build
+          retention-days: 1
+          if-no-files-found: error
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      # The deploy action needs a checkout.
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: docs-site
+          path: website/build
+      - name: Deploy to gh-pages
+        uses: JamesIves/github-pages-deploy-action@fa24774553152dd7873cd16ebd8d959b010c5445 # v4
+        with:
+          branch: gh-pages
+          folder: website/build
+          clean: true
+          clean-exclude: |
+            pr-preview/
+            pr-preview-media/

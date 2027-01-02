@@ -83,8 +83,8 @@ response_variable: found
 
 Each item has its `copies` with the place, and `statuses` by person. A copy has `where`: `shelf`,
 `loan`, `digital` or `none`. With `person_id` and no `status`, the reply has the items with a
-status of that person that the caller can read. `made_by` of an item has the directors of a movie, or
-the creators. A loan has `overdue` and `days_left`, which is below 0 for an overdue loan.
+status of that person that the caller can read. `made_by` of an item has the directors of a movie
+or the creators. A loan has `overdue` and `days_left`, which is below 0 for an overdue loan.
 
 ### Import and export
 

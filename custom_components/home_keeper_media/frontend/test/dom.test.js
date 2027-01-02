@@ -29,6 +29,13 @@ describe('renderKeepFocus', () => {
     renderKeepFocus(root, box, html.replace('data-k="c"', 'data-k="c" checked'));
     expect([el('a').value, el('c').checked, root.activeElement]).toEqual(['old', true, el('c')]);
   });
+  it('keeps the place of each list, and starts a new list at its start', () => {
+    const bars = '<div data-scroll="a"></div><div data-scroll="b"></div>';
+    renderKeepFocus(root, box, bars);
+    [box.children[0].scrollLeft, box.children[1].scrollTop] = [30, 40];
+    renderKeepFocus(root, box, `${bars}<div data-scroll="c"></div>`);
+    expect([...box.children].map((row) => [row.scrollLeft, row.scrollTop])).toEqual([[30, 0], [0, 40], [0, 0]]);
+  });
   it('leaves the focus alone if it is outside or the control is gone', () => {
     renderKeepFocus(root, box, html);
     el('out').focus();

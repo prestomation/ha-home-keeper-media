@@ -1,5 +1,5 @@
 import { media, withWs } from '../ha-ws';
-import { adminState, books, entryOf, expect, HA_URL, openCard, openTab, setDisabled, test } from './helpers';
+import { adminState, entryOf, expect, HA_URL, openCard, openTab, setDisabled, shelfIds, test } from './helpers';
 import { accessToken } from '../ha-ws';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -63,7 +63,7 @@ test('without this integration the library has no link to it', async ({ page }) 
   const tokens = JSON.parse(readFileSync(resolve(__dirname, '../.auth/token.json'), 'utf8')) as { admin: string };
   await withWs('admin', async (ws) => ensureEntry(await accessToken(tokens.admin), ws, 'home_keeper_library'));
   await expect.poll(async () => (await adminState()).places.status).toBe('shared');
-  const shelf = (await books('get_state')).shelves[0].id;
+  const shelf = shelfIds(await adminState()).get('Bookcase A/Shelf 1');
   await page.goto(`/home-keeper/library/books;shelf=${shelf}`, { waitUntil: 'domcontentloaded' });
   const library = page.locator('home-keeper-panel home-keeper-library-tab');
   await expect(library.locator('.hkl-others')).toContainText('4', { timeout: 45_000 });

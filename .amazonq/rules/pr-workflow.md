@@ -38,10 +38,10 @@ sets the process.
 
 ## User documentation
 
-- Document a new major feature in `docs/guide/` in the same change. The guide starts with the
-  first screens.
+- Document a new major feature in `docs/guide/` in the same change, with its images. A new page goes
+  in `USER_SECTIONS` of `website/scripts/doc-map.mjs`.
 - `README.md` is the front page of the repository. Keep it short (D-06).
 - A UI change with a subjective visual choice starts with a mock-up of the options, at desktop and
   phone width. Agree on 1 before you write the plan.
-- The rules for screenshots and the walkthrough come with the frontend
-  ([DEVELOPING.md](../../docs/DEVELOPING.md#with-the-frontend)).
+- The rules for screenshots and the walkthrough are in
+  [frontend.md](frontend.md#tests-and-pictures).

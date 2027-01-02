@@ -32,7 +32,7 @@ implements:
   - custom_components/home_keeper_media/frontend/src/types.ts
   - custom_components/home_keeper_media/frontend/src/utils.ts
 related: [architecture, store-and-services, shared-places, confirm-dialog]
-source_hash: 799510ef6bea
+source_hash: 5d5a3d823f44
 ---
 
 # Tab and card
@@ -123,8 +123,9 @@ household. Each part can be off. Without the panel of Home Keeper the card works
 **Camera scanner.** The page `/scan` is free for it. Its module is `tab-scan.ts`, and its button is
 the first one in `listActions` of `tab-items.ts`.
 
-**Same as the library.** `confirm-dialog.ts`, `i18n.ts`, `markdown.ts`, `card.py` and `card_resource.py`
-are copies from Home Keeper Library. A fix in one of them goes to both repositories.
+**Same as the library.** `confirm-dialog.ts`, `i18n.ts`, `markdown.ts`, `card.py` and
+`card_resource.py` are copies from Home Keeper Library. A fix in one of them goes to both
+repositories.
 
 ## Trade-offs
 

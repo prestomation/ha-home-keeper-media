@@ -140,10 +140,10 @@ export function renderItems(ctx: ViewCtx): string {
   const empty = ctx.lib.items.length ? 'items.no_match' : ctx.can.edit ? 'items.empty' : 'items.empty_user';
   return `${navBar(ctx.lib, ctx.route, listActions(ctx))}
   <div class="hkm-filterbar">
-    <div class="hkm-segs" role="group" aria-label="${tx('filter.status')}">${chips}</div>
+    <div class="hkm-segs" data-scroll="status" role="group" aria-label="${tx('filter.status')}">${chips}</div>
     <label class="hkm-search">${ICONS.search}<input type="search" data-input="q" data-k="q" aria-label="${tx('items.search')}" placeholder="${tx('items.search_hint')}" value="${escapeHTML(f.q)}" /></label>
   </div>
-  <div class="hkm-menus">
+  <div class="hkm-menus" data-scroll="filters">
     ${menu('kind', [['all', t('filter.any')], ...kindsOf(ctx.lib.choices).map((kind): Option => [kind, t(`kind.${kind}`)])], f.kind)}
     ${menu('format', [any, ...formatsOf(ctx.lib.choices).map((format): Option => [format, formatLabel(format)])], f.format)}
     ${menu('shelf', [any, ['none', t('common.no_shelf')], ...shelfChoices(ctx.lib)], f.shelf)}

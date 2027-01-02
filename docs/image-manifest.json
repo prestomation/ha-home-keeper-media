@@ -1,0 +1,103 @@
+{
+  "version": 1,
+  "pages": [
+    "README.md",
+    "docs/guide/**/*.md",
+    "website/docs/*.md"
+  ],
+  "images_dir": "docs/images",
+  "site_prefixes": [
+    "/img/screenshots/"
+  ],
+  "captures_dir": "tests/e2e",
+  "commit_guide_images": true,
+  "images": {
+    "items-desktop.png": {
+      "kind": "guide",
+      "capture": "screenshots"
+    },
+    "items-mobile.png": {
+      "kind": "guide",
+      "capture": "screenshots"
+    },
+    "shelf-desktop.png": {
+      "kind": "evidence"
+    },
+    "shelf-mobile.png": {
+      "kind": "evidence"
+    },
+    "item-desktop.png": {
+      "kind": "guide",
+      "capture": "screenshots"
+    },
+    "item-mobile.png": {
+      "kind": "guide",
+      "capture": "screenshots"
+    },
+    "confirm-desktop.png": {
+      "kind": "evidence"
+    },
+    "confirm-mobile.png": {
+      "kind": "evidence"
+    },
+    "shelves-desktop.png": {
+      "kind": "guide",
+      "capture": "screenshots"
+    },
+    "shelves-mobile.png": {
+      "kind": "guide",
+      "capture": "screenshots"
+    },
+    "loans-desktop.png": {
+      "kind": "guide",
+      "capture": "screenshots"
+    },
+    "loans-mobile.png": {
+      "kind": "guide",
+      "capture": "screenshots"
+    },
+    "wishlist-desktop.png": {
+      "kind": "guide",
+      "capture": "screenshots"
+    },
+    "wishlist-mobile.png": {
+      "kind": "guide",
+      "capture": "screenshots"
+    },
+    "settings-desktop.png": {
+      "kind": "guide",
+      "capture": "screenshots"
+    },
+    "settings-mobile.png": {
+      "kind": "evidence"
+    },
+    "import-desktop.png": {
+      "kind": "guide",
+      "capture": "screenshots"
+    },
+    "import-mobile.png": {
+      "kind": "guide",
+      "capture": "screenshots"
+    },
+    "add-item-desktop.png": {
+      "kind": "evidence"
+    },
+    "add-item-mobile.png": {
+      "kind": "evidence"
+    },
+    "lend-desktop.png": {
+      "kind": "evidence"
+    },
+    "lend-mobile.png": {
+      "kind": "evidence"
+    },
+    "card-desktop.png": {
+      "kind": "guide",
+      "capture": "screenshots"
+    },
+    "card-mobile.png": {
+      "kind": "guide",
+      "capture": "screenshots"
+    }
+  }
+}
