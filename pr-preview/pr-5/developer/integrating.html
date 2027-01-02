@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Integrating with Home Keeper Media | Home Keeper Media</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:image" content="https://prestomation.github.io/ha-home-keeper-media/pr-preview/pr-5/img/logo.svg"><meta data-rh="true" name="twitter:image" content="https://prestomation.github.io/ha-home-keeper-media/pr-preview/pr-5/img/logo.svg"><meta data-rh="true" property="og:url" content="https://prestomation.github.io/ha-home-keeper-media/pr-preview/pr-5/developer/integrating"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-developer-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-developer-current"><meta data-rh="true" property="og:title" content="Integrating with Home Keeper Media | Home Keeper Media"><meta data-rh="true" name="description" content="Automations, scripts, voice assistants and other integrations use 3 stable surfaces:"><meta data-rh="true" property="og:description" content="Automations, scripts, voice assistants and other integrations use 3 stable surfaces:"><link data-rh="true" rel="icon" href="/ha-home-keeper-media/pr-preview/pr-5/img/favicon.svg"><link data-rh="true" rel="canonical" href="https://prestomation.github.io/ha-home-keeper-media/pr-preview/pr-5/developer/integrating"><link data-rh="true" rel="alternate" href="https://prestomation.github.io/ha-home-keeper-media/pr-preview/pr-5/developer/integrating" hreflang="en"><link data-rh="true" rel="alternate" href="https://prestomation.github.io/ha-home-keeper-media/pr-preview/pr-5/developer/integrating" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Integrating","item":"https://prestomation.github.io/ha-home-keeper-media/pr-preview/pr-5/developer/integrating"}]}</script><link rel="stylesheet" href="/ha-home-keeper-media/pr-preview/pr-5/assets/css/styles.eef33b07.css">
-<script src="/ha-home-keeper-media/pr-preview/pr-5/assets/js/runtime~main.319bc306.js" defer="defer"></script>
+<script src="/ha-home-keeper-media/pr-preview/pr-5/assets/js/runtime~main.72257a5c.js" defer="defer"></script>
 <script src="/ha-home-keeper-media/pr-preview/pr-5/assets/js/main.62d9caad.js" defer="defer"></script>
 </head>
 <body>
@@ -117,9 +117,12 @@ or the creators. A loan has <code>overdue</code> and <code>days_left</code>, whi
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="import-and-export">Import and export<a href="#import-and-export" class="hash-link" aria-label="Direct link to Import and export" title="Direct link to Import and export" translate="no">​</a></h3>
 <p><code>export_data</code> gives a document, and <code>import_data</code> takes it. <code>dry_run: true</code> checks a document
 and changes nothing. The reply has the number of new and changed records, and a list of
-<code>problems</code>. An import never deletes a record. If a person who is here does not share their
-status, this setting stays. A <code>wishlist_todo</code> that Home Assistant does not have also stays out.
-<code>problems</code> names both with the level <code>warning</code>.</p>
+<code>problems</code>. An import never deletes a record. If a person who
+is here does not share their status, this setting stays. A <code>wishlist_todo</code> that Home Assistant does
+not have also stays out. <code>problems</code> names both with the level <code>warning</code>.</p>
+<p>A row can use the id of a record that is already in the library, such as <code>item_id</code>. The first copy
+of an item takes it off the wishlist, as with <code>add_copy</code>. To keep it there, put its <code>wishlist</code> in
+the document.</p>
 <p>An export has the links of the items, but not their details from TMDB. After an import, a home with
 a token reads them again. <code>skipped</code> has the number of items without these details, of own posters
 and of private notes that the document lacks. The backup of Home Assistant has all of them.</p>

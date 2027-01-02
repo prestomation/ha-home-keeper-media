@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Security model | Home Keeper Media</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:image" content="https://prestomation.github.io/ha-home-keeper-media/pr-preview/pr-5/img/logo.svg"><meta data-rh="true" name="twitter:image" content="https://prestomation.github.io/ha-home-keeper-media/pr-preview/pr-5/img/logo.svg"><meta data-rh="true" property="og:url" content="https://prestomation.github.io/ha-home-keeper-media/pr-preview/pr-5/developer/security"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-developer-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-developer-current"><meta data-rh="true" property="og:title" content="Security model | Home Keeper Media"><meta data-rh="true" name="description" content="An admin takes care of the library, from the rooms to the loans and the wishlist. Each signed-in"><meta data-rh="true" property="og:description" content="An admin takes care of the library, from the rooms to the loans and the wishlist. Each signed-in"><link data-rh="true" rel="icon" href="/ha-home-keeper-media/pr-preview/pr-5/img/favicon.svg"><link data-rh="true" rel="canonical" href="https://prestomation.github.io/ha-home-keeper-media/pr-preview/pr-5/developer/security"><link data-rh="true" rel="alternate" href="https://prestomation.github.io/ha-home-keeper-media/pr-preview/pr-5/developer/security" hreflang="en"><link data-rh="true" rel="alternate" href="https://prestomation.github.io/ha-home-keeper-media/pr-preview/pr-5/developer/security" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Security","item":"https://prestomation.github.io/ha-home-keeper-media/pr-preview/pr-5/developer/security"}]}</script><link rel="stylesheet" href="/ha-home-keeper-media/pr-preview/pr-5/assets/css/styles.eef33b07.css">
-<script src="/ha-home-keeper-media/pr-preview/pr-5/assets/js/runtime~main.319bc306.js" defer="defer"></script>
+<script src="/ha-home-keeper-media/pr-preview/pr-5/assets/js/runtime~main.72257a5c.js" defer="defer"></script>
 <script src="/ha-home-keeper-media/pr-preview/pr-5/assets/js/main.62d9caad.js" defer="defer"></script>
 </head>
 <body>
@@ -196,9 +196,14 @@ can do this, with <code>set_person_settings</code>.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="entities">Entities<a href="#entities" class="hash-link" aria-label="Direct link to Entities" title="Direct link to Entities" translate="no">​</a></h2>
 <p>Home Assistant shows each entity to each user, and each user can call the <code>todo</code> services. So:</p>
 <ul>
-<li class="">The list &quot;Up next&quot; of a person takes a change only from that person, from an admin or from an
-automation. Another user gets the error <code>todo_not_allowed</code>.</li>
-<li class="">Assist gives no user with a change of a to-do list. So Assist cannot change the lists &quot;Up next&quot;.</li>
+<li class="">A service call of a user changes the list &quot;Up next&quot; only for their own person, or if the user is
+an admin. Another user gets the error <code>todo_not_allowed</code>. An automation can change each list.</li>
+<li class="">Assist, by voice and by chat, can change the list &quot;Up next&quot; of each person, because Home Assistant
+gives no user with such a change. So a person who speaks to Assist can change the list of another
+person. A new title on a list adds an item to the library.</li>
+<li class="">From a to-do list, Assist gets only the titles, their ids and if they are done. A list has no
+rating and no note. Assist reads and changes only the lists that are exposed to it. Home Assistant
+exposes a new to-do list by default, and you can turn that off in the settings of the entity.</li>
 <li class="">If a person does not share their status, the 3 entities of that person are unavailable and have
 no data.</li>
 <li class="">A user can add a title to their own list &quot;Up next&quot;. If the library has no item with that title,
