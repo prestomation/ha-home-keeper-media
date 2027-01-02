@@ -1,0 +1,16 @@
+{
+  "name": "home-keeper-media",
+  "version": "1.0.0",
+  "private": true,
+  "description": "The unit tests and the mutation tests of the frontend of Home Keeper Media",
+  "scripts": {
+    "test": "vitest run"
+  },
+  "license": "MIT",
+  "devDependencies": {
+    "@stryker-mutator/core": "^10.0.0",
+    "@stryker-mutator/vitest-runner": "^10.2.0",
+    "jsdom": "^31.3.0",
+    "vitest": "^4.1.12"
+  }
+}

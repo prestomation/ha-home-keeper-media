@@ -1,0 +1,19 @@
+{
+  "name": "home-keeper-media-frontend",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The tab and the dashboard card of Home Keeper Media, built with Rollup",
+  "scripts": {
+    "build": "rollup -c",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@rollup/plugin-json": "^6.2.0",
+    "@rollup/plugin-terser": "^1.1.0",
+    "@rollup/plugin-typescript": "^12.4.0",
+    "@rollup/plugin-virtual": "^3.1.0",
+    "rollup": "^5.2.1",
+    "tslib": "^2.9.1",
+    "typescript": "^5.9.3"
+  }
+}

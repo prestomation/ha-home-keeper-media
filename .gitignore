@@ -36,3 +36,13 @@ reports/
 # Build artifacts and logs
 home_keeper_media.zip
 ha.log
+
+# The frontend
+custom_components/home_keeper_media/frontend/dist/
+.stryker-tmp/
+tests/e2e/.auth/
+tests/e2e/playwright-report/
+tests/e2e/test-results/
+docs/videos/
+website/build/
+website/.docusaurus/

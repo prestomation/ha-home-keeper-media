@@ -103,7 +103,9 @@ export class MediaApi {
       headers: { 'Content-Type': file.type },
       body: file,
     });
-    if (!reply.ok) throw new Error(`${reply.status} ${await reply.text()}`.trim());
+    if (reply.ok) return;
+    const body = (await reply.json().catch(() => null)) as { message?: string } | null;
+    throw new Error(body?.message || `${reply.status} ${reply.statusText}`.trim());
   }
 
   /**

@@ -74,6 +74,8 @@ export interface Item {
   ref?: Ref | null;
   /** A path that needs a login. */
   poster?: string | null;
+  /** "own" for a picture of the user, or the name of the source. */
+  poster_source?: string | null;
 }
 
 export interface Loan {
@@ -177,6 +179,8 @@ export interface LookupResult {
   year: number | null;
   overview: string;
   poster: string | null;
+  /** True for a set of movies. */
+  box_set?: boolean;
 }
 
 /** The reply of `import_data`. */
@@ -191,7 +195,8 @@ export interface ExportReply {
   format: number;
   version: string;
   data: unknown;
-  skipped: { private_notes: number };
+  /** The number of things that the file does not have. */
+  skipped: { private_notes: number; lookup_content?: number; own_posters?: number };
 }
 
 // ── Home Assistant and Home Keeper ───────────────────────────────────────────
@@ -202,6 +207,8 @@ export interface HomeAssistant {
   config?: { currency?: string };
   states?: Record<string, { entity_id: string; state: string; attributes: Record<string, unknown> }>;
   areas?: Record<string, { area_id: string; name: string }>;
+  /** The panels that the user can open, by the first part of the address. */
+  panels?: Record<string, unknown>;
   connection: {
     sendMessagePromise<T = unknown>(msg: Record<string, unknown>): Promise<T>;
     subscribeMessage<T = unknown>(cb: (msg: T) => void, msg: Record<string, unknown>): Promise<() => void | Promise<void>>;
