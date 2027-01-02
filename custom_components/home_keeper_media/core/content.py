@@ -51,6 +51,15 @@ POSTER = "poster"
 #: poster that did not come.
 TRY_AGAIN = timedelta(days=1)
 OWN = "own"
+#: The most items that are read in 1 batch, and the seconds to the next batch.
+BATCH = 20
+PACE = 300.0
+#: The seconds after a batch that had all items, so a new link gets its content soon.
+QUICK = 10.0
+#: The seconds to the next try if the source gives no answer.
+RETRY = 900.0
+#: A file that nothing names stays for this time, because its change can still come.
+KEEP_SECONDS = 60 * 60
 
 
 @dataclass(frozen=True)
@@ -142,6 +151,27 @@ def poster_files(state: State) -> set[str]:
     own = {item["poster"] for item in state["items"].values()}
     rows = state["local"].get(LOCAL, {}).values()
     return (own | {row["poster"] for row in rows}) - {None, ""}
+
+
+def is_own(file: str) -> bool:
+    """Whether a file is a picture of the user, and not of a source."""
+    return file.startswith(f"{OWN}-")
+
+
+def unused(state: State, files: Iterable[str]) -> set[str]:
+    """The files that the document does not name."""
+    return set(files) - poster_files(state)
+
+
+def sweep(
+    state: State, files: Mapping[str, float], now: float
+) -> tuple[set[str], set[str]]:
+    """Compare the folder with the document: what to delete, and what is missing.
+
+    *files* has the time of the last change of each file, in seconds, as *now* is.
+    """
+    old = {name for name, time in files.items() if time < now - KEEP_SECONDS}
+    return unused(state, old), poster_files(state) - set(files)
 
 
 def takes_poster(state: State, item_id: str) -> bool:
@@ -236,6 +266,37 @@ def fill(
     }
     seen = old["poster"] is None and poster != before["poster"]
     return _put(state, old, item, row, *([POSTER] if seen else []))
+
+
+def is_unchanged(state: State, start: State, item_id: str) -> bool:
+    """Whether the lookup has done nothing with an item since *start*.
+
+    A user can delete, link or refresh an item while a batch is read.
+    """
+    return item_id in state["items"] and row_of(state, item_id) == row_of(
+        start, item_id
+    )
+
+
+def fill_batch(
+    state: State,
+    start: State,
+    readings: Mapping[str, Reading],
+    missing: Mapping[str, Ref],
+    ctx: Context,
+) -> Change:
+    """Use all readings of a batch as 1 change, and note the records that are not there.
+
+    *start* is the document from before the reads. An item that is not the same as there
+    is left out.
+    """
+    gone = {k: ref for k, ref in missing.items() if is_unchanged(state, start, k)}
+    change = not_found(state, gone, ctx)
+    for item_id, reading in readings.items():
+        if is_unchanged(state, start, item_id):
+            after = fill(change.state, item_id, reading, ctx)
+            change = Change(after.state, {}, change.events + after.events)
+    return change
 
 
 def add_item(state: State, data: Record, reading: Reading, ctx: Context) -> Change:
@@ -414,6 +475,17 @@ def plan(state: State, now: str, languages: Mapping[str, str]) -> Plan:
         ) and not timedelta(0) <= _age(row["tried"], time) < TRY_AGAIN:
             due.append((row["at"], key))
     return Plan(tuple(unlink), tuple(remove), tuple(key for _, key in sorted(due)))
+
+
+def pause(due: int, *, stopped: bool) -> float:
+    """The seconds from a batch to the next one.
+
+    *due* is the number of items that were due before the batch. *stopped* is True if
+    the source gave no answer.
+    """
+    if stopped:
+        return RETRY
+    return PACE if due > BATCH else QUICK
 
 
 def tidy(state: State, now: str, languages: Mapping[str, str]) -> Change:

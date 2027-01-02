@@ -14,7 +14,6 @@ the user. The document has the names, and ``content.poster_files`` gives them al
 
 from __future__ import annotations
 
-import asyncio
 import io
 import logging
 import re
@@ -30,8 +29,10 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
+from homeassistant.util.file import WriteError, write_utf8_file_atomic
 from PIL import Image, ImageOps
 
+from .alone import Alone
 from .const import DOMAIN, POSTER_FOLDER, SIGNAL_CHANGED
 from .core import content
 from .core.fields import MediaError
@@ -49,8 +50,6 @@ TYPES = {
 MAX_PIXELS = 50_000_000
 #: The longest side of an own poster.
 MAX_SIDE = 1200
-#: A file that nothing names stays for this time, because its change can still come.
-KEEP_SECONDS = 60 * 60
 #: What Pillow raises for a file that is damaged or not a picture.
 _BAD = (Image.DecompressionBombError, OSError, SyntaxError, ValueError)
 
@@ -90,16 +89,14 @@ def new_picture(data: bytes) -> bytes:
 class PosterFiles:
     """The folder of the posters.
 
-    1 job at a time changes the folder, and it goes on when its caller is cancelled. So
-    the unload can wait for it, and a removed folder does not come back.
+    1 job at a time changes the folder, so a removed folder does not come back.
     """
 
     def __init__(self, hass: HomeAssistant, store: MediaStore) -> None:
         self._hass = hass
         self._store = store
         self._folder = Path(hass.config.path(".storage", POSTER_FOLDER))
-        self._lock = asyncio.Lock()
-        self._closed = False
+        self._alone = Alone(hass, f"{DOMAIN} posters")
         self._known: set[str] = set()
 
     @callback
@@ -121,32 +118,19 @@ class PosterFiles:
         """The path of a poster, or None for a name that is not correct."""
         return self._folder / file if NAME.fullmatch(file) else None
 
-    async def _async_alone[T](self, job: Callable[[], T], closed: T) -> T:
-        """Run *job* in the executor, after the other jobs and to its end.
+    async def _async_alone[T](self, job: Callable[[], T]) -> T:
+        """Run *job* in the executor, after the other jobs."""
 
-        After the unload, it does nothing and returns *closed*.
-        """
-
-        async def run() -> T | MediaError | OSError:
+        async def run() -> T:
             try:
-                async with self._lock:
-                    if self._closed:
-                        return closed
-                    return await self._hass.async_add_executor_job(job)
-            except (MediaError, OSError) as err:
-                # An error that the task raises is in the log if the caller is gone.
-                return err
+                return await self._hass.async_add_executor_job(job)
+            except (OSError, WriteError) as err:
+                _LOGGER.error("The folder of the posters cannot be used: %s", err)
+                raise HomeAssistantError(
+                    translation_domain=DOMAIN, translation_key="save_failed"
+                ) from err
 
-        task = self._hass.async_create_task(run(), f"{DOMAIN} posters")
-        result = await asyncio.shield(task)
-        if isinstance(result, OSError):
-            _LOGGER.error("The folder of the posters cannot be used: %s", result)
-            raise HomeAssistantError(
-                translation_domain=DOMAIN, translation_key="save_failed"
-            ) from result
-        if isinstance(result, MediaError):
-            raise result
-        return result
+        return await self._alone.async_run(run)
 
     async def async_save(self, source: str, data: bytes, now: str = "") -> str | None:
         """Store a picture of a source as it is, and return the name of the file.
@@ -163,7 +147,7 @@ class PosterFiles:
             ending = ending_of(data)
             return self._write(source, data, ending) if ending else None
 
-        return await self._async_alone(save, None)
+        return await self._async_alone(save)
 
     async def async_save_own(self, data: bytes) -> str:
         """Store a picture of the user, and return the name of the file."""
@@ -171,19 +155,12 @@ class PosterFiles:
         def save() -> str:
             return self._write(content.OWN, new_picture(data), "jpg")
 
-        if name := await self._async_alone(save, ""):
-            return name
-        raise MediaError("not_loaded")
+        return await self._async_alone(save)
 
     def _write(self, source: str, data: bytes, ending: str) -> str:
         name = f"{source}-{secrets.token_hex(16)}.{ending}"
         self._folder.mkdir(parents=True, exist_ok=True)
-        new = self._folder / f"{name}.tmp"
-        try:
-            new.write_bytes(data)
-            new.replace(self._folder / name)
-        finally:
-            new.unlink(missing_ok=True)
+        write_utf8_file_atomic(str(self._folder / name), data, True, "wb")
         return name
 
     async def async_delete(self, files: Collection[str]) -> None:
@@ -191,15 +168,13 @@ class PosterFiles:
         paths = {file: path for file in files if (path := self.path(file))}
 
         def delete() -> None:
-            used = content.poster_files(self._store.state)
-            for file, path in paths.items():
-                if file not in used:
-                    path.unlink(missing_ok=True)
+            for file in content.unused(self._store.state, paths):
+                paths[file].unlink(missing_ok=True)
 
         if paths:
             try:
-                await self._async_alone(delete, None)
-            except HomeAssistantError:
+                await self._async_alone(delete)
+            except (MediaError, HomeAssistantError):
                 # The next clean-up tries again.
                 _LOGGER.debug("A poster was not deleted")
 
@@ -207,23 +182,17 @@ class PosterFiles:
         """Delete the old files that nothing names. Return the names with no file."""
 
         def clean() -> set[str]:
-            used = content.poster_files(self._store.state)
-            limit = time.time() - KEEP_SECONDS
-            there = set()
-            for path in self._folder.glob("*"):
-                if path.name in used:
-                    there.add(path.name)
-                elif path.stat().st_mtime < limit:
-                    path.unlink(missing_ok=True)
-            return used - there
+            files = {p.name: p.stat().st_mtime for p in self._folder.glob("*")}
+            delete, missing = content.sweep(self._store.state, files, time.time())
+            for file in delete:
+                (self._folder / file).unlink(missing_ok=True)
+            return missing
 
-        return await self._async_alone(clean, set())
+        return await self._async_alone(clean)
 
     async def async_close(self) -> None:
         """Wait for the job that runs, and do no later one."""
-        self._closed = True
-        async with self._lock:
-            pass
+        await self._alone.async_close()
 
     async def async_remove(self) -> None:
         """Delete the folder."""
@@ -237,7 +206,7 @@ class PosterFiles:
         def keep() -> Path | None:
             own = False
             for path in self._folder.glob("*"):
-                if path.name.startswith(f"{content.OWN}-"):
+                if content.is_own(path.name):
                     own = True
                 else:
                     path.unlink(missing_ok=True)

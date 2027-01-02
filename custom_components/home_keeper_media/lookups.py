@@ -5,8 +5,8 @@ provider of a source, saves the poster, and puts both in the document as 1 chang
 
 **In the background.** A pass runs soon after a change of the document or of the token,
 and each 6 hours. First it takes out the content that must go: without a token, without
-a link, or too old. Then it reads the items that are due, at most :data:`BATCH` of them,
-and the next ones after :data:`PACE` seconds. 1 batch is 1 save. So an import of 5000
+a link, or too old. Then it reads the items that are due, at most 20 of them, and
+the next ones after 5 minutes. 1 batch is 1 save. So an import of 5000
 links takes about 1 day, and it never holds up the home.
 
 **Loop guard.** A pass writes to the document, and that change asks for the next pass.
@@ -25,7 +25,6 @@ import logging
 from collections.abc import AsyncIterator, Collection
 from contextlib import asynccontextmanager
 from datetime import timedelta
-from functools import partial
 from typing import Any
 from weakref import WeakValueDictionary
 
@@ -45,14 +44,15 @@ from .core.fields import MediaError
 from .core.lookup import (
     SOURCES,
     TMDB,
+    Access,
     Found,
     LookupProvider,
     Ref,
     check_ref_kind,
     source_of,
 )
-from .core.models import Record, State, blank_lookup
-from .core.transitions import Change, Context
+from .core.models import Record, blank_lookup
+from .core.transitions import Change
 from .posters import PosterFiles
 from .runner import Runner
 from .store import MediaStore, Step
@@ -61,12 +61,6 @@ from .tmdb_client import TmdbClient
 _LOGGER = logging.getLogger(__name__)
 
 TICK = timedelta(hours=6)
-BATCH = 20
-PACE = 300.0
-#: The time after a batch that had all items, so a new link gets its content soon.
-QUICK = 10.0
-#: The time to the next try if the source gives no answer.
-RETRY = 900.0
 CLEAN = 24 * 60 * 60.0
 
 
@@ -87,8 +81,7 @@ class Lookups:
         self._providers: dict[str, LookupProvider] = {
             TMDB.name: TmdbClient(hass, lambda: self._token)
         }
-        #: The token that TMDB refused.
-        self._refused: str | None = None
+        self._access = Access()
         self._was_ready = self.ready
         #: 1 refresh of an item at a time, so the last link that a user asks for wins.
         self._locks: WeakValueDictionary[str, asyncio.Lock] = WeakValueDictionary()
@@ -115,7 +108,7 @@ class Lookups:
     @callback
     def async_token_changed(self) -> None:
         """Use the token that a flow checked, or work without the removed one."""
-        self._refused = None
+        self._access = Access()
         self._tell()
         self._next_read = 0.0
         self._runner.async_request(0)
@@ -129,9 +122,7 @@ class Lookups:
     @property
     def status(self) -> str:
         """``ready``, ``no_key``, or ``refused`` while the source refuses the token."""
-        if self._token is None:
-            return "no_key"
-        return "refused" if self._token == self._refused else "ready"
+        return self._access.status(self._token)
 
     @property
     def ready(self) -> bool:
@@ -147,20 +138,25 @@ class Lookups:
 
     @asynccontextmanager
     async def _asking(self) -> AsyncIterator[None]:
-        """Ask the user for a new token if the source refuses the one of this read."""
-        token = self._token
+        """Note what a read says about its token, and ask the user for a new one."""
+        used = self._token
+        # A cancelled read says nothing about the token.
+        error: str | None = "cancelled"
         try:
             yield
+            error = None
         except MediaError as err:
-            if err.key == "lookup_refused" and token == self._token:
-                self._refused = token
-                self._tell()
-                if self._entry.state is ConfigEntryState.LOADED:
-                    self._entry.async_start_reauth(self._hass)
+            error = err.key
             raise
-        if token == self._refused:
-            self._refused = None
+        finally:
+            self._access = self._access.after(used, self._token, error)
             self._tell()
+            if (
+                error == "lookup_refused"
+                and self.status == "refused"
+                and self._entry.state is ConfigEntryState.LOADED
+            ):
+                self._entry.async_start_reauth(self._hass)
 
     # ── What a user asks ─────────────────────────────────────────────────────
 
@@ -205,7 +201,9 @@ class Lookups:
             reading = await self._async_read(wanted, row, poster=poster)
             await self.async_use(
                 [reading],
-                partial(_fill, item_id, reading, link=ref is not None),
+                lambda s, ctx: content.fill(
+                    s, item_id, reading, ctx, link=ref is not None
+                ),
                 context,
             )
 
@@ -296,62 +294,32 @@ class Lookups:
             self._runner.async_request(wait)
             return
         # This stays if the batch stops with an error, such as a full disk.
-        self._next_read = loop.time() + RETRY
-        pace = PACE if len(due) > BATCH else QUICK
+        self._next_read = loop.time() + content.RETRY
+        stopped = False
         start = self._store.state
         readings: dict[str, content.Reading] = {}
         missing: dict[str, Ref] = {}
-        for item_id in due[:BATCH]:
+        for item_id in due[: content.BATCH]:
             state = self._store.state
-            item = state["items"].get(item_id)
-            if item is None or (ref := content.ref_of(item)) is None:
+            if not content.is_unchanged(state, start, item_id):
+                continue
+            if (ref := content.ref_of(state["items"][item_id])) is None:
                 continue
             row = content.row_of(state, item_id)
-            if row != content.row_of(start, item_id):
-                continue
             poster = content.takes_poster(state, item_id)
             try:
                 readings[item_id] = await self._async_read(ref, row, poster=poster)
             except MediaError as err:
                 if err.key != "lookup_not_found":
-                    pace = RETRY
+                    stopped = True
                     break
                 missing[item_id] = ref
         if readings or missing:
             await self.async_use(
-                readings.values(), partial(_fill_all, start, readings, missing)
+                readings.values(),
+                lambda s, ctx: content.fill_batch(s, start, readings, missing, ctx),
             )
+        pace = content.pause(len(due), stopped=stopped)
         self._next_read = loop.time() + pace
         if self.ready:
             self._runner.async_request(pace)
-
-
-def _fill(
-    item_id: str, reading: content.Reading, state: State, ctx: Context, *, link: bool
-) -> Change:
-    return content.fill(state, item_id, reading, ctx, link=link)
-
-
-def _fill_all(
-    start: State,
-    readings: dict[str, content.Reading],
-    missing: dict[str, Ref],
-    state: State,
-    ctx: Context,
-) -> Change:
-    """Use all readings of a batch, as 1 change.
-
-    A user can delete or refresh an item during the reads. That item is left out.
-    """
-
-    def is_same(item_id: str) -> bool:
-        row = content.row_of(state, item_id)
-        return item_id in state["items"] and row == content.row_of(start, item_id)
-
-    gone = {key: ref for key, ref in missing.items() if is_same(key)}
-    change = content.not_found(state, gone, ctx)
-    for item_id, reading in readings.items():
-        if is_same(item_id):
-            after = content.fill(change.state, item_id, reading, ctx)
-            change = Change(after.state, {}, change.events + after.events)
-    return change

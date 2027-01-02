@@ -10,7 +10,7 @@ implements:
   - custom_components/home_keeper_media/posters.py
   - custom_components/home_keeper_media/poster_view.py
 related: [core, store-and-services, architecture]
-source_hash: 55ccdc3b4b48
+source_hash: 5dd8d3532877
 ---
 
 # Movie lookup
@@ -109,6 +109,12 @@ hundred pictures. The backup of Home Assistant has them. `skipped` in the reply 
 
   This answer is for the 1 project that asked, and not for this integration. We read it as a guide.
   The page was checked on 2027-01-01.
+
+**Rules in the core.** `lookup.Access` knows if the source takes the token. `tmdb.py` says what a
+status and a wait time mean. `content.py` decides what to read, what to remove, which value wins,
+when the next batch starts and which files nobody uses. The other modules only do what these say.
+`tests/unit/core/test_core_lookup_model.py` uses the token, the items and the files in a random
+order, and it checks these rules after each step.
 
 ## Trade-offs
 

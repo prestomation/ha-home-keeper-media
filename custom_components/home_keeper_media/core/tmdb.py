@@ -12,6 +12,7 @@ description has the list of its movies.
 from __future__ import annotations
 
 import re
+from http import HTTPStatus
 from typing import Any
 
 from .fields import MAX_LONG, MAX_SHORT, MAX_TITLE
@@ -21,6 +22,9 @@ from .models import KIND_MOVIE, Record
 MAX_RESULTS = 10
 MAX_CAST = 12
 MAX_NAMES = 20
+#: The seconds to wait if the answer "too many requests" gives no time, and the most.
+BUSY = 10
+MAX_BUSY = 600
 _ID = re.compile(r"(collection-)?([1-9][0-9]{0,9})")
 _PICTURE = re.compile(r"/[A-Za-z0-9_-]{1,100}\.(?:jpg|jpeg|png|webp)")
 #: A key of the old interface has 32 hexadecimal digits. The client needs the token.
@@ -65,6 +69,36 @@ def picture(value: Any) -> str | None:
     """The name of a picture that is safe in an address."""
     good = isinstance(value, str) and _PICTURE.fullmatch(value)
     return value if good else None
+
+
+# ── The answer to a request ──────────────────────────────────────────────────
+
+
+def status_error(status: int, *, with_token: bool) -> str | None:
+    """The key of the error for a status, or None for a reply that says something.
+
+    None is for a good reply, and for a record that TMDB does not have. Only a request
+    *with_token* can have a wrong token.
+    """
+    if status in (HTTPStatus.OK, HTTPStatus.NOT_FOUND):
+        return None
+    if status == HTTPStatus.TOO_MANY_REQUESTS:
+        return "lookup_busy"
+    if with_token and status in (HTTPStatus.UNAUTHORIZED, HTTPStatus.FORBIDDEN):
+        return "lookup_refused"
+    return "lookup_offline"
+
+
+def busy_seconds(retry_after: str) -> int:
+    """How long no request goes out after the answer "too many requests".
+
+    *retry_after* is the text of that header. It can be empty, a date or damaged.
+    """
+    if not re.fullmatch("[0-9]+", retry_after):
+        return BUSY
+    # Python refuses to read a number with thousands of digits.
+    digits = retry_after.lstrip("0")[:9] or "1"
+    return min(int(digits), MAX_BUSY)
 
 
 # ── Values of a reply ────────────────────────────────────────────────────────

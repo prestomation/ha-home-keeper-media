@@ -191,7 +191,7 @@ async def test_a_refused_change_with_no_caller_is_not_in_the_log(
     """The log check of each test sees an error of asyncio too."""
     errors: list[dict] = []
     hass.loop.set_exception_handler(lambda _, data: errors.append(data))
-    async with media.store._lock:
+    async with media.store._alone._lock:
         change = hass.async_create_task(
             call("update_item", item_id="gone", title="Dawn")
         )

@@ -41,9 +41,6 @@ MAX_JSON = 4 * 1024 * 1024
 MAX_PICTURE = 2 * 1024 * 1024
 #: The seconds between 2 requests. TMDB permits about 40 requests in 1 second.
 INTERVAL = 0.1
-#: The seconds to wait if the answer "too many requests" gives no time, and the most.
-BUSY = 10
-MAX_BUSY = 600
 #: The width of a stored poster, and of a picture in the list of results.
 POSTER_SIZE = "w342"
 SMALL_SIZE = "w154"
@@ -183,13 +180,14 @@ class TmdbClient:
         else:
             if status == HTTPStatus.NOT_FOUND:
                 return None
-            if status == HTTPStatus.TOO_MANY_REQUESTS:
-                seconds = int(wait) if wait.isascii() and wait.isdigit() else BUSY
-                self._busy_until = self._hass.loop.time() + min(seconds, MAX_BUSY)
+            key = tmdb.status_error(status, with_token="Authorization" in headers)
+            if key == "lookup_busy":
+                pause = tmdb.busy_seconds(wait)
+                self._busy_until = self._hass.loop.time() + pause
                 raise MediaError("lookup_busy")
-            if status in (HTTPStatus.UNAUTHORIZED, HTTPStatus.FORBIDDEN) and headers:
+            if key == "lookup_refused":
                 raise MediaError("lookup_refused")
-            problem = f"HTTP {status}" if status != HTTPStatus.OK else "too large"
+            problem = f"HTTP {status}" if key else "too large"
         # This is outside the `except`, so the error has no cause with the headers.
         _LOGGER.debug("TMDB cannot be read: %s", problem)
         raise MediaError("lookup_offline")

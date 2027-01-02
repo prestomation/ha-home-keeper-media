@@ -17,11 +17,13 @@ from conftest import settle
 from ha_harness import MockConfigEntry
 from homeassistant.components.http.auth import async_sign_path
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.util.file import WriteError
 from PIL import Image
 
 from custom_components.home_keeper_media import posters
 from custom_components.home_keeper_media.api_surface import HTTP_CALLS
 from custom_components.home_keeper_media.const import CONF_TMDB_TOKEN, DOMAIN
+from custom_components.home_keeper_media.core import content
 from custom_components.home_keeper_media.core.fields import MediaError
 from custom_components.home_keeper_media.core.models import empty_state
 from custom_components.home_keeper_media.poster_view import MAX_UPLOAD
@@ -190,7 +192,8 @@ async def test_an_error_has_a_key_and_a_text(hass, home, hass_client, names) -> 
     large = b"x" * (MAX_UPLOAD + 1)
     assert await post(home["item"], large) == (413, "poster_too_large")
     assert await names() == []
-    with patch.object(Path, "write_bytes", side_effect=OSError("full")):
+    full = WriteError("full")
+    with patch.object(posters, "write_utf8_file_atomic", side_effect=full):
         found = await client.post(URL + home["item"], data=picture())
         assert (found.status, (await found.json())["code"]) == (500, "save_failed")
 
@@ -295,7 +298,7 @@ async def test_the_clean_up_deletes_old_files_that_nothing_names(
     client = await hass_client()
     await client.post(URL + home["item"], data=picture())
     (used,) = await names()
-    old = time.time() - posters.KEEP_SECONDS - 60
+    old = time.time() - content.KEEP_SECONDS - 60
 
     def add() -> None:
         for name in ("tmdb-old.jpg", "own-old.jpg.tmp", "new.jpg"):
@@ -325,11 +328,15 @@ async def test_a_lost_poster_of_a_source_comes_back(
 
 async def test_nothing_is_saved_after_the_close(hass, files, names) -> None:
     await files.async_close()
-    with pytest.raises(MediaError) as caught:
-        await files.async_save_own(picture())
-    assert caught.value.key == "not_loaded"
-    assert await files.async_save("tmdb", picture()) is None
-    assert await files.async_clean() == set()
+    for job in (
+        files.async_save_own(picture()),
+        files.async_save("tmdb", picture()),
+        files.async_clean(),
+    ):
+        with pytest.raises(MediaError) as caught:
+            await job
+        assert caught.value.key == "not_loaded"
+    await files.async_delete(["tmdb-" + "a" * 32 + ".jpg"])
     assert await names() == []
 
 

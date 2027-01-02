@@ -584,9 +584,8 @@ def test_a_value_of_the_user_never_changes(first, steps):
     first = {"title": "A"} | first | {"kind": "movie"}
     first.pop("refs", None)
     state = tr.add_item(models.empty_state(), first, context()).state
+    mine = {k: item(state)[k] for k in VALUES if k != "movie" and item(state)[k]}
     state = content.fill(state, "n1", reading(), context(), link=True).state
-    mine = {k: item(state)[k] for k in ("title",)}
-    mine |= {k: item(state)[k] for k in VALUES if first.get(k) and k != "movie"}
     for what, data, values in steps:
         if what == "user":
             data = {k: v for k, v in data.items() if k in ("description", "genres")}
@@ -611,3 +610,62 @@ def test_a_value_of_the_user_never_changes(first, steps):
             state = content.fill(state, "n1", got, context(), link=link).state
         assert {k: item(state)[k] for k in mine} == mine
         assert document.load(json.loads(json.dumps(state))) == state
+
+
+# ── The pace and the files ───────────────────────────────────────────────────
+
+
+@pytest.mark.parametrize(
+    ("due", "stopped", "seconds"),
+    [
+        (1, False, 10),
+        (20, False, 10),
+        (21, False, 300),
+        (1, True, 900),
+        (21, True, 900),
+    ],
+)
+def test_the_time_to_the_next_batch(due, stopped, seconds):
+    assert content.pause(due, stopped=stopped) == seconds
+
+
+def test_sweep():
+    state = content.set_poster(added().state, "n1", OWN).state
+    hour = content.KEEP_SECONDS
+    files = {FILE: 0.0, FILE_2: 0.0, "x.tmp": 1000.0, "new.jpg": 1000.5}
+    assert content.sweep(state, files, 1000.0 + hour) == ({FILE_2}, {OWN})
+    assert content.sweep(state, files, 1000.5 + hour) == ({FILE_2, "x.tmp"}, {OWN})
+
+
+_files = st.dictionaries(
+    st.sampled_from([FILE, FILE_2, OWN, "x.tmp"]), st.floats(0, 10_000)
+)
+
+
+@given(_files, st.floats(0, 20_000), st.booleans())
+def test_sweep_never_deletes_a_file_in_use(files, now, own):
+    state = added().state
+    if own:
+        state = content.set_poster(state, "n1", OWN).state
+    named = {FILE, OWN} if own else {FILE}
+    delete, missing = content.sweep(state, files, now)
+    assert delete <= set(files) - named
+    assert missing == named - set(files)
+    assert all(now - files[name] > content.KEEP_SECONDS for name in delete)
+
+
+def test_an_own_file():
+    assert content.is_own(OWN)
+    assert not content.is_own(FILE)
+    assert not content.is_own("owner.jpg")
+
+
+@given(st.floats(-400, 400), st.sampled_from(["en", "sv"]), st.booleans())
+def test_plan_keeps_the_terms_at_each_age(days, language, has_key):
+    """The content is never there after 175 days, and never without a key."""
+    languages = {"tmdb": language} if has_key else {}
+    plan = content.plan(added().state, later(days), languages)
+    assert bool(plan.remove) == (not has_key or days >= 175)
+    new = -1 < days < 150 and language == "en"
+    assert bool(plan.read) == (has_key and not new)
+    assert plan.unlink == ()

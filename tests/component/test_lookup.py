@@ -15,8 +15,10 @@ from homeassistant.config_entries import ConfigEntryState
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.util import dt as dt_util
 
-from custom_components.home_keeper_media import lookups, tmdb_client
+from custom_components.home_keeper_media import tmdb_client
 from custom_components.home_keeper_media.const import CONF_TMDB_TOKEN, DOMAIN
+from custom_components.home_keeper_media.core import content
+from custom_components.home_keeper_media.core.lookup import Access
 
 HARBOR = {"source": "tmdb", "id": "900001"}
 MOSS = {"source": "tmdb", "id": "collection-910001"}
@@ -402,7 +404,7 @@ async def test_a_link_from_an_import_gets_its_content(hass, keyed, tmdb, call) -
 async def test_the_background_reads_in_small_batches(
     hass, keyed, tmdb, call, work, store, monkeypatch
 ) -> None:
-    monkeypatch.setattr(lookups, "BATCH", 2)
+    monkeypatch.setattr(content, "BATCH", 2)
     writes = []
     write = store._async_write
 
@@ -416,16 +418,16 @@ async def test_the_background_reads_in_small_batches(
     await settle(hass)
     movies = [path for path in tmdb.paths() if path.startswith("/3/")]
     assert (len(movies), len(writes)) == (2, 1)
-    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=lookups.PACE))
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=content.PACE))
     await hass.async_block_till_done(wait_background_tasks=True)
     # The clock of the event loop did not move, so this pass waits again.
     assert tmdb.calls == []
     for _ in range(2):
-        assert lookups.QUICK < work._next_read - hass.loop.time() <= lookups.PACE
+        assert content.QUICK < work._next_read - hass.loop.time() <= content.PACE
         await run(hass, work)
     assert len(writes) == 3
     # The last batch had all items, so the next link waits only some seconds.
-    assert 0 < work._next_read - hass.loop.time() <= lookups.QUICK
+    assert 0 < work._next_read - hass.loop.time() <= content.QUICK
     await run(hass, work)
     assert len(writes) == 3
 
@@ -439,7 +441,7 @@ async def test_an_offline_source_stops_the_batch(
     await settle(hass)
     assert len(tmdb.paths()) == 1
     assert store.state["local"].get("lookup", {}) == {}
-    assert work._next_read - hass.loop.time() > lookups.PACE
+    assert work._next_read - hass.loop.time() > content.PACE
     tmdb.answer = {}
     await run(hass, work)
     assert len(store.state["local"]["lookup"]) == 3
@@ -567,6 +569,18 @@ async def test_a_cancelled_call_leaves_no_half_item(
     assert await poster_files(hass) == []
 
 
+async def test_a_cancelled_read_does_not_clear_a_refusal(hass, keyed, tmdb) -> None:
+    work = keyed.runtime_data.lookups
+    work._access = Access(tmdb.token)
+    tmdb.hold = asyncio.Event()
+    task = hass.async_create_task(work.async_search("movie", "x"))
+    await tmdb.waiting.wait()
+    task.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await task
+    assert work.status == "refused"
+
+
 async def test_a_refusal_after_the_removal_asks_nobody(hass, keyed, tmdb, call) -> None:
     tmdb.hold = asyncio.Event()
     tmdb.token = "x"
@@ -618,7 +632,6 @@ async def test_a_home_with_5000_links_never_holds_the_loop(
     hass, hk_entry, tmdb, hass_storage, loop_steps
 ) -> None:
     """All content goes after the token is gone, in 1 change with 1 event."""
-    from custom_components.home_keeper_media.core import content
     from custom_components.home_keeper_media.core.lookup import Content, Ref
     from custom_components.home_keeper_media.core.models import empty_state
     from custom_components.home_keeper_media.core.transitions import Context

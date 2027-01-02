@@ -14,7 +14,7 @@ before :func:`~.transitions.add_item` stores it. A scan can look for its title w
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, Protocol
 
 from .fields import (
@@ -90,6 +90,35 @@ def source_of(kind: Any) -> Source:
         if source.kind == kind:
             return source
     raise MediaError("lookup_kind", kind=kind)
+
+
+@dataclass(frozen=True)
+class Access:
+    """Whether the source takes the token of the user.
+
+    ``refused`` is the last token that the source refused. It is a secret, so the text
+    of this object does not have it.
+    """
+
+    refused: str | None = field(default=None, repr=False)
+
+    def status(self, token: str | None) -> str:
+        """``no_key``, ``refused`` or ``ready`` for the token of the entry."""
+        if token is None:
+            return "no_key"
+        return "refused" if token == self.refused else "ready"
+
+    def after(self, used: str | None, token: str | None, error: str | None) -> Access:
+        """The access after a read with the token *used* that gave this error key.
+
+        *token* is the one of the entry now. If it is another one, the answer says
+        nothing about it. An error such as "offline" says nothing about a token.
+        """
+        if used is None or used != token:
+            return self
+        if error == "lookup_refused":
+            return Access(used)
+        return self if error else Access()
 
 
 @dataclass(frozen=True)

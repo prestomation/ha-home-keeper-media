@@ -20,6 +20,7 @@ from custom_components.home_keeper_media.const import (
     HOME_KEEPER_INSTALL_URL,
     TMDB_TOKEN_URL,
 )
+from custom_components.home_keeper_media.core.lookup import Access
 
 
 async def _start(hass):
@@ -183,7 +184,7 @@ async def test_a_new_token_after_the_source_refused_the_old_one(
     hass, keyed, tmdb
 ) -> None:
     lookups = keyed.runtime_data.lookups
-    lookups._refused = tmdb.token
+    lookups._access = Access(tmdb.token)
     flow = await _reconfigure(hass, keyed, SOURCE_REAUTH)
     assert (flow["type"], flow["step_id"]) == (FlowResultType.FORM, "reauth_confirm")
     # A token from the other flow is an answer for this one too.
@@ -194,7 +195,7 @@ async def test_a_new_token_after_the_source_refused_the_old_one(
     await _enter(hass, form, tmdb.token)
     assert hass.config_entries.flow.async_progress() == []
     assert lookups.ready
-    lookups._refused = tmdb.token
+    lookups._access = Access(tmdb.token)
     flow = await _reconfigure(hass, keyed, SOURCE_REAUTH)
     # The same token can work again.
     assert (await _enter(hass, flow, tmdb.token))["reason"] == "token_saved"

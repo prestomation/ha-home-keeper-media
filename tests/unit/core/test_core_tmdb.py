@@ -229,3 +229,59 @@ def test_token_error():
         assert tmdb.token_error(bad) == "invalid_token"
     assert tmdb.token_error("aB3._-" * 8) is None
     assert tmdb.token_error("a" * 40) is tmdb.token_error("a" * 2000) is None
+
+
+# ── The answer to a request ──────────────────────────────────────────────────
+
+
+@pytest.mark.parametrize(
+    ("status", "with_token", "key"),
+    [
+        (200, True, None),
+        (404, True, None),
+        (404, False, None),
+        (429, True, "lookup_busy"),
+        (429, False, "lookup_busy"),
+        (401, True, "lookup_refused"),
+        (403, True, "lookup_refused"),
+        (401, False, "lookup_offline"),
+        (403, False, "lookup_offline"),
+        (302, True, "lookup_offline"),
+        (500, True, "lookup_offline"),
+    ],
+)
+def test_what_a_status_means(status, with_token, key):
+    assert tmdb.status_error(status, with_token=with_token) == key
+
+
+@given(st.integers(100, 999), st.booleans())
+def test_only_2_answers_ask_for_a_new_token(status, with_token):
+    """A wrong "refused" would stop the background and ask the user for no reason."""
+    key = tmdb.status_error(status, with_token=with_token)
+    assert (key == "lookup_refused") == (with_token and status in (401, 403))
+    assert (key is None) == (status in (200, 404))
+
+
+@pytest.mark.parametrize(
+    ("header", "seconds"),
+    [
+        ("30", 30),
+        ("0", 1),
+        ("000000000030", 30),
+        ("600", 600),
+        ("601", 600),
+        ("9" * 9000, 600),
+        ("", 10),
+        ("-5", 10),
+        ("soon", 10),
+        ("٣", 10),
+        ("Wed, 21 Oct 2026 07:28:00 GMT", 10),
+    ],
+)
+def test_how_long_to_wait(header, seconds):
+    assert tmdb.busy_seconds(header) == seconds
+
+
+@given(st.text() | st.integers().map(str))
+def test_each_header_gives_a_wait_within_the_limits(header):
+    assert 1 <= tmdb.busy_seconds(header) <= tmdb.MAX_BUSY
