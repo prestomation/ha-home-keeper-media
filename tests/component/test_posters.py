@@ -6,6 +6,7 @@ import asyncio
 import io
 import json
 import os
+import threading
 import time
 from datetime import timedelta
 from pathlib import Path
@@ -271,12 +272,20 @@ async def test_2_posters_at_the_same_time_leave_1_file(
 
 
 async def test_a_cancelled_save_goes_to_its_end(hass, files, names) -> None:
-    task = hass.async_create_task(files.async_save_own(picture()))
-    await asyncio.sleep(0)
-    task.cancel()
-    with pytest.raises(asyncio.CancelledError):
-        await task
-    await files.async_close()
+    go = threading.Event()
+
+    def slow(data: bytes) -> bytes:
+        go.wait(10)
+        return data
+
+    with patch.object(posters, "new_picture", slow):
+        task = hass.async_create_task(files.async_save_own(picture()))
+        await asyncio.sleep(0)
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+        go.set()
+        await files.async_close()
     assert len(await names()) == 1
 
 
