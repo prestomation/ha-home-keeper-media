@@ -193,6 +193,30 @@
     },
     "import_other_item": {
       "message": "El registre {id} pertany a un altre element."
+    },
+    "scan_gone": {
+      "message": "L'escaneig ja no existeix."
+    },
+    "scan_exists": {
+      "message": "Ja hi ha un escaneig per a aquest element."
+    },
+    "scan_busy": {
+      "message": "L'escaneig ja està en curs."
+    },
+    "scan_nothing_to_send": {
+      "message": "La IA no pot llegir aquest escaneig. Mira la configuració d'escaneig i les fotos."
+    },
+    "scan_already_added": {
+      "message": "L'escaneig ja és a la biblioteca."
+    },
+    "scan_changed": {
+      "message": "Els valors han canviat mentrestant. Torna'ls a mirar."
+    },
+    "scan_reader_changed": {
+      "message": "El lector dels escanejos ha canviat, de manera que no s'ha enviat res. Mira'n el nom i torna-ho a provar."
+    },
+    "ai_entity_not_found": {
+      "message": "{entity_id} no és una entitat d'IA de Home Assistant."
     }
   },
   "services": {
@@ -829,6 +853,10 @@
         "wishlist_todo": {
           "name": "Llista de desitjos",
           "description": "La llista de tasques per als elements que cal comprar. Només un usuari administrador la pot definir."
+        },
+        "scan_auto": {
+          "name": "Fotos automàtiques",
+          "description": "L'escàner fa una foto tot sol quan pot llegir un títol."
         }
       }
     },
@@ -931,6 +959,208 @@
     "list_people": {
       "name": "Llista les persones",
       "description": "Retorna les persones i la seva configuració de mitjans."
+    },
+    "add_scan": {
+      "name": "Afegeix un escaneig",
+      "description": "Afegeix un escaneig d'una portada o d'un llom. El llegeix una IA o el telèfon, i no entra res a la biblioteca abans que ho confirmis.",
+      "fields": {
+        "scan_id": {
+          "name": "Escaneig",
+          "description": "Un ID nou de 32 dígits hexadecimals. El mateix ID un altre cop és el mateix escaneig."
+        },
+        "shelf_id": {
+          "name": "Prestatge",
+          "description": "L'ID del prestatge per a l'exemplar nou."
+        },
+        "file": {
+          "name": "Foto",
+          "description": "El nom de fitxer d'una foto que ja s'ha pujat."
+        },
+        "side": {
+          "name": "Cara",
+          "description": "La cara de l'element que es veu a la foto."
+        },
+        "text": {
+          "name": "Text llegit",
+          "description": "El text que el telèfon ha llegit en aquesta cara."
+        },
+        "titles": {
+          "name": "Títols",
+          "description": "Els títols possibles que ha trobat el telèfon, els millors primer."
+        },
+        "title": {
+          "name": "Títol",
+          "description": "Un títol que ha escrit l'usuari."
+        },
+        "automatic": {
+          "name": "Automàtic",
+          "description": "L'escàner ha fet la foto tot sol, així que l'escaneig espera uns segons abans d'anar a la IA."
+        },
+        "on_phone": {
+          "name": "En aquest telèfon",
+          "description": "No enviïs l'escaneig a cap IA."
+        },
+        "reader_id": {
+          "name": "ID del lector",
+          "description": "L'ID del lector que ha vist l'usuari. Si ara és un altre lector, dona un error i no s'envia res."
+        }
+      }
+    },
+    "add_scan_photo": {
+      "name": "Afegeix una foto a l'escaneig",
+      "description": "Afegeix una foto d'una altra cara a un escaneig. Després una IA llegeix totes les fotos de l'escaneig.",
+      "fields": {
+        "scan_id": {
+          "name": "Escaneig",
+          "description": "L'ID de l'escaneig."
+        },
+        "file": {
+          "name": "Foto",
+          "description": "El nom de fitxer d'una foto que ja s'ha pujat."
+        },
+        "side": {
+          "name": "Cara",
+          "description": "La cara de l'element que es veu a la foto."
+        },
+        "text": {
+          "name": "Text llegit",
+          "description": "El text que el telèfon ha llegit en aquesta cara."
+        },
+        "on_phone": {
+          "name": "En aquest telèfon",
+          "description": "No enviïs l'escaneig a cap IA."
+        },
+        "reader_id": {
+          "name": "ID del lector",
+          "description": "L'ID del lector que ha vist l'usuari. Si ara és un altre lector, dona un error i no s'envia res."
+        }
+      }
+    },
+    "update_scan": {
+      "name": "Actualitza un escaneig",
+      "description": "Dona a un escaneig un títol escrit o el resultat del telèfon, o tria què mostra.",
+      "fields": {
+        "scan_id": {
+          "name": "Escaneig",
+          "description": "L'ID de l'escaneig."
+        },
+        "title": {
+          "name": "Títol",
+          "description": "Un títol que ha escrit l'usuari."
+        },
+        "texts": {
+          "name": "Textos",
+          "description": "El text que ha llegit el telèfon, per a cada cara."
+        },
+        "titles": {
+          "name": "Títols",
+          "description": "Els títols possibles que ha trobat el telèfon, els millors primer."
+        },
+        "show_newest": {
+          "name": "Mostra el resultat més nou",
+          "description": "Mostra el resultat més nou de l'escaneig."
+        },
+        "wait_for_back": {
+          "name": "Espera la part del darrere",
+          "description": "Reté l'escaneig fins que hi hagi la foto de la part del darrere, com a màxim 1 minut."
+        }
+      }
+    },
+    "read_scan": {
+      "name": "Llegeix l'escaneig amb IA",
+      "description": "Torna a enviar un escaneig a la IA.",
+      "fields": {
+        "scan_id": {
+          "name": "Escaneig",
+          "description": "L'ID de l'escaneig."
+        },
+        "reader_id": {
+          "name": "ID del lector",
+          "description": "L'ID del lector que ha vist l'usuari. Si ara és un altre lector, dona un error i no s'envia res."
+        }
+      }
+    },
+    "stop_scan": {
+      "name": "Atura un escaneig",
+      "description": "Atura la petició a la IA per a un escaneig. Les fotos es conserven.",
+      "fields": {
+        "scan_id": {
+          "name": "Escaneig",
+          "description": "L'ID de l'escaneig."
+        }
+      }
+    },
+    "confirm_scan": {
+      "name": "Confirma un escaneig",
+      "description": "Afegeix l'element escanejat a la biblioteca. Per a un element que s'ha tornat a llegir, fes servir els camps triats.",
+      "fields": {
+        "scan_id": {
+          "name": "Escaneig",
+          "description": "L'ID de l'escaneig."
+        },
+        "choice": {
+          "name": "Elecció",
+          "description": "L'ID d'un altre títol entre les opcions de l'escaneig."
+        },
+        "fields": {
+          "name": "Camps",
+          "description": "Per a un element que s'ha tornat a llegir: els camps que cal canviar. Sense cap camp, l'element es queda com està."
+        },
+        "seen": {
+          "name": "Valors vistos",
+          "description": "El valor \"seen\" de l'escaneig. Si els valors han canviat després, la crida dona un error."
+        }
+      }
+    },
+    "delete_scan": {
+      "name": "Esborra un escaneig",
+      "description": "Esborra un escaneig amb les seves fotos. Les fotos d'un element de la biblioteca es conserven.",
+      "fields": {
+        "scan_id": {
+          "name": "Escaneig",
+          "description": "L'ID de l'escaneig."
+        }
+      }
+    },
+    "read_again": {
+      "name": "Torna a llegir elements",
+      "description": "Torna a llegir les fotos desades d'elements. No canvia res abans que confirmis cada resultat.",
+      "fields": {
+        "item_ids": {
+          "name": "Elements",
+          "description": "Els ID dels elements."
+        },
+        "on_phone": {
+          "name": "En aquest telèfon",
+          "description": "No enviïs l'escaneig a cap IA."
+        },
+        "reader_id": {
+          "name": "ID del lector",
+          "description": "L'ID del lector que ha vist l'usuari. Si ara és un altre lector, dona un error i no s'envia res."
+        }
+      }
+    },
+    "set_scan_settings": {
+      "name": "Configura l'escaneig",
+      "description": "Tria qui llegeix els escanejos.",
+      "fields": {
+        "scan_with": {
+          "name": "Escaneja amb",
+          "description": "\"Automàtic\" fa servir la IA preferida de Home Assistant si n'hi ha una; si no, el telèfon."
+        },
+        "ai_entity_id": {
+          "name": "IA",
+          "description": "La IA per a \"Escaneja amb\" quan és IA. Buit és la IA preferida de Home Assistant."
+        }
+      }
+    },
+    "delete_scan_photos": {
+      "name": "Esborra les fotos d'escaneig",
+      "description": "Esborra les fotos d'escaneig desades de tots els elements. Els elements es conserven."
+    },
+    "list_scans": {
+      "name": "Llista els escanejos",
+      "description": "Llista els escanejos no confirmats i qui llegeix l'escaneig següent."
     }
   }
 }

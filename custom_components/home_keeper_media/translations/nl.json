@@ -193,6 +193,30 @@
     },
     "import_other_item": {
       "message": "Het record {id} hoort bij een ander item."
+    },
+    "scan_gone": {
+      "message": "De scan is er niet meer."
+    },
+    "scan_exists": {
+      "message": "Er is al een scan voor dit item."
+    },
+    "scan_busy": {
+      "message": "De scan is al bezig."
+    },
+    "scan_nothing_to_send": {
+      "message": "De AI kan deze scan niet lezen. Bekijk de scaninstellingen en de foto's."
+    },
+    "scan_already_added": {
+      "message": "De scan staat al in de bibliotheek."
+    },
+    "scan_changed": {
+      "message": "De waarden zijn intussen gewijzigd. Bekijk ze opnieuw."
+    },
+    "scan_reader_changed": {
+      "message": "De lezer van de scans is gewijzigd, dus er is niets verzonden. Bekijk de naam ervan en probeer het opnieuw."
+    },
+    "ai_entity_not_found": {
+      "message": "{entity_id} is geen AI-entiteit van Home Assistant."
     }
   },
   "services": {
@@ -829,6 +853,10 @@
         "wishlist_todo": {
           "name": "Verlanglijst",
           "description": "De takenlijst voor de items om te kopen. Alleen een beheerder kan deze instellen."
+        },
+        "scan_auto": {
+          "name": "Automatische foto's",
+          "description": "De scanner maakt zelf een foto wanneer hij een titel kan lezen."
         }
       }
     },
@@ -931,6 +959,208 @@
     "list_people": {
       "name": "Personen weergeven",
       "description": "De personen en hun media-instellingen teruggeven."
+    },
+    "add_scan": {
+      "name": "Scan toevoegen",
+      "description": "Een scan van een hoes of een rug toevoegen. Een AI of de telefoon leest die, en er komt niets in de bibliotheek voordat je het bevestigt.",
+      "fields": {
+        "scan_id": {
+          "name": "Scan-ID",
+          "description": "Een nieuwe ID van 32 hexadecimale cijfers. Dezelfde ID opnieuw is dezelfde scan."
+        },
+        "shelf_id": {
+          "name": "Plank",
+          "description": "De ID van de plank voor het nieuwe exemplaar."
+        },
+        "file": {
+          "name": "Foto",
+          "description": "De bestandsnaam van een foto die al is geüpload."
+        },
+        "side": {
+          "name": "Kant",
+          "description": "De kant van het item op de foto."
+        },
+        "text": {
+          "name": "Tekst",
+          "description": "De tekst die de telefoon op deze kant heeft gelezen."
+        },
+        "titles": {
+          "name": "Titels",
+          "description": "De mogelijke titels die de telefoon heeft gevonden, de beste eerst."
+        },
+        "title": {
+          "name": "Titel",
+          "description": "Een titel die de gebruiker heeft getypt."
+        },
+        "automatic": {
+          "name": "Automatisch",
+          "description": "De scanner heeft de foto zelf gemaakt, dus de scan wacht enkele seconden voordat hij naar de AI gaat."
+        },
+        "on_phone": {
+          "name": "Op deze telefoon",
+          "description": "De scan niet naar een AI sturen."
+        },
+        "reader_id": {
+          "name": "ID van de lezer",
+          "description": "De ID van de lezer die de gebruiker zag. Is het nu een andere lezer, dan volgt een fout en wordt er niets verzonden."
+        }
+      }
+    },
+    "add_scan_photo": {
+      "name": "Scanfoto toevoegen",
+      "description": "Een foto van een andere kant aan een scan toevoegen. Een AI leest dan alle foto's van de scan.",
+      "fields": {
+        "scan_id": {
+          "name": "Scan-ID",
+          "description": "De ID van de scan."
+        },
+        "file": {
+          "name": "Foto",
+          "description": "De bestandsnaam van een foto die al is geüpload."
+        },
+        "side": {
+          "name": "Kant",
+          "description": "De kant van het item op de foto."
+        },
+        "text": {
+          "name": "Tekst",
+          "description": "De tekst die de telefoon op deze kant heeft gelezen."
+        },
+        "on_phone": {
+          "name": "Op deze telefoon",
+          "description": "De scan niet naar een AI sturen."
+        },
+        "reader_id": {
+          "name": "ID van de lezer",
+          "description": "De ID van de lezer die de gebruiker zag. Is het nu een andere lezer, dan volgt een fout en wordt er niets verzonden."
+        }
+      }
+    },
+    "update_scan": {
+      "name": "Scan bijwerken",
+      "description": "Een scan een getypte titel of het resultaat van de telefoon geven, of kiezen wat hij toont.",
+      "fields": {
+        "scan_id": {
+          "name": "Scan-ID",
+          "description": "De ID van de scan."
+        },
+        "title": {
+          "name": "Titel",
+          "description": "Een titel die de gebruiker heeft getypt."
+        },
+        "texts": {
+          "name": "Teksten",
+          "description": "De tekst die de telefoon heeft gelezen, per kant."
+        },
+        "titles": {
+          "name": "Titels",
+          "description": "De mogelijke titels die de telefoon heeft gevonden, de beste eerst."
+        },
+        "show_newest": {
+          "name": "Nieuwste resultaat tonen",
+          "description": "Het nieuwste resultaat van de scan tonen."
+        },
+        "wait_for_back": {
+          "name": "Wachten op de achterkant",
+          "description": "De scan vasthouden tot de foto van de achterkant er is, maximaal 1 minuut."
+        }
+      }
+    },
+    "read_scan": {
+      "name": "Scan met AI lezen",
+      "description": "Een scan opnieuw naar de AI sturen.",
+      "fields": {
+        "scan_id": {
+          "name": "Scan-ID",
+          "description": "De ID van de scan."
+        },
+        "reader_id": {
+          "name": "ID van de lezer",
+          "description": "De ID van de lezer die de gebruiker zag. Is het nu een andere lezer, dan volgt een fout en wordt er niets verzonden."
+        }
+      }
+    },
+    "stop_scan": {
+      "name": "Scan stoppen",
+      "description": "Het verzoek aan de AI voor een scan stoppen. De foto's blijven bewaard.",
+      "fields": {
+        "scan_id": {
+          "name": "Scan-ID",
+          "description": "De ID van de scan."
+        }
+      }
+    },
+    "confirm_scan": {
+      "name": "Scan bevestigen",
+      "description": "Het gescande item aan de bibliotheek toevoegen. Voor een opnieuw gelezen item de gekozen velden gebruiken.",
+      "fields": {
+        "scan_id": {
+          "name": "Scan-ID",
+          "description": "De ID van de scan."
+        },
+        "choice": {
+          "name": "Keuze",
+          "description": "De ID van een andere titel uit de keuzes van de scan."
+        },
+        "fields": {
+          "name": "Velden",
+          "description": "Voor een opnieuw gelezen item: de velden die moeten wijzigen. Zonder veld blijft het item zoals het is."
+        },
+        "seen": {
+          "name": "Geziene waarden",
+          "description": "De waarde \"seen\" van de scan. Als de waarden daarna zijn gewijzigd, geeft de aanroep een fout."
+        }
+      }
+    },
+    "delete_scan": {
+      "name": "Scan verwijderen",
+      "description": "Een scan met zijn foto's verwijderen. De foto's van een item in de bibliotheek blijven bewaard.",
+      "fields": {
+        "scan_id": {
+          "name": "Scan-ID",
+          "description": "De ID van de scan."
+        }
+      }
+    },
+    "read_again": {
+      "name": "Items opnieuw lezen",
+      "description": "De opgeslagen foto's van items opnieuw lezen. Er verandert niets voordat je elk resultaat bevestigt.",
+      "fields": {
+        "item_ids": {
+          "name": "Media-items",
+          "description": "De ID's van de items."
+        },
+        "on_phone": {
+          "name": "Op deze telefoon",
+          "description": "De scan niet naar een AI sturen."
+        },
+        "reader_id": {
+          "name": "ID van de lezer",
+          "description": "De ID van de lezer die de gebruiker zag. Is het nu een andere lezer, dan volgt een fout en wordt er niets verzonden."
+        }
+      }
+    },
+    "set_scan_settings": {
+      "name": "Scaninstellingen instellen",
+      "description": "Kiezen wie de scans leest.",
+      "fields": {
+        "scan_with": {
+          "name": "Scannen met",
+          "description": "\"Automatisch\" gebruikt de voorkeurs-AI van Home Assistant als die er is, en anders de telefoon."
+        },
+        "ai_entity_id": {
+          "name": "AI-entiteit",
+          "description": "De AI wanneer \"Scannen met\" op AI staat. Leeg is de voorkeurs-AI van Home Assistant."
+        }
+      }
+    },
+    "delete_scan_photos": {
+      "name": "Scanfoto's verwijderen",
+      "description": "De opgeslagen scanfoto's van alle items verwijderen. De items blijven bewaard."
+    },
+    "list_scans": {
+      "name": "Scans weergeven",
+      "description": "De niet-bevestigde scans weergeven, en wie de volgende scan leest."
     }
   }
 }

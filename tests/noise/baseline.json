@@ -201,6 +201,16 @@
         "entry_reloads": 1,
         "issue_changes": 0
       }
+    },
+    "scan_and_confirm": {
+      "budget": {
+        "logbook_rows": 0,
+        "unavailable_flips": 0,
+        "events": 2,
+        "storage_writes": 2,
+        "entry_reloads": 0,
+        "issue_changes": 0
+      }
     }
   }
 }

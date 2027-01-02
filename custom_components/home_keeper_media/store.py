@@ -21,7 +21,7 @@ from homeassistant.core import Context as HAContext
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.dispatcher import async_dispatcher_send
-from homeassistant.helpers.storage import STORAGE_DIR, Store
+from homeassistant.helpers.storage import STORAGE_DIR
 from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN, SIGNAL_CHANGED, STORAGE_KEY, STORAGE_VERSION
@@ -30,6 +30,7 @@ from .core.fields import MediaError
 from .core.models import State, empty_state
 from .core.transitions import Change, Context, Event
 from .core.wishlist import Titles
+from .scan_kit.checked_store import CheckedStore, NotSaved
 
 #: What Home Assistant raises for a file that it cannot use as a storage file.
 _BAD_FILE = (HomeAssistantError, LookupError, NotImplementedError, TypeError)
@@ -47,18 +48,14 @@ def _context() -> Context:
     return Context(dt_util.utcnow().isoformat(), today(), lambda: uuid.uuid4().hex)
 
 
-class _File(Store[dict[str, Any]]):
-    """The storage file. ``failed`` is True after a write that failed.
-
-    Home Assistant logs a failed write, and ``async_save`` then returns as if it worked.
-    """
-
-    failed = False
-
-    async def _async_write_data(self, *args: Any) -> None:
-        self.failed = True
-        await super()._async_write_data(*args)
-        self.failed = False
+async def async_keep(hass: HomeAssistant, path: str) -> str | None:
+    """Give a file or a folder another name, and return its path. None if it is gone."""
+    kept = f"{path}.kept.{dt_util.utcnow():%Y%m%dT%H%M%S}"
+    try:
+        await hass.async_add_executor_job(os.rename, path, kept)
+    except FileNotFoundError:
+        return None
+    return kept
 
 
 class MediaStore:
@@ -67,7 +64,7 @@ class MediaStore:
     def __init__(self, hass: HomeAssistant) -> None:
         self._hass = hass
         # A document is never changed in place, so a thread can make its JSON.
-        self._file = _File(
+        self._file: CheckedStore[dict[str, Any]] = CheckedStore(
             hass, STORAGE_VERSION, STORAGE_KEY, serialize_in_event_loop=False
         )
         # 1 change at a time, so each change starts from the result of the one before.
@@ -107,22 +104,29 @@ class MediaStore:
 
     async def async_keep(self) -> str | None:
         """Give the file another name, and return its path. None if there is no file."""
-        path: str = self._file.path
-        kept = f"{path}.kept.{dt_util.utcnow():%Y%m%dT%H%M%S}"
-        try:
-            await self._hass.async_add_executor_job(os.rename, path, kept)
-        except FileNotFoundError:
-            return None
-        return kept
+        return await async_keep(self._hass, self._file.path)
 
     async def async_apply(
-        self, step: Step, *, context: HAContext | None = None
+        self,
+        step: Step,
+        *,
+        context: HAContext | None = None,
+        quiet: bool = False,
+        saved: Callable[[Change], None] | None = None,
     ) -> Change:
-        """Do 1 change. Raise ``MediaError`` if the core refuses it."""
+        """Do 1 change. Raise ``MediaError`` if the core refuses it.
+
+        *saved* runs after the save and before the next change.
+
+        *quiet* is for a change of ``local`` that no listener can use, such as a step
+        of a scan. It sends no ``SIGNAL_CHANGED``.
+        """
 
         async def run() -> Change:
             change = step(self.state, _context())
-            await self._async_commit(change, context)
+            await self._async_commit(change, context, quiet=quiet)
+            if saved is not None:
+                saved(change)
             return change
 
         return await self._async_alone(run)
@@ -182,7 +186,9 @@ class MediaStore:
 
         return await self._async_alone(run)
 
-    async def _async_commit(self, change: Change, context: HAContext | None) -> None:
+    async def _async_commit(
+        self, change: Change, context: HAContext | None, *, quiet: bool = False
+    ) -> None:
         # A change copies only the sections that it writes.
         if all(change.state[name] is self.state.get(name) for name in change.state):
             return
@@ -192,12 +198,13 @@ class MediaStore:
             self._hass.bus.async_fire(
                 f"{DOMAIN}_{event.name}", event.data, context=context
             )
-        async_dispatcher_send(self._hass, SIGNAL_CHANGED, change)
+        if not quiet:
+            async_dispatcher_send(self._hass, SIGNAL_CHANGED, change)
 
     async def _async_write(self, state: State) -> None:
-        self._file.failed = False
-        await self._file.async_save(state)
-        if self._file.failed:
+        try:
+            await self._file.async_save(state)
+        except NotSaved as err:
             raise HomeAssistantError(
                 translation_domain=DOMAIN, translation_key="save_failed"
-            )
+            ) from err

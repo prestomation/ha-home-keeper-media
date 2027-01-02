@@ -27,6 +27,7 @@ MUTMUT="$(grep -oE 'mutmut==[0-9.]+' .github/workflows/mutation.yml | head -1)"
 .venv/bin/python -m pip install --quiet -r requirements-test.txt \
   -r requirements-ha-test.txt -r requirements-typing.txt \
   home-assistant-frontend "$MUTMUT"
+PYTHON=.venv/bin/python bash ci/install-ai-deps.sh
 
 if [ "$("$BIN_DIR/vale" --version 2>/dev/null)" != "vale version $VALE_VERSION" ]; then
   case "$(uname -s)-$(uname -m)" in

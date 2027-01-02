@@ -193,6 +193,30 @@
     },
     "import_other_item": {
       "message": "Tietue {id} kuuluu toiseen kohteeseen."
+    },
+    "scan_gone": {
+      "message": "Skannausta ei enää ole."
+    },
+    "scan_exists": {
+      "message": "Tälle kohteelle on jo skannaus."
+    },
+    "scan_busy": {
+      "message": "Skannaus on jo käynnissä."
+    },
+    "scan_nothing_to_send": {
+      "message": "Tekoäly ei voi lukea tätä skannausta. Tarkista skannausasetukset ja kuvat."
+    },
+    "scan_already_added": {
+      "message": "Skannaus on jo kirjastossa."
+    },
+    "scan_changed": {
+      "message": "Arvot muuttuivat sillä välin. Katso ne uudelleen."
+    },
+    "scan_reader_changed": {
+      "message": "Skannausten lukija vaihtui, joten mitään ei lähetetty. Katso sen nimi ja yritä uudelleen."
+    },
+    "ai_entity_not_found": {
+      "message": "{entity_id} ei ole Home Assistantin tekoälyentiteetti."
     }
   },
   "services": {
@@ -829,6 +853,10 @@
         "wishlist_todo": {
           "name": "Toivelista",
           "description": "Tehtävälista ostettaville kohteille. Vain ylläpitäjä voi asettaa sen."
+        },
+        "scan_auto": {
+          "name": "Automaattiset kuvat",
+          "description": "Skanneri ottaa kuvan itse, kun se pystyy lukemaan nimen."
         }
       }
     },
@@ -931,6 +959,208 @@
     "list_people": {
       "name": "Luettele henkilöt",
       "description": "Palauta henkilöt ja heidän media-asetuksensa."
+    },
+    "add_scan": {
+      "name": "Lisää skannaus",
+      "description": "Lisää kannen tai selän skannaus. Tekoäly tai puhelin lukee sen, eikä mitään lisätä kirjastoon ennen kuin vahvistat sen.",
+      "fields": {
+        "scan_id": {
+          "name": "Skannaus",
+          "description": "Uusi ID, jossa on 32 heksadesimaalinumeroa. Sama ID uudelleen tarkoittaa samaa skannausta."
+        },
+        "shelf_id": {
+          "name": "Hyllytaso",
+          "description": "Uuden kappaleen hyllytason ID."
+        },
+        "file": {
+          "name": "Kuva",
+          "description": "Jo lähetetyn kuvan tiedostonimi."
+        },
+        "side": {
+          "name": "Puoli",
+          "description": "Kuvassa näkyvä kohteen puoli."
+        },
+        "text": {
+          "name": "Teksti",
+          "description": "Teksti, jonka puhelin luki tältä puolelta."
+        },
+        "titles": {
+          "name": "Nimet",
+          "description": "Puhelimen löytämät mahdolliset nimet, parhaat ensin."
+        },
+        "title": {
+          "name": "Nimi",
+          "description": "Käyttäjän kirjoittama nimi."
+        },
+        "automatic": {
+          "name": "Automaattinen",
+          "description": "Skanneri otti kuvan itse, joten skannaus odottaa muutaman sekunnin ennen tekoälylle lähettämistä."
+        },
+        "on_phone": {
+          "name": "Tässä puhelimessa",
+          "description": "Älä lähetä skannausta tekoälylle."
+        },
+        "reader_id": {
+          "name": "Lukijan ID",
+          "description": "Käyttäjän näkemän lukijan ID. Jos lukija on nyt toinen, tulee virhe eikä mitään lähetetä."
+        }
+      }
+    },
+    "add_scan_photo": {
+      "name": "Lisää kuva skannaukseen",
+      "description": "Lisää skannaukseen kuva toiselta puolelta. Sen jälkeen tekoäly lukee skannauksen kaikki kuvat.",
+      "fields": {
+        "scan_id": {
+          "name": "Skannaus",
+          "description": "Skannauksen ID."
+        },
+        "file": {
+          "name": "Kuva",
+          "description": "Jo lähetetyn kuvan tiedostonimi."
+        },
+        "side": {
+          "name": "Puoli",
+          "description": "Kuvassa näkyvä kohteen puoli."
+        },
+        "text": {
+          "name": "Teksti",
+          "description": "Teksti, jonka puhelin luki tältä puolelta."
+        },
+        "on_phone": {
+          "name": "Tässä puhelimessa",
+          "description": "Älä lähetä skannausta tekoälylle."
+        },
+        "reader_id": {
+          "name": "Lukijan ID",
+          "description": "Käyttäjän näkemän lukijan ID. Jos lukija on nyt toinen, tulee virhe eikä mitään lähetetä."
+        }
+      }
+    },
+    "update_scan": {
+      "name": "Päivitä skannaus",
+      "description": "Anna skannaukselle kirjoitettu nimi tai puhelimen tulos, tai valitse, mitä se näyttää.",
+      "fields": {
+        "scan_id": {
+          "name": "Skannaus",
+          "description": "Skannauksen ID."
+        },
+        "title": {
+          "name": "Nimi",
+          "description": "Käyttäjän kirjoittama nimi."
+        },
+        "texts": {
+          "name": "Tekstit",
+          "description": "Puhelimen lukema teksti kultakin puolelta."
+        },
+        "titles": {
+          "name": "Nimet",
+          "description": "Puhelimen löytämät mahdolliset nimet, parhaat ensin."
+        },
+        "show_newest": {
+          "name": "Näytä uusin tulos",
+          "description": "Näytä skannauksen uusin tulos."
+        },
+        "wait_for_back": {
+          "name": "Odota takapuolta",
+          "description": "Pidä skannaus odottamassa, kunnes takapuolen kuva on saatu, enintään 1 minuutin ajan."
+        }
+      }
+    },
+    "read_scan": {
+      "name": "Lue skannaus tekoälyllä",
+      "description": "Lähetä skannaus tekoälylle uudelleen.",
+      "fields": {
+        "scan_id": {
+          "name": "Skannaus",
+          "description": "Skannauksen ID."
+        },
+        "reader_id": {
+          "name": "Lukijan ID",
+          "description": "Käyttäjän näkemän lukijan ID. Jos lukija on nyt toinen, tulee virhe eikä mitään lähetetä."
+        }
+      }
+    },
+    "stop_scan": {
+      "name": "Pysäytä skannaus",
+      "description": "Pysäytä skannauksen tekoälypyyntö. Kuvat säilyvät.",
+      "fields": {
+        "scan_id": {
+          "name": "Skannaus",
+          "description": "Skannauksen ID."
+        }
+      }
+    },
+    "confirm_scan": {
+      "name": "Vahvista skannaus",
+      "description": "Lisää skannattu kohde kirjastoon. Uudelleen luetulle kohteelle käytetään valittuja kenttiä.",
+      "fields": {
+        "scan_id": {
+          "name": "Skannaus",
+          "description": "Skannauksen ID."
+        },
+        "choice": {
+          "name": "Valinta",
+          "description": "Toisen nimen ID skannauksen vaihtoehdoista."
+        },
+        "fields": {
+          "name": "Kentät",
+          "description": "Uudelleen luetulle kohteelle: muutettavat kentät. Ilman kenttiä kohde pysyy ennallaan."
+        },
+        "seen": {
+          "name": "Nähdyt arvot",
+          "description": "Skannauksen \"seen\"-arvo. Jos arvot muuttuivat sen jälkeen, kutsu antaa virheen."
+        }
+      }
+    },
+    "delete_scan": {
+      "name": "Poista skannaus",
+      "description": "Poista skannaus kuvineen. Kirjastossa olevan kohteen kuvat säilyvät.",
+      "fields": {
+        "scan_id": {
+          "name": "Skannaus",
+          "description": "Skannauksen ID."
+        }
+      }
+    },
+    "read_again": {
+      "name": "Lue kohteet uudelleen",
+      "description": "Lue kohteiden tallennetut kuvat uudelleen. Mikään ei muutu ennen kuin vahvistat jokaisen tuloksen.",
+      "fields": {
+        "item_ids": {
+          "name": "Kohteet",
+          "description": "Kohteiden ID:t."
+        },
+        "on_phone": {
+          "name": "Tässä puhelimessa",
+          "description": "Älä lähetä skannausta tekoälylle."
+        },
+        "reader_id": {
+          "name": "Lukijan ID",
+          "description": "Käyttäjän näkemän lukijan ID. Jos lukija on nyt toinen, tulee virhe eikä mitään lähetetä."
+        }
+      }
+    },
+    "set_scan_settings": {
+      "name": "Määritä skannausasetukset",
+      "description": "Valitse, kuka lukee skannaukset.",
+      "fields": {
+        "scan_with": {
+          "name": "Skannaa käyttäen",
+          "description": "\"Automaattinen\" käyttää Home Assistantin ensisijaista tekoälyä, jos sellainen on, muuten puhelinta."
+        },
+        "ai_entity_id": {
+          "name": "Tekoäly",
+          "description": "Tekoäly, jota käytetään, kun \"Skannaa käyttäen\" -asetus on Tekoäly. Tyhjä tarkoittaa Home Assistantin ensisijaista tekoälyä."
+        }
+      }
+    },
+    "delete_scan_photos": {
+      "name": "Poista skannauskuvat",
+      "description": "Poista kaikkien kohteiden tallennetut skannauskuvat. Kohteet säilyvät."
+    },
+    "list_scans": {
+      "name": "Listaa skannaukset",
+      "description": "Listaa vahvistamattomat skannaukset ja se, kuka lukee seuraavan skannauksen."
     }
   }
 }

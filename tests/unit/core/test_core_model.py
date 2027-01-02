@@ -42,16 +42,40 @@ from custom_components.home_keeper_media.core import (
     models,
     places,
     rules,
+    scan,
     transfer,
 )
 from custom_components.home_keeper_media.core import transitions as tr
 from custom_components.home_keeper_media.core.fields import MediaError, fold
+from custom_components.home_keeper_media.core.lookup import recognized
 
+#: What a reader of a cover says. Each value can be wrong.
+readings = st.fixed_dictionaries(
+    {"title": words},
+    optional={
+        "kind": st.sampled_from([*models.KINDS, "game"]),
+        "label": words | st.just(""),
+        "creator": words,
+        "year": st.sampled_from([1995, 99999, "x"]),
+        "barcode": st.sampled_from(["4006381333931", "1"]),
+        "format": st.sampled_from([*models.FORMATS, "tape"]),
+    },
+)
 PEOPLE = st.sampled_from(["alex", "sam"])
 PICK = st.integers(0, 50)
+#: The fields of an item that a scan can read.
+READ = ("title", "kind", "label", "creator", "year", "barcode")
 # The same title must come often, because an import also looks for a title.
 titles = st.sampled_from(["Night Ferry", "night ferry", "!!!"]) | words
 SPACE = uuid.UUID(int=7)
+
+
+def exported(state):
+    """What an export keeps: no photos, no reading and no data of 1 installation."""
+    items = {
+        key: item | {"photos": [], "read": None} for key, item in state["items"].items()
+    }
+    return state | {"items": items, "shelf_owner": None, "local": {}}
 
 
 class FakeLibrary:
@@ -160,6 +184,52 @@ class MediaMachine(RuleBasedStateMachine):
     def update_item(self, data, n):
         self.apply(tr.update_item, self.pick("items", n), data, self.ctx)
 
+    @rule(fields=readings, n=PICK, shelf=st.none() | PICK)
+    def scan_an_item(self, fields, n, shelf):
+        shelf_id = None if shelf is None else self.pick("shelves", shelf)
+        change = self.apply(
+            scan.add_scanned,
+            recognized(fields),
+            photos=[tr.new_photo(f"{n}.jpg", self.ctx)],
+            read=models.blank_read(self.ctx.now),
+            shelf_id=shelf_id,
+            ctx=self.ctx,
+        )
+        assert change is not None, "a scan that the user confirmed is never lost"
+
+    @rule(fields=readings, n=PICK, names=st.sets(st.sampled_from(sorted(READ))))
+    def read_an_item_again(self, fields, n, names):
+        """Only the accepted fields change, and never a copy, a loan or a note."""
+        key = self.pick("items", n)
+        if key == "none":
+            return
+        before = self.state
+        values = scan.reading_values(before["items"][key], fields)
+        change = self.apply(
+            scan.use_reading,
+            key,
+            {name: value for name, value in values.items() if name in names},
+            photos=before["items"][key]["photos"],
+            read=models.blank_read(self.ctx.now),
+            ctx=self.ctx,
+        )
+        if change is None:
+            return
+        assert self.state | {"items": before["items"]} == before
+        old, new = before["items"][key], self.state["items"][key]
+        for name in old.keys() - {*READ, "creators", "kinds", "read", "updated_at"}:
+            assert old[name] == new[name]
+        was, now = rules.scan_values(old), rules.scan_values(new)
+        assert {name for name in was if was[name] != now[name]} <= names | (
+            # The label and the creators of an item depend on its kind.
+            {"label", "creator"} if "kind" in names else set()
+        )
+
+    @rule()
+    def delete_the_photos(self):
+        self.apply(scan.delete_photos)
+        assert scan.photo_files(self.state) == set()
+
     @rule(label=words, n=PICK)
     def change_kind_and_back(self, label, n):
         key = self.pick("items", n)
@@ -174,8 +244,10 @@ class MediaMachine(RuleBasedStateMachine):
         for name, section in old["kinds"].items():
             assert changed["kinds"][name] == section
         back = self.apply(tr.update_item, key, {"kind": old["kind"]}, self.ctx).record
-        assert {k: v for k, v in back.items() if k not in ("kinds", "updated_at")} == {
-            k: v for k, v in old.items() if k not in ("kinds", "updated_at")
+        # The marks of the typed fields stay, because the user did change the kind.
+        other = ("kinds", "updated_at", "read")
+        assert {k: v for k, v in back.items() if k not in other} == {
+            k: v for k, v in old.items() if k not in other
         }
 
     @rule(n=PICK)
@@ -280,8 +352,7 @@ class MediaMachine(RuleBasedStateMachine):
         data = json.loads(json.dumps(transfer.build_export(self.state)))
         new = transfer.plan_import(models.empty_state(), data, self.ctx)
         assert new.problems == []
-        want = self.state | {"shelf_owner": None, "local": {}}
-        assert new.state == want
+        assert new.state == exported(self.state)
         again = transfer.plan_import(self.state, data, self.ctx)
         assert again.problems == []
         assert again.state == self.state
@@ -305,7 +376,10 @@ class MediaMachine(RuleBasedStateMachine):
         }
         self.apply(call[section], key)
         self.import_the_backup()
-        assert self.state | {"local": {}} == before | {"local": {}}
+        owner = {"shelf_owner": self.state["shelf_owner"]}
+        assert exported(self.state) | owner == exported(before) | {
+            "shelf_owner": before["shelf_owner"]
+        }
 
     @precondition(lambda self: self.backup is not None)
     @rule()

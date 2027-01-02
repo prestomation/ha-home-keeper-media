@@ -44,6 +44,7 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements-test.txt
           pip install -r requirements-ha-test.txt
+          bash ci/install-ai-deps.sh
 
       - name: Run the unit and component tests with coverage
         run: |

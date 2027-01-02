@@ -10,7 +10,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any, Protocol
 
-from .fields import MAX_NAME, MAX_SHORT, MAX_TITLE, MediaError, barcode, text
+from .fields import MAX_LONG, MAX_NAME, MAX_SHORT, MAX_TITLE, MediaError, barcode, text
 from .models import (
     FORMATS,
     ITEM_FIELDS,
@@ -91,6 +91,12 @@ def _or(default: Any, check: Any, *args: Any) -> Any:
         return default
 
 
+def scanned_label(raw: Record) -> str:
+    """What a reading says that an item is. The end of a long one goes away."""
+    label: str = _or("", text, raw.get("label"), "label", MAX_LONG)
+    return label[:MAX_NAME].strip()
+
+
 def recognized(raw: Record) -> RecognizedItem:
     """Make a :class:`RecognizedItem` from the output of a text reader or an AI task.
 
@@ -103,7 +109,7 @@ def recognized(raw: Record) -> RecognizedItem:
     kind = KIND_OTHER if word else KIND_MOVIE
     if word.casefold() in KINDS:
         kind = word.casefold()
-    label = _or("", text, raw.get("label"), "label", MAX_NAME)
+    label = scanned_label(raw)
     if kind == KIND_OTHER and not label:
         label = word
     certainty = raw.get("certainty")

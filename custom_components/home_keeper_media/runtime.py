@@ -11,6 +11,7 @@ from homeassistant.exceptions import ServiceValidationError
 from .const import DOMAIN
 from .home_keeper import HomeKeeperLink
 from .library import LibraryLink
+from .scans import Scans
 from .store import MediaStore
 
 
@@ -21,6 +22,7 @@ class MediaData:
     store: MediaStore
     home_keeper: HomeKeeperLink
     library: LibraryLink
+    scans: Scans
 
 
 type MediaConfigEntry = ConfigEntry[MediaData]

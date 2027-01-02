@@ -68,6 +68,18 @@ SERVICES: tuple[Call, ...] = (
     Call("set_person_settings", admin_only=False),
     Call("export_data", admin_only=True, only_reply=True),
     Call("import_data", admin_only=True),
+    # The scans write to the library, and a scan can go to the AI of the home.
+    Call("add_scan", admin_only=True),
+    Call("add_scan_photo", admin_only=True),
+    Call("update_scan", admin_only=True),
+    Call("read_scan", admin_only=True),
+    Call("stop_scan", admin_only=True),
+    Call("confirm_scan", admin_only=True),
+    Call("delete_scan", admin_only=True),
+    Call("read_again", admin_only=True),
+    Call("set_scan_settings", admin_only=True),
+    Call("delete_scan_photos", admin_only=True),
+    Call("list_scans", admin_only=True, only_reply=True),
     Call("list_items", admin_only=False, only_reply=True),
     Call("get_item", admin_only=False, only_reply=True),
     Call("list_places", admin_only=False, only_reply=True),
@@ -80,6 +92,7 @@ WEBSOCKET_COMMANDS: tuple[Call, ...] = (
     Call(f"{_DOMAIN}/get_state", admin_only=False),
     Call(f"{_DOMAIN}/subscribe", admin_only=False),
     Call(f"{_DOMAIN}/list_todo_entities", admin_only=True),
+    Call(f"{_DOMAIN}/get_scan_settings", admin_only=True),
 )
 
 _ITEM = ("id", "kind")
@@ -114,6 +127,8 @@ _FIELDS: dict[str, tuple[str, ...]] = {
     "wishlist_removed": _PERSON,
     "person_settings_updated": ("person_id", "changed"),
     "data_imported": ("created", "updated", "problems"),
+    "scan_photos_removed": ("items",),
+    "scan_reading_finished": ("id", "item_id", "state"),
 }
 EVENTS: tuple[EventSpec, ...] = tuple(
     EventSpec(f"{_DOMAIN}_{name}", fields) for name, fields in _FIELDS.items()
