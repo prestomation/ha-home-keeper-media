@@ -10,7 +10,7 @@ implements:
   - custom_components/home_keeper_media/home_keeper.py
   - custom_components/home_keeper_media/runner.py
 related: [core, shared-places, store-and-services, tab-and-card]
-source_hash: ced9a89f3634
+source_hash: 40d399789f50
 ---
 
 # Architecture
@@ -55,7 +55,8 @@ Home Keeper gives it a place in the panel.
 `after_dependencies`. Home Assistant then loads them first if they are installed, and loads this
 integration also without them. `home_keeper.async_check` gives the reason why Home Keeper is not
 ready. The config flow stops with that reason. `HomeKeeperLink` shows it as a repair issue. With no
-reason, it adds the Media tab and a companion row in Home Keeper. That row has the switch of the tab.
+reason, it adds the Media tab and a companion row in Home Keeper. That row has the switch of the
+tab.
 
 **An old Home Keeper.** The check looks for the module `panel_tabs` of Home Keeper, and not for a
 version number. So it is also right for a beta.
@@ -97,6 +98,7 @@ and the number of records in each section. It has no title, name or other data o
 | [core](core.md) | The records, the rules and the changes as pure functions |
 | [store-and-services](store-and-services.md) | The storage, the services, who can call them, and the replies |
 | [tab-and-card](tab-and-card.md) | The Media tab, the card and the bundles |
+| [confirm-dialog](confirm-dialog.md) | The question before a delete or an import |
 | [entities](entities.md) | The sensors and the to-do list of each person |
 | [loan-tasks](loan-tasks.md) | The loans as tasks in Home Keeper |
 | [wishlist](wishlist.md) | The things to buy on a to-do list |

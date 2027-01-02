@@ -32,6 +32,7 @@ test('without Home Keeper the card works, and a repair issue says what to do', a
   } finally {
     await setDisabled('home_keeper', false);
   }
+  await expect.poll(() => withWs('admin', async (ws) => JSON.stringify(await ws.call({ type: 'home_keeper/get_panel_tabs' }))), { timeout: 30_000 }).toContain('home-keeper-media-tab');
   const tab = await openTab(page);
   await expect(tab.locator('.hkm-tile')).toHaveCount(21);
 });

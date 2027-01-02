@@ -41,11 +41,14 @@ export function renderKeepFocus(root: ShadowRoot, container: HTMLElement, html: 
 /** The value of each field of a form by name. A checkbox gives true or false. */
 export type Values = Record<string, string | boolean>;
 
-/** Read the fields of *form*. A group of checkboxes with values is not in the result. */
+/**
+ * Read the fields of *form*. A group of checkboxes with values is not in the result.
+ * `form.elements` is no option: in the page of Home Assistant, a loop over it throws
+ * "Method not implemented".
+ */
 export function readForm(form: HTMLFormElement): Values {
   const out: Values = {};
-  for (const el of form.elements) {
-    if (!(el instanceof HTMLInputElement || el instanceof HTMLSelectElement || el instanceof HTMLTextAreaElement)) continue;
+  for (const el of form.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>('input, select, textarea')) {
     if (!el.name || el.type === 'file') continue;
     if (el instanceof HTMLInputElement && el.type === 'checkbox') out[el.name] = el.checked;
     else if (!(el instanceof HTMLInputElement && el.type === 'radio') || el.checked) out[el.name] = el.value;

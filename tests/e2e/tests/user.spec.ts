@@ -1,30 +1,28 @@
 import { withWs } from '../ha-ws';
-import { expect, itemByTitle, openCard, openTab, SAM_STATE, test } from './helpers';
+import { adminState, expect, itemByTitle, mediaTab, openCard, SAM_STATE, test } from './helpers';
 
 /** Sam, a user who is not an admin. */
 test.describe('a user who is not an admin', { tag: '@responsive' }, () => {
   test.use({ storageState: SAM_STATE });
 
-  test('sees the library and no action of an admin', async ({ page }) => {
-    const tab = await openTab(page);
-    await expect(tab.locator('.hkm-tile')).toHaveCount(21);
-    for (const view of ['items', 'shelves', 'loans', 'wishlist', 'settings']) {
-      await tab.locator(`[data-k="nav-${view}"]`).click();
-      await expect(tab.locator('#main')).toHaveAttribute('data-view', view);
-      await expect(tab.locator('[data-act^="add-"], [data-act^="edit-"], [data-act^="delete-"], [data-act="lend"], [data-act="borrow"], [data-act="import"], [data-act="export"]')).toHaveCount(0);
-    }
+  test('gets no Media tab, because Home Keeper shows its tabs only to an admin', async ({ page }) => {
+    await page.goto('/home-keeper/media', { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('home-keeper-panel')).toBeVisible({ timeout: 45_000 });
+    await expect(mediaTab(page)).toHaveCount(0);
   });
 
-  test('sets the own status, and cannot do more with a command', async ({ page }) => {
-    const { id } = await itemByTitle('Kite Season');
-    const tab = await openTab(page, `/items/${id}`);
-    await tab.locator('[data-k="ss-want"]').click();
-    await expect(tab.locator('[data-k="ss-want"]')).toHaveAttribute('aria-pressed', 'true');
+  test('reads the library, and cannot change it with a command', async ({ page }) => {
+    const { id } = await itemByTitle('Lanterns');
+    const before = (await adminState()).items.length;
+    const card = await openCard(page);
+    await expect(card.locator('a[href*="home-keeper"]')).toHaveCount(0);
     await withWs('user', async (ws) => {
-      await ws.call({ type: 'home_keeper_media/clear_status', item_id: id });
+      const reply = await ws.call<{ items: Array<{ id: string }> }>({ type: 'home_keeper_media/get_state' });
+      expect(reply.items).toHaveLength(before);
       await expect(ws.call({ type: 'home_keeper_media/delete_item', item_id: id })).rejects.toThrow();
+      await expect(ws.call({ type: 'home_keeper_media/export_data' })).rejects.toThrow();
     });
-    await expect(tab.locator('[data-k="ss-want"]')).toHaveAttribute('aria-pressed', 'false');
+    expect((await adminState()).items).toHaveLength(before);
   });
 
   test('uses the card', async ({ page }) => {

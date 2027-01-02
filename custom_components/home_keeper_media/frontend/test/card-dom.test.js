@@ -65,13 +65,16 @@ describe('the card', () => {
     expect(fake.subs.size).toBe(1);
   });
 
-  it('links to the tab only if the panel of Home Keeper is there', async () => {
+  it('links to the tab only for an admin, and only if the panel of Home Keeper is there', async () => {
     await open();
     expect(k('l-i-orbit').getAttribute('href')).toBe('/home-keeper/media/items/i-orbit');
     card.remove();
     await open({}, { panels: {} });
     expect(card.shadowRoot.querySelectorAll('.c a:not(.hkm-tmdb a)')).toHaveLength(0);
     expect(text()).toContain('Orbit of Élan');
+    card.remove();
+    await open({}, { state: userState() });
+    expect(card.shadowRoot.querySelectorAll('.c a:not(.hkm-tmdb a)')).toHaveLength(0);
   });
 
   it('finishes an item', async () => {

@@ -22,6 +22,7 @@ gates. Read the rules file for your topic before you change code or push.
 | CI, SHA-256 commits, mutation gate, typing, HA versions, vale | [ci-and-ha-versions.md](.amazonq/rules/ci-and-ha-versions.md) |
 | Pure core, privilege, entities, options, localized text | [architecture.md](.amazonq/rules/architecture.md) |
 | Services, websocket commands, events, API surface | [services-and-events.md](.amazonq/rules/services-and-events.md) |
+| Media tab and card | [frontend.md](.amazonq/rules/frontend.md) |
 | Dev docs, design docs, `ci/docs.py` | [dev-docs.md](.amazonq/rules/dev-docs.md) |
 | How each subsystem works | [docs/design/](docs/design/architecture.md#design-doc-index) |
 | Release steps | [RELEASE.md](RELEASE.md) |
@@ -36,9 +37,10 @@ gates. Read the rules file for your topic before you change code or push.
 - The general word for a movie, a game or a record is "item".
 - Storage: 1 JSON document, `.storage/home_keeper_media`, changed only through `MediaStore`.
 - The links to Home Keeper, to Home Keeper Library and to the to-do lists run in the background.
-- The frontend comes in a later PR.
-  [DEVELOPING.md](docs/DEVELOPING.md) lists each automated check, and the ones that come with the
-  frontend.
+- Frontend: TypeScript in `custom_components/home_keeper_media/frontend/`. The Media tab is for
+  the panel of Home Keeper, and the card is for each dashboard. `frontend/dist/` is not in git.
+- Docs site: `website/` renders `docs/guide/` and some `docs/*.md`. Edit the sources only.
+- [DEVELOPING.md](docs/DEVELOPING.md) lists each automated check.
 
 ## Hard gates
 
@@ -56,7 +58,8 @@ gates. Read the rules file for your topic before you change code or push.
   too. Never merge on a red or running check.
 - **Always squash merge.**
 - **Run the tests locally before you push**: `bash ci/test-python-unit.sh`,
-  `bash ci/test-python-component.sh`, `ruff check .`, `ruff format --check .` and
+  `bash ci/test-python-component.sh`, `bash ci/test-frontend.sh`, `ruff check .`,
+  `ruff format --check .` and
   `mypy custom_components/home_keeper_media`.
 - **Never post on a PR or an issue**: no comment, no review and no thread reply. Findings go in
   the PR body. Before each push, a second reader reviews the diff. Fix what is valid.

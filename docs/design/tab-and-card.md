@@ -1,0 +1,121 @@
+---
+title: Tab and card
+summary: How the Media tab runs in the panel of Home Keeper, how the card shows the media of a person, and how both read, draw and ship.
+implements:
+  - custom_components/home_keeper_media/card.py
+  - custom_components/home_keeper_media/card_resource.py
+  - custom_components/home_keeper_media/frontend_assets.py
+  - custom_components/home_keeper_media/frontend/src/api.ts
+  - custom_components/home_keeper_media/frontend/src/card-index.ts
+  - custom_components/home_keeper_media/frontend/src/card.ts
+  - custom_components/home_keeper_media/frontend/src/dom.ts
+  - custom_components/home_keeper_media/frontend/src/global.d.ts
+  - custom_components/home_keeper_media/frontend/src/i18n.ts
+  - custom_components/home_keeper_media/frontend/src/locales/index.ts
+  - custom_components/home_keeper_media/frontend/src/markdown.ts
+  - custom_components/home_keeper_media/frontend/src/markup.ts
+  - custom_components/home_keeper_media/frontend/src/styles.ts
+  - custom_components/home_keeper_media/frontend/src/tab-dialogs.ts
+  - custom_components/home_keeper_media/frontend/src/tab-import.ts
+  - custom_components/home_keeper_media/frontend/src/tab-index.ts
+  - custom_components/home_keeper_media/frontend/src/tab-items.ts
+  - custom_components/home_keeper_media/frontend/src/tab-lists.ts
+  - custom_components/home_keeper_media/frontend/src/tab-shelves.ts
+  - custom_components/home_keeper_media/frontend/src/tab-types.ts
+  - custom_components/home_keeper_media/frontend/src/tab.ts
+  - custom_components/home_keeper_media/frontend/src/tmdb.ts
+  - custom_components/home_keeper_media/frontend/src/types.ts
+  - custom_components/home_keeper_media/frontend/src/utils.ts
+related: [architecture, store-and-services, shared-places, confirm-dialog]
+source_hash: dbb770041052
+---
+
+# Tab and card
+
+The frontend is 2 JavaScript modules. The panel of Home Keeper loads the Media tab. Each user can
+add the card to a dashboard. The rules for a change are in
+[frontend.md](../../.amazonq/rules/frontend.md).
+
+## Goals
+
+- **G1. The address is the page.** Each page of the tab has an address, and Back and Forward move
+  between the pages.
+- **G2. A user sees only what they can do.** No page shows an action that the backend refuses.
+- **G3. Each page follows a change** with no reload, also a change in Home Keeper Library.
+- **G4. Each page works on a phone.**
+- **G5. Each text is in the language of the user**, with the plural forms of that language.
+
+## Non-goals
+
+- The places when Home Keeper Library owns them. The page links to the library.
+- Admin work in the card. The card changes only the status of its person.
+- A framework. The tab and the card are plain custom elements.
+
+## Design
+
+**Delivery.** `ci/build-frontend.sh` builds `media-tab.js` and `media-card.js` with the texts in
+them. `frontend_assets.py` serves them, and the address of each has the hash of its content. Home
+Keeper gets the address of the tab. `card.py` adds the card as a resource of the dashboards. If the
+resources are in YAML, or the resource cannot be written, it adds the card to each page of the
+frontend. Never both, because the element can then be missing on a dashboard.
+
+**State.** `api.ts` has each websocket command. The tab and the card subscribe first and then read
+`get_state`, so no change is lost between the 2. Each `changed` message starts a new read. Changes
+during a read give 1 more read. `utils.normalizeState` makes flat lists of the reply, and
+`utils.buildIndex` the lookups of a render.
+
+**Pages of the tab.** The panel gives the element `hass`, `narrow`, `route` and `host`. The setter
+of `route` is the only place that changes the page. `utils.parseRoute` reads the path, and
+`utils.buildPath` writes it. The panel gives the tab only the path. So the filters are parts of the
+path, such as `/items;q=ferry;status=done`.
+
+| Path | Page | Module |
+|---|---|---|
+| `/items`, `/items/<id>` | The list with its filters, and 1 item | `tab-items.ts` |
+| `/shelves`, `/shelves/<room id>` | The rooms with their bookcases and shelves | `tab-shelves.ts` |
+| `/loans;tab=in`, `/loans;tab=returned` | The loans | `tab-lists.ts` |
+| `/wishlist`, `/settings` | The wishlist, and the settings of each person | `tab-lists.ts` |
+| `/import` | The import with its test run | `tab-import.ts` |
+
+The filters are `q`, `kind`, `status`, `format`, `shelf`, `owned`, `sort` and `view`. An unknown
+path shows the list.
+
+**Render.** A page is a function that gives HTML. `dom.renderKeepFocus` puts it on the page and
+keeps the focus, the caret and the typed text. 1 listener for each type of event reads the `data-`
+attributes of a control. The dialogs of `tab-dialogs.ts` are a separate layer, so a change of the
+data clears no form. Only the changed fields of a form go out, so 2 users can edit 1 item.
+
+**Books on a shelf.** A shelf can have `library_books`. Then the drawing of the shelf and the page
+of the shelf show a link such as "12 books" to the library. With 0 books there is no line.
+
+**Movie lookup.** If a key is set, the dialog for a new movie has a search. An admin selects a
+result, or types the movie by hand. Without it, the dialog tells an admin where the key goes. The
+pictures of the results come straight from TMDB, with no referrer. `tmdb.ts` has the logo and the
+notice that the terms of TMDB require. They are in the lookup, in the settings, and on each page
+with a linked item.
+
+**Posters.** The view of a poster needs a login, and an image cannot send one. `utils.PosterUrls`
+gets a signed address for 1 hour, and a new one after 45 minutes. An item with no poster gets a
+colored tile with its title.
+
+**The card.** It shows the person of the user. An admin can select another person. Its parts are
+the search, the started items, the items to watch, the goal of the year and the activity of the
+household. Each part can be off. Without the panel of Home Keeper the card works and has no links.
+
+**Camera scanner.** The page `/scan` is free for it. Its module is `tab-scan.ts`, and its button is
+the first one in `listActions` of `tab-items.ts`.
+
+## Trade-offs
+
+- Each change reads the full state again. In return, each filter works on data that is here. 5000
+  items are a few MB.
+- Each render makes the full page. In return, a page is a function that a test can call.
+- The texts of all languages are in both modules. In return, the page needs no second request.
+
+## One-way doors
+
+- The element names `home-keeper-media-tab` and `home-keeper-media-card`, and the file names
+  `media-tab.js` and `media-card.js` below `/home_keeper_media_static`.
+- The paths and the filter names of the tab. A user can bookmark them, and the library uses
+  `/items;shelf=<id>`.
+- The options of the card: `title`, `person`, `search`, `started`, `want`, `goal` and `household`.

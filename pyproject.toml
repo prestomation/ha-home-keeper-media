@@ -36,6 +36,8 @@ source_paths = ["custom_components/home_keeper_media"]
 # a PR that changes no mutable code. A bare file needs its directory earlier in the list.
 also_copy = [
     "ci",
+    "custom_components/home_keeper_media/frontend/src",
+    "custom_components/home_keeper_media/frontend/rollup.config.mjs",
     ".github/workflows",
     "CHANGELOG.md",
     "README.md",
@@ -77,19 +79,30 @@ line_width = 100
 max_exceptions = 2
 duplicate_min_words = 12
 # Every file here must be in at least one design doc's `implements`.
-coverage = ["custom_components/home_keeper_media/**/*.py"]
+coverage = [
+    "custom_components/home_keeper_media/**/*.py",
+    "custom_components/home_keeper_media/frontend/src/**/*.ts",
+]
 uncovered = []
 link_scan = ["**/*.md"]
-link_skip = ["CHANGELOG.md", "**/node_modules/**"]
+link_skip = [
+    "CHANGELOG.md",
+    "**/node_modules/**",
+    "website/docs/**",
+    "website/developer/**",
+]
 # Where a backticked file or `module.func` reference may live.
 code_dirs = [
     "custom_components/home_keeper_media",
     "custom_components/home_keeper_media/core",
+    "custom_components/home_keeper_media/frontend",
+    "custom_components/home_keeper_media/frontend/src",
+    "custom_components/home_keeper_media/frontend/test",
     "ci",
     "tests",
     "docs",
 ]
-code_ref_ignore = []
+code_ref_ignore = ["media-tab.js", "media-card.js", "tab-scan.ts"]
 # Files whose text is searched for a `docs/...md` path that must exist.
 # Test fixtures name docs that do not exist on purpose.
 doc_ref_skip = [

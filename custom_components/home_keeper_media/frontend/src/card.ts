@@ -246,9 +246,9 @@ export class HomeKeeperMediaCard extends HTMLElement {
     return parts.join('');
   }
 
-  /** The address of the page of an item, or '' if the panel of Home Keeper is not there. */
+  /** The address of the page of an item, or ''. Home Keeper shows its tabs only to an admin. */
   private _href(item: Item): string {
-    return this._hass?.panels?.['home-keeper'] ? escapeHTML(href(itemPath(item.id))) : '';
+    return this._lib?.me.is_admin && this._hass?.panels?.['home-keeper'] ? escapeHTML(href(itemPath(item.id))) : '';
   }
 
   private _link(item: Item, key: string): string {

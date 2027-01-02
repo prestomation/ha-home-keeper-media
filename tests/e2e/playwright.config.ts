@@ -34,11 +34,15 @@ const chromium = {
   ...(process.env.CHROMIUM_EXEC ? { launchOptions: { executablePath: process.env.CHROMIUM_EXEC } } : {}),
 };
 
+/** The tests that remove an integration. They run last, because they change the home. */
+const REMOVED = /removed\.spec\.ts/;
+
 /** The desktop project, exported so the capture configs can pin it. */
 export const DESKTOP_PROJECT = {
   name: 'desktop',
   use: { ...chromium, viewport: DESKTOP },
   grepInvert: /@phone/,
+  testIgnore: REMOVED,
 };
 
 export default defineConfig({
@@ -64,7 +68,9 @@ export default defineConfig({
     {
       name: 'phone',
       grep: /@responsive|@phone/,
+      testIgnore: REMOVED,
       use: { ...chromium, viewport: PHONE },
     },
+    { name: 'removed', testMatch: REMOVED, use: { ...chromium, viewport: DESKTOP } },
   ],
 });
