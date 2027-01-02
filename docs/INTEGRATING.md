@@ -96,7 +96,8 @@ is only for an admin.
    `side` is `cover`, `spine` or `back`. The reply has the name `file`.
 3. Call `add_scan` with `scan_id`, `file`, `side` and `shelf_id`. `text` and `titles` are what the
    caller read on the cover.
-4. Call `list_scans`. The `state` of a row is `waiting`, `reading`, `ready` or `failed`.
+4. Wait for the event `home_keeper_media_scan_reading_finished`, if an AI reads the scan. Then call
+   `list_scans`. The `state` of a row is `waiting`, `reading`, `ready` or `failed`.
 5. Call `confirm_scan`. This adds the item with its copy.
 
 The same `add_scan` again changes nothing, also after `confirm_scan` or `delete_scan`. The reply

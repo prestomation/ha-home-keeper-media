@@ -14,7 +14,7 @@ from .core.fields import MediaError
 from .core.lookup import recognized
 from .core.models import Record, State, blank_read
 from .core.transitions import Change, Context
-from .scan_kit import proposal, readers, view
+from .scan_kit import proposal, readers, store, view
 from .scan_kit import queue as q
 
 _PAIR = {"kind", "label"}
@@ -114,6 +114,22 @@ def confirm(state: State, row: q.Row, data: Record, ctx: Context) -> Change:
     return _use(state, row, data.get("fields") or (), ctx)
 
 
+def _newest_photos(
+    item: Record | None, queue: q.Queue
+) -> tuple[tuple[q.Photo, ...], dict[str, str]]:
+    """The photo of each side, and its text. Those of an open scan are newer."""
+    photos: dict[str, q.Photo] = {}
+    texts: dict[str, str] = {}
+    for p in item["photos"] if item else ():
+        photos[p["side"]] = q.Photo(file=p["file"], side=p["side"])
+        texts[p["side"]] = p["text"]
+    for row in queue.rows:
+        if item and row.item_id == item["id"]:
+            photos |= {p.side: p for p in row.photos}
+            texts |= {p.side: row.texts.get(p.side, "") for p in row.photos}
+    return tuple(photos.values()), {side: text for side, text in texts.items() if text}
+
+
 def read_again(
     state: State,
     queue: q.Queue,
@@ -127,13 +143,14 @@ def read_again(
     """Give each item 1 scan with its photos. Return the queue, its scans and the rest.
 
     An item that is gone, that has no photo, or that has nothing for this reader, is in
-    the rest.
+    the rest. If an item has an open scan, the photos that the user took for it stay.
     """
     scans: list[str] = []
     skipped: list[str] = []
     for item_id in item_ids:
         item = state["items"].get(item_id)
-        if item is None or not item["photos"]:
+        photos, texts = _newest_photos(item, queue)
+        if item is None or not photos:
             skipped.append(item_id)
             continue
         row = q.Row(
@@ -141,10 +158,8 @@ def read_again(
             user_id=user_id,
             created=now,
             changed=now,
-            photos=tuple(
-                q.Photo(file=p["file"], side=p["side"]) for p in item["photos"]
-            ),
-            texts={p["side"]: p["text"] for p in item["photos"] if p["text"]},
+            photos=photos,
+            texts=texts,
             reader=reader,
             item_id=item_id,
         )
@@ -170,6 +185,29 @@ def used_files(
 ) -> set[str]:
     """The photos that must stay: of an item, of a scan, or that an AI reads now."""
     return q.used_files(queue).union(of_items, *sent)
+
+
+def keep(state: State, queue: q.Queue) -> Change:
+    """Put the queue in the document, with an event for each scan that the AI ended.
+
+    A home with no scan gets no row for the queue.
+    """
+    old = store.load(state["local"].get(scan.LOCAL, {}).get(scan.QUEUE))
+    row = None if queue == q.Queue() else store.dump(queue)
+    change = transitions.remember(state, scan.LOCAL, scan.QUEUE, row)
+    draft = transitions.Draft(change.state)
+    busy = {r.id for r in old.rows if _busy(r)}
+    for r in queue.rows:
+        if r.id in busy and not _busy(r):
+            draft.fire(
+                "scan_reading_finished", id=r.id, item_id=r.item_id, state=r.state
+            )
+    return change.then(lambda _, record: draft.done(record))
+
+
+def _busy(row: q.Row) -> bool:
+    """True if the row waits for the AI, or if the AI still has it."""
+    return row.state == q.WAITING or row.request is not None
 
 
 def lost_items(state: State, queue: q.Queue) -> set[str]:

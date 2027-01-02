@@ -128,6 +128,7 @@ _FIELDS: dict[str, tuple[str, ...]] = {
     "person_settings_updated": ("person_id", "changed"),
     "data_imported": ("created", "updated", "problems"),
     "scan_photos_removed": ("items",),
+    "scan_reading_finished": ("id", "item_id", "state"),
 }
 EVENTS: tuple[EventSpec, ...] = tuple(
     EventSpec(f"{_DOMAIN}_{name}", fields) for name, fields in _FIELDS.items()

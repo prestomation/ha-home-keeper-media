@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import itertools
+import json
 import sys
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -24,7 +26,7 @@ from custom_components.home_keeper_media.core import transitions as tr
 from custom_components.home_keeper_media.core.fields import MediaError
 from custom_components.home_keeper_media.scan_form import SCAN_FORM
 from custom_components.home_keeper_media.scan_kit import queue as q
-from custom_components.home_keeper_media.scan_kit import view
+from custom_components.home_keeper_media.scan_kit import store, view
 from custom_components.home_keeper_media.scan_kit.proposal import FIELDS
 from custom_components.home_keeper_media.scan_kit.readers import ON_PHONE, Reader
 
@@ -259,6 +261,47 @@ def test_read_items_again(state, ctx):
     assert (len(queue.rows), scans, skipped) == (1, ["again1"], [])
 
 
+def test_read_again_keeps_the_newest_photo_of_each_side(state, ctx):
+    change = add(state, ctx)
+    item_id = change.record["id"]
+    queue = again(change.state, q.Queue(), [item_id], ON_PHONE)[0]
+    new = q.Photo(file="new.jpg", side="cover")
+    queue, _ = q.add_photo(queue, "again1", new, "HEAT 2", ON_PHONE, 6, "u")
+    queue = again(change.state, queue, [item_id])[0]
+    (row,) = queue.rows
+    assert {p.side: p.file for p in row.photos} == {"cover": "new.jpg", "back": "b.jpg"}
+    assert row.texts == {"cover": "HEAT 2"}
+    # Another item has no part of it, and an item with no photo can have a new one.
+    bare = scan.delete_photos(change.state).state
+    assert again(bare, queue, [item_id])[1:] == (["again1"], [])
+    assert again(bare, queue, ["n5"])[1:] == ([], ["n5"])
+
+
+def test_an_event_for_each_scan_that_the_ai_ended(state):
+    def row(row_id, **more):
+        return replace(scanned(), id=row_id, reader=AI, **more)
+
+    def told(before, after):
+        old = scan_rows.keep(state, q.Queue(rows=before)).state
+        return [e.data for e in scan_rows.keep(old, q.Queue(rows=after)).events]
+
+    request = q.Request(id="r", started=1, reader=AI)
+    waiting = row("s1", state=q.WAITING)
+    reading = row("s1", state=q.READING, request=request)
+    done = row("s1", state=q.DONE, request=request, item_id="n5")
+    for before in (waiting, reading, done):
+        for item_id in (None, "n5"):
+            ready = {"id": "s1", "item_id": item_id, "state": "ready"}
+            assert told([before], [row("s1", item_id=item_id)]) == [ready]
+        assert told([before], []) == []
+        assert told([before], [replace(before, changed=9)]) == []
+        # The user reads it on the phone, and the AI still works.
+        assert told([before], [row("s1", request=request)]) == []
+    assert told([row("s1")], [row("s1", changed=9)]) == []
+    assert told([], [row("s1")]) == []
+    assert scan_rows.keep(state, q.Queue()).state == state
+
+
 def test_read_again_with_no_text(state, ctx):
     change = add(state, ctx, scanned(texts={}))
     ids = [change.record["id"], "n5"]
@@ -292,6 +335,9 @@ READING = st.fixed_dictionaries(
 )
 
 
+LATE = {"title": "Heat", "kind": "movie", "certainty": 0.9}
+
+
 class PhotosModel(RuleBasedStateMachine):
     """A photo is in an item or in a scan as long as the user did not delete it."""
 
@@ -307,6 +353,8 @@ class PhotosModel(RuleBasedStateMachine):
         """The photos that the AI has open, by request."""
         self.kept: dict[str, set[str]] = {}
         """The photos of each item that must be there."""
+        self.added: list[q.Row] = []
+        """Each scan as the client sent it, to send it again."""
 
     def new(self, name: str) -> str:
         return f"{name}{next(self.ids)}"
@@ -334,15 +382,54 @@ class PhotosModel(RuleBasedStateMachine):
             photos=(photo,),
             reader=reader,
         )
-        self.queue = q.scan(
+        self.added.append(row)
+        self.queue = self.sent(row, "HEAT" if text else "")
+
+    def sent(self, row: q.Row, text: str) -> q.Queue:
+        return q.scan(
             self.queue,
             row,
-            text="HEAT" if text else "",
+            text=text,
             fields={"title": "Heat", "certainty": 0.5} if text else None,
             title="",
             auto=False,
             now=self.now,
         )
+
+    @precondition(lambda self: self.added)
+    @rule(number=st.integers(0, 9))
+    def scan_again(self, number: int) -> None:
+        """A late copy changes nothing, also after the scan is confirmed or deleted."""
+        assert self.sent(self.pick(self.added, number), "HEAT") == self.queue
+
+    @precondition(lambda self: self.open_rows())
+    @rule(
+        number=st.integers(0, 9),
+        what=st.sampled_from(["title", "phone", "nothing", "older", "wait", "go"]),
+    )
+    def update_scan(self, number: int, what: str) -> None:
+        row = self.pick(self.open_rows(), number)
+        if what == "title":
+            self.queue = q.type_title(self.queue, row.id, "Mine", self.now)
+        elif what in ("phone", "nothing"):
+            fields = {"title": "Haet", "certainty": 0.5} if what == "phone" else None
+            self.queue = q.read_on_phone(self.queue, row.id, {}, fields, self.now)
+        elif what in ("wait", "go"):
+            self.queue = q.wait_for_back(self.queue, row.id, what == "wait", self.now)
+        elif row.state == q.READY:
+            self.queue = q.show(self.queue, row.id, 0, self.now)
+        if what == "title":
+            (now,) = [r for r in self.queue.rows if r.id == row.id]
+            assert scan_rows.typed_fields(now) == {"title"}
+
+    @rule()
+    def restart(self) -> None:
+        """The document comes from the file, and nobody waits for the AI now."""
+        state = json.loads(json.dumps(scan_rows.keep(self.state, self.queue).state))
+        stored = store.load(state["local"].get(scan.LOCAL, {}).get(scan.QUEUE))
+        assert stored == self.queue
+        self.queue = q.restart(stored, self.now)
+        self.reading.clear()
 
     @precondition(lambda self: self.open_rows())
     @rule(number=st.integers(0, 9))
@@ -393,9 +480,14 @@ class PhotosModel(RuleBasedStateMachine):
         self.queue = q.phone_only(self.queue, self.now)
 
     @precondition(lambda self: self.ready())
-    @rule(number=st.integers(0, 9), part=st.integers(0, 255))
-    def confirm(self, number: int, part: int) -> None:
-        """``part`` has 1 bit for each field that the user accepts."""
+    @rule(
+        number=st.integers(0, 9),
+        part=st.integers(0, 255),
+        end=st.sampled_from(["", "answer", "error"]),
+    )
+    def confirm(self, number: int, part: int, end: str) -> None:
+        """``part`` has 1 bit for each field that the user accepts. The AI can end its
+        request with ``end`` while the item is saved."""
         row = self.pick(self.ready(), number)
         old = self.state["items"].get(row.item_id or "")
         shown = scan_rows.differences(row, old) if old else []
@@ -413,12 +505,30 @@ class PhotosModel(RuleBasedStateMachine):
             left = {d.field for d in scan_rows.differences(row, item)}
             assert not left & set(fields), "an accepted field did not change"
         self.kept[item["id"]] = {p.file for p in row.photos}
-        self.queue = q.confirm(self.queue, row.id, item["id"], self.now)
+        if row.request and end:
+            del self.reading[row.request.id]
+            if end == "answer":
+                self.queue = q.answer(self.queue, row.request.id, LATE, self.now)
+            else:
+                self.queue = q.fail(self.queue, row.request.id, "no", self.now)
+        self.queue = q.confirmed(
+            self.queue, row.id, item["id"], self.now, len(row.readings)
+        )
+        left = [r for r in self.queue.rows if r.id == row.id]
+        if row.request and end != "error":
+            # The answer is a proposal for the item, now or later.
+            assert [(r.state, r.item_id) for r in left] == [
+                (q.READY if end else q.DONE, item["id"])
+            ]
+        else:
+            assert left == []
 
     @precondition(lambda self: self.kept)
     @rule(number=st.integers(0, 9))
     def read_again(self, number: int) -> None:
         item_id = self.pick(sorted(self.kept), number)
+        before = [r for r in self.queue.rows if r.item_id == item_id]
+        own = {p.side: p for r in before for p in r.photos}
         self.queue, scans, skipped = scan_rows.read_again(
             self.state,
             self.queue,
@@ -429,7 +539,11 @@ class PhotosModel(RuleBasedStateMachine):
             new_id=lambda: self.new("s"),
         )
         assert len(scans) + len(skipped) == 1
-        assert bool(skipped) == (not self.kept[item_id])
+        assert bool(skipped) == (not self.kept[item_id] and not own)
+        for row in self.queue.rows:
+            if row.item_id == item_id:
+                # The user took these after the photos of the item.
+                assert own.items() <= {p.side: p for p in row.photos}.items()
 
     @rule(first=READING, second=READING)
     def a_new_item_and_a_second_reading(
@@ -442,7 +556,7 @@ class PhotosModel(RuleBasedStateMachine):
             row_id = self.queue.rows[-1].id
             while q.find(self.queue, row_id).state == q.WAITING:
                 self.answer(fields)
-            self.confirm([r.id for r in self.ready()].index(row_id), 255)
+            self.confirm([r.id for r in self.ready()].index(row_id), 255, "")
             if fields is first:
                 (item_id,) = set(self.kept) - known
                 self.read_again(sorted(self.kept).index(item_id))

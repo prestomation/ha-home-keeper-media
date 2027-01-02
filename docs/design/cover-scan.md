@@ -22,7 +22,7 @@ implements:
   - custom_components/home_keeper_media/scan_kit/store.py
   - custom_components/home_keeper_media/scan_kit/view.py
 related: [store-and-services, core]
-source_hash: 45d08606de0d
+source_hash: a2be7b045910
 ---
 
 # Scan of covers and spines
@@ -84,7 +84,11 @@ and the scans that nobody confirmed for 30 days.
 when, how sure, and the fields that the user typed (`by_hand`). `transitions.update_item` marks
 those.
 
-**Read again.** `read_again` makes 1 scan for each item, with the stored photos. Its row has the
+**The event.** `scan_rows.keep` puts the queue in the document. If a scan waited for the AI in the
+old document and does not wait now, the change has the event `scan_reading_finished`.
+
+**Read again.** `read_again` makes 1 scan for each item, with the stored photos. If the item has an
+open scan, the photos that the user took for it stay. Its row has the
 differences, and a field in `by_hand` is not selected. `confirm_scan` changes only the named
 fields. An item that the user confirms while the AI still reads gets the answer as such a proposal.
 
@@ -108,4 +112,5 @@ memory is the same as the queue on the disk. An unload waits for the action that
 
 - `local.scan`, the fields `photos` and `read` of an item, and `scan_auto` of a person.
 - The folder of the photos, and the address `/api/home_keeper_media/scan_photos/<name>.jpg`.
-- The services of the scans, their replies, and the event `scan_photos_removed`.
+- The services of the scans, their replies, and the events `scan_photos_removed` and
+  `scan_reading_finished`.

@@ -29,7 +29,7 @@ from PIL import Image
 
 from custom_components.home_keeper_media import scan_kit, scans
 from custom_components.home_keeper_media.const import DOMAIN, PHOTO_FOLDER
-from custom_components.home_keeper_media.scan_kit.files import KEEP_SECONDS
+from custom_components.home_keeper_media.scan_kit.files import KEEP_SECONDS, PhotoFiles
 
 ENTITY = "ai_task.fake"
 Feature = ai_task.AITaskEntityFeature
@@ -233,9 +233,13 @@ async def test_what_add_scan_refuses(call, scan, home) -> None:
         await call("add_scan", scan_id=A, title="x", shelf_id="no")
     with refused("photo_not_found"):
         await call("add_scan", scan_id=A, file=f"{C}.jpg")
+    with refused("photo_not_found"):
+        await call("add_scan", scan_id=A, file="", title="x")
     with refused("invalid_choice"):
         await call("add_scan", scan_id=A, file=f"{A}.jpg", side="top")
     await scan()
+    with refused("photo_not_found"):
+        await call("add_scan_photo", scan_id=A, file="", side="back")
     with refused("invalid_choice"):
         await call("update_scan", scan_id=A, texts={"top": "x"})
     await scan(titles=["OTHER"])
@@ -708,6 +712,30 @@ async def test_a_new_back_of_an_item(hass, fake, call, scan, rows, upload) -> No
     assert photos(hass) == {"a", "b"}
 
 
+async def test_read_again_keeps_a_photo_that_the_user_just_took(
+    hass, fake, call, scan, rows, upload
+) -> None:
+    await scan(on_phone=True)
+    item = (await call("confirm_scan", scan_id=A))["item"]
+    await call("read_again", item_ids=[item["id"]], on_phone=True)
+    (row,) = await rows()
+    for name, side in ((B, "back"), (C, "cover")):
+        file = await upload(name, side)
+        await call(
+            "add_scan_photo", scan_id=row["id"], file=file, side=side, on_phone=True
+        )
+    await call("read_again", item_ids=[item["id"]])
+    await idle(hass)
+    assert len(fake.pictures) == 2
+    assert photos(hass) == {"a", "b", "c"}
+    now = (await call("confirm_scan", scan_id=row["id"]))["item"]
+    assert {p["side"]: p["file"] for p in now["photos"]} == {
+        "cover": f"{C}.jpg",
+        "back": f"{B}.jpg",
+    }
+    assert photos(hass) == {"b", "c"}
+
+
 async def test_an_ai_answer_for_a_book(hass, fake, call, scan, rows) -> None:
     fake.answer = HEAT | {"kind": "book", "label": "", "title": "Salt"}
     await scan()
@@ -788,6 +816,70 @@ async def test_old_scans_and_lost_photos_go_away(hass, call, scan, upload) -> No
     assert photos(hass) == set()
 
 
+async def test_the_daily_clean_up_keeps_the_photos_of_the_items(
+    hass, call, scan
+) -> None:
+    await scan()
+    await scan(B)
+    await call("confirm_scan", scan_id=A)
+    past = time.time() - KEEP_SECONDS - 9
+    for name in (A, B):
+        os.utime(
+            hass.config.path(".storage", PHOTO_FOLDER, f"{name}.jpg"), (past, past)
+        )
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(days=1, minutes=1))
+    await idle(hass)
+    assert photos(hass) == {"a", "b"}
+
+
+# ── The event ────────────────────────────────────────────────────────────────
+
+
+@pytest.mark.allowed_log("did not read a scan", reason="the AI gives an error")
+async def test_an_event_when_the_ai_ends(hass, fake, call, scan, media_entry) -> None:
+    found = async_capture_events(hass, f"{DOMAIN}_scan_reading_finished")
+
+    def news() -> list[dict[str, Any]]:
+        out = [e.data for e in found]
+        found.clear()
+        return out
+
+    await scan()
+    await idle(hass)
+    assert news() == [{"id": A, "item_id": None, "state": "ready"}]
+    # An error after a good reading shows the good one.
+    fake.error = HomeAssistantError("no")
+    await call("read_scan", scan_id=A)
+    await scan(B, titles=[])
+    await idle(hass)
+    assert news() == [
+        {"id": A, "item_id": None, "state": "ready"},
+        {"id": B, "item_id": None, "state": "failed"},
+    ]
+    # No AI, so the caller knows the result from the reply.
+    await scan(C, on_phone=True)
+    await call("update_scan", scan_id=C, title="Ronin")
+    await call("delete_scan", scan_id=B)
+    assert news() == []
+    # The item is in the library before the answer.
+    fake.error = None
+    fake.go.clear()
+    await call("read_scan", scan_id=A)
+    await idle(hass)
+    item = (await call("confirm_scan", scan_id=A))["item"]
+    assert news() == []
+    fake.go.set()
+    await idle(hass)
+    assert news() == [{"id": A, "item_id": item["id"], "state": "ready"}]
+    # A restart ends a request.
+    fake.go.clear()
+    await call("read_scan", scan_id=C)
+    await idle(hass)
+    await hass.config_entries.async_reload(media_entry.entry_id)
+    await idle(hass)
+    assert news() == [{"id": C, "item_id": None, "state": "ready"}]
+
+
 # ── Save and restart ─────────────────────────────────────────────────────────
 
 
@@ -834,6 +926,33 @@ async def test_a_full_disk_adds_nothing(hass, call, scan, rows, home) -> None:
     assert len(await rows()) == 1
     await call("confirm_scan", scan_id=A)
     assert len((await call("list_items"))["items"]) == 2
+
+
+@pytest.mark.allowed_log("The scan queue is not saved", reason="the disk is full")
+async def test_an_item_and_its_scan_are_1_save(
+    hass, hass_storage, media_entry, call, scan, rows
+) -> None:
+    """The power fails just after the item is on the disk."""
+    await scan(on_phone=True)
+    write, count = Store._async_write_data, 0
+
+    async def once(self, *args: Any) -> None:
+        nonlocal count
+        if self.key == DOMAIN:
+            count += 1
+            if count > 1:
+                raise WriteError("no power")
+        await write(self, *args)
+
+    with patch.object(Store, "_async_write_data", once):
+        await call("confirm_scan", scan_id=A)
+        await hass.config_entries.async_unload(media_entry.entry_id)
+    assert count
+    assert await hass.config_entries.async_setup(media_entry.entry_id)
+    await idle(hass)
+    assert await rows() == []
+    assert len((await call("list_items"))["items"]) == 2
+    assert photos(hass) == {"a"}
 
 
 @pytest.mark.allowed_log("The scan queue is not saved", reason="the disk is full")
@@ -921,6 +1040,30 @@ async def test_an_unload_waits_for_a_confirm(
     assert photos(hass) == {"a"}
 
 
+async def test_an_unload_waits_for_the_end_of_an_action(
+    hass, media_entry, fake, call, scan
+) -> None:
+    """The item is saved, and the action still deletes the photos that are left."""
+    await scan(on_phone=True)
+    delete, slow, entered = PhotoFiles.async_delete, asyncio.Event(), asyncio.Event()
+
+    async def wait(self, *args: Any) -> None:
+        entered.set()
+        await slow.wait()
+        await delete(self, *args)
+
+    with patch.object(PhotoFiles, "async_delete", wait):
+        change = hass.async_create_task(call("confirm_scan", scan_id=A))
+        await entered.wait()
+        unload = hass.async_create_task(
+            hass.config_entries.async_unload(media_entry.entry_id)
+        )
+        done, _ = await asyncio.wait({unload}, timeout=0.05)
+        assert done == set()
+        slow.set()
+        await asyncio.gather(change, unload)
+
+
 async def test_a_scan_again_while_it_is_deleted(hass, fake, call, scan, rows) -> None:
     """A client sends it again after a bad connection. Its photo is there or refused."""
     await scan(on_phone=True)
@@ -964,8 +1107,18 @@ async def test_a_late_second_try_of_a_typed_title(
 async def test_a_late_second_try_of_a_deleted_scan(hass, call, scan, rows) -> None:
     await scan(on_phone=True)
     await call("delete_scan", scan_id=A)
+    # The photo is gone too.
+    late = {"scan_id": A, "file": f"{A}.jpg", "side": "cover"}
+    assert await call("add_scan", **late) == {"scan": None}
     assert await scan() is None
     assert await rows() == []
+
+
+async def test_a_late_second_try_after_the_shelf_is_gone(call, scan, home) -> None:
+    await scan()
+    await call("confirm_scan", scan_id=A)
+    await call("delete_shelf", shelf_id=home["shelf"], force=True)
+    assert await scan() is None
 
 
 async def test_a_second_try_while_the_ai_still_reads(hass, fake, call, scan) -> None:

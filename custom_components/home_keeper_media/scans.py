@@ -305,15 +305,27 @@ class Scans:
     # ── What the user does ───────────────────────────────────────────────────
 
     async def _async_change(
-        self, make: Callable[[q.Queue, float], q.Queue], file: str | None = None
+        self,
+        make: Callable[[q.Queue, float], q.Queue],
+        file: str | None = None,
+        new_id: str = "",
     ) -> None:
-        """Do 1 action on the queue, and save it. *file* is a photo that must exist."""
+        """Do 1 action on the queue, and save it. *file* is a photo that must exist.
+
+        A late copy of the scan *new_id* needs no photo, because it changes nothing.
+        """
         async with self._lock:
             # Under the lock, so that no delete of a scan takes the photo away.
-            if file and not await self.files.async_exists(file):
+            needed = file is not None and not self._knows(new_id)
+            if needed and not await self.files.async_exists(file or ""):
                 raise MediaError("photo_not_found", id=file)
             await self._runner.put(make(self._runner.queue, _now()))
             await self._async_tidy()
+
+    def _knows(self, scan_id: str) -> bool:
+        """True if the scan is there, or if the user confirmed or deleted it."""
+        queue = self._runner.queue
+        return scan_id in queue.ended or any(r.id == scan_id for r in queue.rows)
 
     @_whole
     async def async_add(
@@ -336,19 +348,18 @@ class Scans:
         The same id again is the same scan, also after the user confirmed or deleted
         it. If the first save failed, this saves it.
         """
-        if shelf_id is not None:
-            transitions.get(self._store.state, "shelves", shelf_id)
         _check_side(side)
-        photos = (q.Photo(file=file, side=side),) if file else ()
+        photos = (q.Photo(file=file, side=side),) if file is not None else ()
         typed = typed_title(title)
-        if not file and not typed:
+        if not photos and not typed:
             raise MediaError("field_required", field="title")
 
         def add(queue: q.Queue, now: float) -> q.Queue:
-            known = {row.id for row in queue.rows}.union(queue.ended)
-            if scan_id in known:
-                # Also if another reader is used now, because nothing new goes out.
+            if self._knows(scan_id):
+                # Also if the shelf is gone or another reader is used now.
                 return queue
+            if shelf_id is not None:
+                transitions.get(self._store.state, "shelves", shelf_id)
             if file in self._item_files:
                 raise MediaError("scan_already_added")
             row = q.Row(
@@ -358,7 +369,7 @@ class Scans:
                 changed=now,
                 target={"shelf_id": shelf_id},
                 photos=photos,
-                reader=self._reader_for(on_phone or not file, reader_id),
+                reader=self._reader_for(on_phone or not photos, reader_id),
             )
             return q.scan(
                 queue,
@@ -370,7 +381,7 @@ class Scans:
                 now=now,
             )
 
-        await self._async_change(add, file)
+        await self._async_change(add, file, scan_id)
 
     @_whole
     async def async_add_photo(
@@ -512,7 +523,7 @@ class Scans:
                 change = scan_rows.confirm(state, row, data, ctx)
                 item = change.record
                 after = q.confirm(self._runner.queue, scan_id, item["id"], _now())
-                return change.then(lambda s, _: _keep(s, after)).then(
+                return change.then(lambda s, _: scan_rows.keep(s, after)).then(
                     lambda s, _: Change(s, item, ())
                 )
 
@@ -536,7 +547,7 @@ class Scans:
             change = await self._store.async_apply(
                 lambda s, _: scan.delete_photos(s).then(
                     lambda s, count: replace(
-                        _keep(s, bare(self._runner.queue)), record=count
+                        scan_rows.keep(s, bare(self._runner.queue)), record=count
                     )
                 ),
                 context=context,
@@ -637,7 +648,7 @@ class Scans:
     async def _async_save(self, _queue: q.Queue) -> None:
         # The newest queue, because a confirmed scan can have waited for this save.
         await self._store.async_apply(
-            lambda s, _: _keep(s, self._runner.queue), quiet=True
+            lambda s, _: scan_rows.keep(s, self._runner.queue), quiet=True
         )
 
     @callback
@@ -659,12 +670,6 @@ class Scans:
 @callback
 def _is_ai(data: EventStateChangedData) -> bool:
     return data["entity_id"].startswith(_AI_DOMAIN)
-
-
-def _keep(state: State, queue: q.Queue) -> Change:
-    """Put the queue in the document. A home with no scan gets no row for it."""
-    row = None if queue == q.Queue() else store.dump(queue)
-    return transitions.remember(state, scan.LOCAL, scan.QUEUE, row)
 
 
 def _check_side(side: str) -> None:

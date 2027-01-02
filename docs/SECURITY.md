@@ -110,8 +110,8 @@ Home Assistant shows each entity to each user, and each user can call the `todo`
 
 ## Events
 
-The events have only ids, the kind of an item and the names of the changed fields. Home Assistant
-lets only an admin subscribe to them over the websocket API.
+The events have only ids, the kind of an item, the state of a scan and the names of the changed
+fields. Home Assistant lets only an admin subscribe to them over the websocket API.
 
 Home Assistant itself fires the event `call_service` for each service call, with all data of the
 call. An admin who listens to that event can read the private notes that a person sends with

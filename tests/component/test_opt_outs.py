@@ -34,6 +34,8 @@ ALLOWED_LOGS = {
     "test_scans.py::test_a_full_disk_adds_nothing",
     "test_scans.py::test_a_full_disk_leaves_no_request",
     "test_scans.py::test_an_ai_that_fails",
+    "test_scans.py::test_an_event_when_the_ai_ends",
+    "test_scans.py::test_an_item_and_its_scan_are_1_save",
     "test_loan_sync.py::test_1_step_that_fails_stops_no_other_step",
     "test_loan_sync.py::test_a_step_that_fails_gets_a_new_try",
     "test_loan_sync.py::test_a_home_keeper_that_hangs",
