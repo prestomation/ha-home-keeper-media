@@ -112,15 +112,20 @@ const WISHES: Array<[string, string, boolean]> = [['Orbit Zero', ALEX, true], ['
 
 const slug = (title: string): string => title.toLowerCase().replace(/[^a-z0-9]+/g, '-');
 
-/** The export document of the media. *shelves* gives the shelf id for `bookcase/shelf`. */
-function mediaDocument(shelves: Map<string, string>): Row {
+/** The export document of the media, with the rooms and the shelves of *state*. */
+function mediaDocument(state: Row): Row {
+  const shelves = shelfIds(state);
+  const rooms: Row[] = state.places.rooms;
+  const cases: Row[] = rooms.flatMap((room) => room.bookcases.map((row: Row) => ({ ...row, room_id: room.id })));
   const wish = new Map(WISHES.map(([title, person_id, buy]) => [title, { person_id, buy, added_at: timeInDays(-20) }]));
   const common = (title: string, n: number): Row => ({
     id: slug(title), title, wishlist: wish.get(title) ?? null, created_at: timeInDays(-90 + n), updated_at: timeInDays(-90 + n),
   });
   return {
     format: 1,
-    rooms: [], bookcases: [], shelves: [],
+    rooms: rooms.map(({ id, name, area_id }) => ({ id, name, area_id })),
+    bookcases: cases.map(({ id, name, note, room_id }) => ({ id, name, note, room_id })),
+    shelves: cases.flatMap((row) => row.shelves.map(({ id, name }: Row) => ({ id, name, bookcase_id: row.id }))),
     items: [
       ...MOVIES.map(([title, year, runtime, directors, cast, genres, tags, description], n) => ({
         ...common(title, n), kind: 'movie', year, genres, tags, description,
@@ -227,7 +232,7 @@ export async function seed(token: string): Promise<void> {
       return got;
     });
     if (!state.items.length) {
-      const reply = await ws.call<Row>({ type: 'home_keeper_media/import_data', document: mediaDocument(shelfIds(state)) });
+      const reply = await ws.call<Row>({ type: 'home_keeper_media/import_data', document: mediaDocument(state) });
       if (!reply.ok || reply.problems.length) throw new Error(`the import of the seed: ${JSON.stringify(reply.problems)}`);
     }
   } finally {
