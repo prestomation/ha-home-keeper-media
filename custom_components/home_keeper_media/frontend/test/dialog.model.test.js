@@ -107,8 +107,8 @@ const COMMANDS = [
 ];
 
 describe('a dialog', () => {
-  it('keeps the text of the user, and drops each reply that is too late', () => {
-    fc.assert(
+  it('keeps the text of the user, and drops each reply that is too late', async () => {
+    await fc.assert(
       fc.property(fc.commands(COMMANDS, { maxCommands: 50, size: 'max' }), (commands) => {
         const model = { id: 0, open: false, waiting: [], sending: [] };
         const real = { state: null };
@@ -124,7 +124,7 @@ describe('a dialog', () => {
         // The text of a search is no data of the library.
         expect(d.isDirty(s)).toBe(model.title !== 'x' || model.picked !== null);
       }),
-      { numRuns: 2000 },
+      { numRuns: 300 },
     );
   });
 

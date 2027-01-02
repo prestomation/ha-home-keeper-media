@@ -75,7 +75,7 @@ summary: Rules for the Media tab and the card, such as addresses, escaping, ques
 
 - **Something with steps gets a model test** with the commands of `fast-check`, such as
   `live.model.test.js`. A rule for all values gets a property test. Break the code 1 time and see
-  the test fail.
+  the test fail. Put `await` before each `fc.assert`, or a wrong result is not in the test that has it.
 - **A change that a user sees gets a screenshot at desktop and at phone width.** Read each picture
   before you commit it. Put its name in `docs/image-manifest.json`.
 - A new page or dialog gets a browser test with the tag `@responsive`, and a line in

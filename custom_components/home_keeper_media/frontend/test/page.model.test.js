@@ -17,8 +17,8 @@ const route = fc.oneof(
 );
 
 describe('addresses', () => {
-  it('reads back each address that it writes', () => {
-    fc.assert(
+  it('reads back each address that it writes', async () => {
+    await fc.assert(
       fc.property(route, (r) => {
         const path = buildPath(r);
         const read = parseRoute(path);
@@ -32,8 +32,8 @@ describe('addresses', () => {
     );
   });
 
-  it('shows a page for each text', () => {
-    fc.assert(
+  it('shows a page for each text', async () => {
+    await fc.assert(
       fc.property(fc.string({ unit: 'binary' }), (path) => {
         const read = parseRoute(path);
         expect(buildPath(parseRoute(buildPath(read)))).toBe(buildPath(read));
@@ -75,8 +75,8 @@ class Work {
 }
 
 describe('a move', () => {
-  it('goes back to the last list from each page', () => {
-    fc.assert(
+  it('goes back to the last list from each page', async () => {
+    await fc.assert(
       fc.property(fc.commands([route.map((r) => new Go(r)), fc.constant(new Work())], { maxCommands: 30, size: 'max' }), (commands) => {
         const real = { page: firstPage() };
         const model = { list: '/items' };
@@ -85,5 +85,15 @@ describe('a move', () => {
         expect(parseRoute(real.page.listPath).view).toBe('items');
       }),
     );
+  });
+});
+
+describe('the first page', () => {
+  it('is the list with nothing open', () => {
+    expect(firstPage()).toEqual({
+      route: { view: 'items', id: null, query: {} },
+      listPath: '/items',
+      ui: { limit: PAGE, notesTab: 'shared', editNotes: false, statusPerson: null, todoLists: [], import: { fileName: '', document: null, reply: null, busy: false, error: '', done: false } },
+    });
   });
 });

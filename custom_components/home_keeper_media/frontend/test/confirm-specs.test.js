@@ -1,3 +1,4 @@
+import en from '../src/locales/en.json';
 import { describe, expect, it } from 'vitest';
 import * as specs from '../src/confirm-specs.ts';
 import { buildIndex, normalizeState } from '../src/utils.ts';
@@ -48,6 +49,10 @@ describe('the words of each confirm dialog', () => {
       body: `Copies that then have no shelf: 2${END}`,
       confirmLabel: 'Delete shelf',
     });
+  });
+
+  it('asks before the text of a form is lost', () => {
+    expect(specs.discardForm()).toEqual({ title: en['confirm.discard_title'], body: en['confirm.discard'], confirmLabel: en['action.discard'] });
   });
 
   it('adds up the counts of an import', () => {

@@ -34,8 +34,8 @@ const me = fc.constantFrom('p', null);
 const filter = (rows, q, who) => u.filterItems(rows, u.readFilters(q, choices), who, choices);
 
 describe('the filters', () => {
-  it('count what each status shows', () => {
-    fc.assert(
+  it('count what each status shows', async () => {
+    await fc.assert(
       fc.property(items, query, me, (rows, q, who) => {
         const { counts } = filter(rows, q, who);
         for (const name of u.statusFilters(choices)) expect(filter(rows, { ...q, status: name }, who).items).toHaveLength(counts[name]);
@@ -45,8 +45,8 @@ describe('the filters', () => {
     );
   });
 
-  it('only take items away, and each filter alone agrees', () => {
-    fc.assert(
+  it('only take items away, and each filter alone agrees', async () => {
+    await fc.assert(
       fc.property(items, query, me, (rows, q, who) => {
         const shown = filter(rows, q, who).items.map((row) => row.id).sort();
         const { format, shelf, sort: _sort, ...single } = q;
@@ -60,9 +60,9 @@ describe('the filters', () => {
     );
   });
 
-  it('sort by the key, and keep the order of 2 equal items', () => {
+  it('sort by the key, and keep the order of 2 equal items', async () => {
     const value = { title: () => 0, year: (i) => -(i.year ?? 0), added: (i) => -Number(i.created_at.slice(-1)), rating: (i, who) => -(i.statuses[who]?.rating ?? 0) };
-    fc.assert(
+    await fc.assert(
       fc.property(items, fc.constantFrom(...u.SORT_KEYS), me, (rows, key, who) => {
         const before = [...rows];
         const sorted = u.sortItems(rows, key, who);
@@ -78,8 +78,8 @@ describe('the filters', () => {
 });
 
 describe('text', () => {
-  it('comes back from the markup', () => {
-    fc.assert(
+  it('comes back from the markup', async () => {
+    await fc.assert(
       fc.property(fc.string({ unit: 'binary' }), (text) => {
         const el = document.createElement('div');
         el.innerHTML = `<i title="${u.escapeHTML(text)}"></i>`;
@@ -91,8 +91,8 @@ describe('text', () => {
     );
   });
 
-  it('makes a list that a second pass does not change', () => {
-    fc.assert(
+  it('makes a list that a second pass does not change', async () => {
+    await fc.assert(
       fc.property(fc.string(), (text) => {
         const list = u.splitList(text);
         expect(u.splitList(list.join(', '))).toEqual(list);
@@ -100,14 +100,14 @@ describe('text', () => {
     );
   });
 
-  it('reads a number, or nothing', () => {
-    fc.assert(
+  it('reads a number, or nothing', async () => {
+    await fc.assert(
       fc.property(fc.string(), (text) => {
         const n = u.numberOrNull(text);
         expect(n === null || Number.isFinite(n)).toBe(true);
       }),
     );
-    fc.assert(
+    await fc.assert(
       fc.property(fc.double({ noNaN: true, noDefaultInfinity: true }), (n) => {
         expect(u.numberOrNull(String(n).replace('.', ','))).toBe(n + 0);
       }),
@@ -118,8 +118,8 @@ describe('text', () => {
 describe('loans', () => {
   const day = fc.integer({ min: 1, max: 9 }).map((n) => `2026-05-0${n}`);
   const loans = fc.array(fc.record({ direction: fc.constantFrom('in', 'out'), started: day, due: fc.option(day), returned: fc.option(day) }));
-  it('are each in 1 tab', () => {
-    fc.assert(
+  it('are each in 1 tab', async () => {
+    await fc.assert(
       fc.property(loans, (rows) => {
         const all = u.LOAN_TABS.flatMap((tab) => u.loansFor(rows, tab));
         expect(all).toHaveLength(rows.length);
@@ -134,8 +134,8 @@ describe('loans', () => {
 });
 
 describe('the card', () => {
-  it('shows each item of the person 1 time, and no other person who does not share', () => {
-    fc.assert(
+  it('shows each item of the person 1 time, and no other person who does not share', async () => {
+    await fc.assert(
       fc.property(items, fc.boolean(), (rows, shares) => {
         const people = [{ id: 'p', name: 'P', share_status: false }, { id: 'q', name: 'Q', share_status: shares }];
         const model = u.cardModel({ items: rows, people }, 'p', 99);
@@ -154,8 +154,8 @@ describe('what a user can do', () => {
     me: fc.record({ person_id: fc.option(fc.constantFrom(...WHO)), is_admin: fc.boolean() }),
     places: fc.constantFrom('own', 'shared', 'waiting'),
   });
-  it('is only the own person for a user who is not an admin', () => {
-    fc.assert(
+  it('is only the own person for a user who is not an admin', async () => {
+    await fc.assert(
       fc.property(lib, fc.option(fc.constantFrom(...WHO, '')), (l, wanted) => {
         const can = accessOf(l);
         expect([can.edit, can.openTab]).toEqual([l.me.is_admin, l.me.is_admin]);

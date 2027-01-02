@@ -120,6 +120,12 @@ describe('the commands of a form', () => {
     expect(calls).toEqual([['add_item', { kind: 'movie', ref: picked.ref }], ['refresh_item', { item_id: 'i-wish', ref: picked.ref }]]);
   });
 
+  it('adds a new title of each kind with its label', async () => {
+    const values = { title: 'Dusk', kind: 'other', label: 'Vinyl', person_id: ALEX };
+    expect((await sent({ kind: 'borrow' }, values))[1][0]).toEqual(['add_item', { title: 'Dusk', kind: 'other', other: { label: 'Vinyl' } }]);
+    expect((await sent({ kind: 'borrow' }, { ...values, kind: 'movie' }))[1][0]).toEqual(['add_item', { title: 'Dusk', kind: 'movie' }]);
+  });
+
   it('adds, edits and moves a copy', async () => {
     const values = { format: 'dvd', shelf_id: '', edition: ' a ', condition: '', acquired: '', acquired_from: '', price: '7,5', value: '', note: '' };
     const fields = { format: 'dvd', shelf_id: null, edition: 'a', condition: null, acquired: null, acquired_from: '', price: 7.5, value: null, note: '' };
