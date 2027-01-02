@@ -52,9 +52,14 @@ test.describe('title search', { tag: '@responsive' }, () => {
   test('shows a poster of the user, and refuses a file that is no picture', async ({ page }) => {
     const { id } = await itemByTitle('Winter Bread');
     const tab = await openTab(page, `/items/${id}`);
-    await tab.locator('[data-k="poster-file"]').setInputFiles({ name: 'a.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('no picture') });
+    const choose = async (file: { name: string; mimeType: string; buffer: Buffer }): Promise<void> => {
+      const chooser = page.waitForEvent('filechooser');
+      await tab.locator('[data-k="pick-poster"]').click();
+      await (await chooser).setFiles(file);
+    };
+    await choose({ name: 'a.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('no picture') });
     await expect(page.locator('home-assistant')).toContainText(/picture|image/i);
-    await tab.locator('[data-k="poster-file"]').setInputFiles({ name: 'a.jpg', mimeType: 'image/jpeg', buffer: readFileSync(POSTER) });
+    await choose({ name: 'a.jpg', mimeType: 'image/jpeg', buffer: readFileSync(POSTER) });
     await expect(tab.locator('.hkm-detail-cover img')).toBeVisible();
     await tab.locator('[data-k="remove-poster"]').click();
     await tab.locator('[data-k="confirm-ok"]').click();

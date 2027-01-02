@@ -3,6 +3,7 @@
 // The scanner for covers gets its own page and its own module, `tab-scan.ts`. Its button
 // goes first in `listActions`, and `frontend.md` in the rules names the other places.
 
+import { markOf } from './flow';
 import { formatDate, formatMoney, t, tn } from './i18n';
 import { markdownBlock } from './markdown';
 import {
@@ -250,9 +251,11 @@ function statusSection(ctx: ViewCtx, item: Item): string {
     return `<button type="button" class="hkm-seg${on ? ' on' : ''}" data-act="set-status" data-value="${status}" data-k="ss-${status}" aria-pressed="${on}">${on ? ICONS.check : ''}${escapeHTML(statusLabel(status))}</button>`;
   }).join('');
   return `<section class="hkm-card">${head}
+    <div class="hkm-of" data-of="${escapeHTML(markOf(item.id, person.id))}">
     <div class="hkm-reading"><div class="hkm-segs" role="group" aria-label="${tx('field.status')}">${segs}</div>${stars(mine?.rating ?? null)}</div>
     <div class="hkm-fields">${statusField('started', 'type="date"', mine?.started)}${statusField('finished', 'type="date"', mine?.finished)}${statusField('times', numberInput(ctx.lib, 'times'), mine?.times ?? 0)}</div>
     ${mine ? button(t('item.clear_status'), 'clear-status', 'text', 'clear-status') : ''}
+    </div>
     ${household}
   </section>`;
 }
@@ -302,6 +305,7 @@ export function renderItem(ctx: ViewCtx, item: Item | undefined): string {
     : '';
   return `${navBar(ctx.lib, ctx.route)}
   ${back}
+  <div class="hkm-of" data-of="${escapeHTML(markOf(item.id))}">
   <div class="hkm-detail">
     <div class="hkm-detail-cover">${poster(item, 'large')}${posterActions}</div>
     <div class="hkm-detail-info">
@@ -319,5 +323,6 @@ export function renderItem(ctx: ViewCtx, item: Item | undefined): string {
   </div>
   ${copiesSection(ctx, item)}
   <div class="hkm-two">${statusSection(ctx, item)}${notesSection(ctx, item)}</div>
-  ${itemActions(ctx, item)}`;
+  ${itemActions(ctx, item)}
+  </div>`;
 }

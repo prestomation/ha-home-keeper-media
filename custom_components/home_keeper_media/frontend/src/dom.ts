@@ -4,10 +4,13 @@
 /** The input types that keep what the user types. */
 const TEXT_TYPES = ['text', 'search', 'number', 'date'];
 
+/** The mark of the record that *el* changes, or an empty text (`flow.markOf`). */
+export const recordOf = (el: Element): string => el.closest<HTMLElement>('[data-of]')?.dataset.of ?? '';
+
 /**
  * Set *html* into *container*, and give the focus back to the same control. The focused
  * text field keeps its value, so a change of the data does not remove what the user types.
- * A text area with `data-keep` keeps its text also without the focus, as long as the new
+ * The text for 1 record never goes to another one (`recordOf`). A text area with `data-keep` keeps its text also without the focus, as long as the new
  * HTML has a text area with the same value of `data-keep`. An element with `data-scroll` stays
  * at its place in the same way.
  */
@@ -24,6 +27,7 @@ export function renderKeepFocus(root: ShadowRoot, container: HTMLElement, html: 
     typed = active.value;
     sel = [active.selectionStart, active.selectionEnd];
   }
+  const record = active && recordOf(active);
   const places = new Map([...container.querySelectorAll<HTMLElement>('[data-scroll]')].map((el) => [el.dataset.scroll, [el.scrollLeft, el.scrollTop]]));
   const kept = new Map([...container.querySelectorAll<HTMLTextAreaElement>('textarea[data-keep]')].map((el) => [el.dataset.keep, el.value]));
   container.innerHTML = html;
@@ -33,9 +37,10 @@ export function renderKeepFocus(root: ShadowRoot, container: HTMLElement, html: 
   const el = container.querySelector<HTMLElement>(`[data-k="${CSS.escape(key)}"]`);
   if (!el) return;
   const text = el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement ? el : null;
-  if (typed !== null && text && text.type === (active as HTMLInputElement).type) text.value = typed;
+  const same = recordOf(el) === record;
+  if (typed !== null && same && text && text.type === (active as HTMLInputElement).type) text.value = typed;
   el.focus({ preventScroll: true });
-  if (sel && text) text.setSelectionRange(sel[0], sel[1]);
+  if (sel && same && text) text.setSelectionRange(sel[0], sel[1]);
 }
 
 const CONTROLS = 'a[href], button, input, select, textarea, summary';

@@ -17,6 +17,18 @@ import type { ImportState, UiState } from './tab-types';
 import type { ImportReply, Lib, LookupResult } from './types';
 import { readNumber, rowOf, type Index } from './utils';
 
+/**
+ * The mark of a record: an item, or the status of a person for an item. The render puts it
+ * on the page as `data-of`, and each save uses it. Chrome sends `change` when a render
+ * removes the field that has the focus. The page or the person can be another one then.
+ */
+export const markOf = (itemId: string, personId = ''): string => (personId ? `${itemId} ${personId}` : itemId);
+
+export function readMark(mark: string): { itemId: string; personId: string } {
+  const [itemId, ...person] = mark.split(' ');
+  return { itemId, personId: person.join(' ') };
+}
+
 /** What the class needs from the tab. */
 export interface FlowPort {
   call<T = Record<string, unknown>>(command: string, fields: Fields): Promise<T>;
@@ -113,6 +125,21 @@ export class Flow {
     const from = this.page.route;
     // The user can go to another page during the call.
     if ((await this.run(command, fields)) && samePage(from, this.page.route)) this._port.go(path, true);
+  }
+
+  /** Save fields of the status that *mark* names. */
+  async setStatus(mark: string, fields: Fields): Promise<boolean> {
+    const { itemId, personId } = readMark(mark);
+    if (!personId || !this.idx!.item.has(itemId)) return false;
+    return this.run('set_status', { item_id: itemId, person_id: personId, ...fields });
+  }
+
+  /** Set the status or the rating. A second click takes it away, and the other fields stay. */
+  async toggleStatus(mark: string, name: 'status' | 'rating', value: string | number): Promise<boolean> {
+    const { itemId, personId } = readMark(mark);
+    const item = this.idx!.item.get(itemId);
+    const now = item && rowOf(item, personId)?.[name];
+    return this.setStatus(mark, { [name]: now === value ? null : value });
   }
 
   /** Save the text of the editor of notes. If the save fails, the text stays in the editor. */

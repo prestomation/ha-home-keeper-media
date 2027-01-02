@@ -6,13 +6,13 @@
 // listener for each event type reads the attributes `data-act`, `data-chg`, `data-input`
 // and `data-form`.
 
-import { accessOf, personFor } from './access';
-import { MediaApi, type Fields } from './api';
+import { accessOf } from './access';
+import { MediaApi } from './api';
 import { mountConfirm, type ConfirmContent, type ConfirmHandle } from './confirm-dialog';
 import * as confirms from './confirm-specs';
 import { pick, type Dialog } from './dialog';
-import { holdFocus, readForm, renderKeepFocus } from './dom';
-import { Flow } from './flow';
+import { holdFocus, readForm, recordOf, renderKeepFocus } from './dom';
+import { Flow, readMark } from './flow';
 import { matchTitle } from './forms';
 import { setLanguage, t } from './i18n';
 import { Live } from './live';
@@ -27,7 +27,7 @@ import { renderLoans, renderSettings, renderWishlist } from './tab-lists';
 import { renderShelves } from './tab-shelves';
 import type { UiState, ViewCtx } from './tab-types';
 import { tmdbNotice } from './tmdb';
-import type { HomeAssistant, Item, Lib, RawState, TabHost } from './types';
+import type { HomeAssistant, Lib, RawState, TabHost } from './types';
 import {
   buildIndex,
   buildPath,
@@ -36,7 +36,6 @@ import {
   normalizeState,
   parseRoute,
   readNumber,
-  rowOf,
   withQuery,
   type Index,
   type TabRoute,
@@ -83,7 +82,7 @@ export class HomeKeeperMediaTab extends HTMLElement {
   private readonly _signer = new PosterSigner();
   /** The key of the control that opened the dialog. */
   private _opener = '';
-  /** The item that gets the file of the open file chooser. */
+  /** The item that gets the file. The user can go to another one while the file chooser is open. */
   private _posterItem = '';
   private _confirmHandle: ConfirmHandle | null = null;
   private _todoLoaded = false;
@@ -244,7 +243,7 @@ export class HomeKeeperMediaTab extends HTMLElement {
   private _viewHtml(ctx: ViewCtx): string {
     switch (ctx.route.view) {
       case 'item':
-        return renderItem(ctx, this._item());
+        return renderItem(ctx, ctx.idx.item.get(ctx.route.id ?? ''));
       case 'shelves':
         return renderShelves(ctx);
       case 'loans':
@@ -417,7 +416,7 @@ export class HomeKeeperMediaTab extends HTMLElement {
         this._render();
         return;
       case 'status-field':
-        await this._setStatus({ [key]: isNumber ? (number ?? 0) : String(value) || null });
+        await this._flow.setStatus(recordOf(el), { [key]: isNumber ? (number ?? 0) : String(value) || null });
         return;
       case 'poster-file':
         this._pickedPoster(el);
@@ -446,11 +445,7 @@ export class HomeKeeperMediaTab extends HTMLElement {
     ev.preventDefault();
     const form = ev.target as HTMLFormElement;
     if (form.dataset.form !== 'notes') void this._flow.submit();
-    else if (this._route.id) void this._flow.saveNotes(this._route.id, String(readForm(form).text));
-  }
-
-  private _item(): Item | undefined {
-    return this._idx?.item.get(this._route.id ?? '');
+    else void this._flow.saveNotes(readMark(recordOf(form)).itemId, String(readForm(form).text));
   }
 
   private async _act(act: string, el: HTMLElement): Promise<void> {
@@ -459,7 +454,9 @@ export class HomeKeeperMediaTab extends HTMLElement {
     if (!lib || !idx) return;
     const id = el.dataset.id ?? '';
     const value = el.dataset.value ?? '';
-    const item = this._item();
+    const mark = recordOf(el);
+    const { itemId, personId } = readMark(mark);
+    const item = idx.item.get(itemId);
     switch (act) {
       case 'nav':
         this._go(el.dataset.path!, el.dataset.replace === '1');
@@ -513,14 +510,13 @@ export class HomeKeeperMediaTab extends HTMLElement {
         return;
 
       case 'set-status':
-        // A second click takes the status away. The rating, the dates and the notes stay.
-        await this._setStatus({ status: item && rowOf(item, this._statusPerson())?.status === value ? null : value });
+        await this._flow.toggleStatus(mark, 'status', value);
         return;
       case 'rate':
-        await this._setStatus({ rating: item && rowOf(item, this._statusPerson())?.rating === Number(value) ? null : Number(value) });
+        await this._flow.toggleStatus(mark, 'rating', Number(value));
         return;
       case 'clear-status': {
-        const person = idx.person.get(this._statusPerson() ?? '');
+        const person = idx.person.get(personId);
         if (item && person) {
           this._confirm(confirms.clearStatus(item, person), () => this._flow.run('clear_status', { item_id: item.id, person_id: person.id }));
         }
@@ -670,22 +666,11 @@ export class HomeKeeperMediaTab extends HTMLElement {
     }
   }
 
-  // ── Status, notes and poster ───────────────────────────────────────────────
-
-  private _statusPerson(): string | null {
-    return this._lib && personFor(this._lib, this._ui.statusPerson);
-  }
-
-  private async _setStatus(fields: Fields): Promise<boolean> {
-    const item = this._item();
-    const person = this._statusPerson();
-    return item && person ? this._flow.run('set_status', { item_id: item.id, person_id: person, ...fields }) : false;
-  }
+  // ── Poster ─────────────────────────────────────────────────────────────────
 
   private _pickedPoster(input: HTMLInputElement): void {
     const file = input.files?.[0];
-    // The user can go to another item while the file chooser is open.
-    const item = this._idx?.item.get(this._posterItem || (this._route.id ?? ''));
+    const item = this._idx?.item.get(this._posterItem);
     this._posterItem = '';
     input.value = '';
     if (!item || !file) return;

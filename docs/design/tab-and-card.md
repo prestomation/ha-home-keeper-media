@@ -33,7 +33,7 @@ implements:
   - custom_components/home_keeper_media/frontend/src/types.ts
   - custom_components/home_keeper_media/frontend/src/utils.ts
 related: [architecture, store-and-services, shared-places, confirm-dialog]
-source_hash: acdf2d42ac09
+source_hash: 7928630663f5
 ---
 
 # Tab and card
@@ -69,7 +69,7 @@ frontend. Never both, because the element can then be missing on a dashboard.
 
 | Module | Rule |
 |---|---|
-| `flow.ts` | What a reply changes if it comes late, and what a second click does |
+| `flow.ts` | What a late reply and a second click do, and to which record a change goes |
 | `live.ts` | When to subscribe, to read and to try again. The tab and the card share it. |
 | `page.ts` | What a move to another page keeps and closes |
 | `dialog.ts` | The steps of a dialog, and which late reply still counts |
@@ -100,9 +100,10 @@ The filters are `q`, `kind`, `status`, `format`, `shelf`, `owned`, `sort` and `v
 path shows the list.
 
 **Render.** A page is a function that gives HTML. `dom.renderKeepFocus` puts it on the page and
-keeps the focus, the caret and the typed text. The dialogs of `tab-dialogs.ts` are a separate layer,
-so a change of the data clears no form. The layers behind the top one are `inert`, so the keyboard
-stays in it. The inputs for a file are outside the page, so a render keeps the open file chooser.
+keeps the focus and the typed text. Chrome sends `change` when a render removes a field. So
+`data-of` names the record of a control (`flow.markOf`): the text and the save go only to that one.
+The dialogs are a separate layer, and the layers behind the top one are `inert`. The inputs for a
+file are outside the page, so a render keeps the open file chooser.
 
 **Forms.** Only the changed fields go out, also in a move and the notes, so 2 users can edit 1
 record. A number that is not clear, such as `1,234`, stops the form with a text. If an item has the

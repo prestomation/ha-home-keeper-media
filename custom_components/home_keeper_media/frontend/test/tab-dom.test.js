@@ -267,6 +267,38 @@ describe('an item', () => {
     expect(fake.calls('set_status')).toEqual([{ item_id: 'i-harbor', person_id: SAM, status: 'want' }]);
   });
 
+  it('saves a typed field on its own item and person when a render removes it', async () => {
+    const fake = await open('/items/i-harbor');
+    // Chrome sends `change` for a field that a render removes. jsdom does not.
+    const leave = (value, move) => {
+      const old = k('s-times');
+      old.focus();
+      old.value = value;
+      const html = Object.getOwnPropertyDescriptor(Element.prototype, 'innerHTML');
+      const main = $('#main');
+      Object.defineProperty(main, 'innerHTML', {
+        configurable: true,
+        set(next) {
+          old.dispatchEvent(new Event('change', { bubbles: true }));
+          html.set.call(main, next);
+        },
+      });
+      move();
+      delete main.innerHTML;
+      expect(k('s-times').value).not.toBe(value);
+    };
+    leave('77', () => { tab.route = { path: '/items/i-orbit' }; });
+    leave('78', () => {
+      k('sp').value = SAM;
+      k('sp').dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    await flush();
+    expect(fake.calls('set_status')).toEqual([
+      { item_id: 'i-harbor', person_id: ALEX, times: 77 },
+      { item_id: 'i-orbit', person_id: ALEX, times: 78 },
+    ]);
+  });
+
   it('asks before it clears a status', async () => {
     const fake = await open('/items/i-harbor');
     k('clear-status').focus();
@@ -347,6 +379,7 @@ describe('an item', () => {
 
 describe('the poster', () => {
   const upload = async (file) => {
+    await click('pick-poster');
     Object.defineProperty(k('poster-file'), 'files', { value: [file], configurable: true });
     k('poster-file').dispatchEvent(new Event('change', { bubbles: true }));
     await flush();

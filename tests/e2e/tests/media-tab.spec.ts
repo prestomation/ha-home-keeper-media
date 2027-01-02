@@ -1,5 +1,5 @@
 import { media } from '../ha-ws';
-import { deleteItems, expect, itemByTitle, openTab, shelfIds, adminState, tabUrl, test } from './helpers';
+import { deleteItems, expect, itemByTitle, openTab, shelfIds, adminState, TAB_URL, tabUrl, test } from './helpers';
 
 /** The items of the Media tab: the list, the page of an item, add, edit and delete. */
 test.describe('items', { tag: '@responsive' }, () => {
@@ -80,6 +80,41 @@ test.describe('items', { tag: '@responsive' }, () => {
     await tab.locator('[data-k="clear-status"]').click();
     await tab.locator('[data-k="confirm-ok"]').click();
     await expect(tab.locator('.hkm-star.on')).toHaveCount(0);
+  });
+
+  /** How often *person* finished the item *title*. */
+  const times = async (title: string, person: string): Promise<number> => (await itemByTitle(title)).statuses[person]?.times ?? 0;
+
+  // In the next 2 tests, the field has the focus and sent no change event yet. Chrome sends it
+  // when a render removes the field, and the page shows another record then.
+  test('saves a typed count on its own item after Back', async ({ page }) => {
+    const [item, other] = [await itemByTitle('Paper Moons'), await itemByTitle('Winter Bread')];
+    const before = await times('Winter Bread', 'alex');
+    const tab = await openTab(page, `/items/${other.id}`);
+    await page.evaluate((url) => {
+      history.pushState(null, '', url);
+      window.dispatchEvent(new CustomEvent('location-changed'));
+    }, `${TAB_URL}/items/${item.id}`);
+    await expect(tab.locator('h1')).toHaveText('Paper Moons');
+    await tab.locator('[data-k="s-times"]').fill('7');
+    await page.goBack();
+    await expect(tab.locator('h1')).toHaveText('Winter Bread');
+    await expect(tab.locator('[data-k="s-times"]')).toHaveValue(String(before));
+    await expect.poll(() => times('Paper Moons', 'alex')).toBe(7);
+    expect(await times('Winter Bread', 'alex')).toBe(before);
+    await media('clear_status', { item_id: item.id, person_id: 'alex' });
+  });
+
+  test('saves a typed count for its own person after the selection of another one', async ({ page }) => {
+    const { id } = await itemByTitle('Paper Moons');
+    const before = await times('Paper Moons', 'sam');
+    const tab = await openTab(page, `/items/${id}`);
+    await tab.locator('[data-k="s-times"]').fill('8');
+    await tab.locator('[data-k="sp"]').selectOption('sam');
+    await expect(tab.locator('[data-k="s-times"]')).toHaveValue(String(before));
+    await expect.poll(() => times('Paper Moons', 'alex')).toBe(8);
+    expect(await times('Paper Moons', 'sam')).toBe(before);
+    await media('clear_status', { item_id: id, person_id: 'alex' });
   });
 
   test('keeps the keyboard in the dialog, and the price after a text that is no number', async ({ page }) => {

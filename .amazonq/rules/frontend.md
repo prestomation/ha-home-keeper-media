@@ -25,6 +25,8 @@ summary: Rules for the Media tab and the card, such as addresses, escaping, ques
 - Notes go through `ha-markdown`, which removes unsafe HTML.
 - Each control has a `data-k` that does not change, so a render keeps the focus. A text area that
   the user can leave half done also has `data-keep`.
+- **A control that saves with no form is in an element with `data-of`**, the mark of its record
+  (`markOf` in `flow.ts`). The save reads the mark, and never the page or the person of now.
 - Show a control only to a user who can use it. The backend still checks each command.
 
 ## Questions before data loss

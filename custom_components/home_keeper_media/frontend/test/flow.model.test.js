@@ -1,10 +1,10 @@
 import * as fc from 'fast-check';
 import { describe, expect, it, vi } from 'vitest';
 import { MAX_IMPORT_BYTES } from '../src/api.ts';
-import { Flow } from '../src/flow.ts';
+import { Flow, markOf, readMark } from '../src/flow.ts';
 import { buildIndex, normalizeState } from '../src/utils.ts';
 import { limit, runs } from './fast-check-setup.js';
-import { ALEX, state } from './fixture.js';
+import { ALEX, SAM, state } from './fixture.js';
 
 // The flow of the tab with each order of the replies. The fake port keeps each command until
 // a later step answers it. The model knows only what the user did, and says what must happen.
@@ -61,7 +61,7 @@ function setup() {
 
 const NO_IMPORT = { busy: false, done: false, ready: false, error: '', run: 0 };
 const model = () => ({
-  path: '/items', items: ['a', 'b'], dialog: null, ids: 0, log: [], waiting: [], last: null, file: { ...NO_IMPORT },
+  path: '/items', items: ['a', 'b'], dialog: null, ids: 0, log: [], waiting: [], last: null, field: null, file: { ...NO_IMPORT },
 });
 
 /** Each step ends here: the flow must be as the model. */
@@ -226,10 +226,24 @@ const COMMANDS = [
     send(m, 'delete_item', fields, { from: m.path });
     void r.flow.runThen('delete_item', fields, '/items');
   })),
+  // The page shows the field of 1 item and 1 person. The change can come after each later step.
+  fc.tuple(fc.constantFrom('a', 'b'), fc.constantFrom(ALEX, SAM)).map(([item, person]) =>
+    step(`draw ${item} ${person}`, () => true, (m, r) => {
+      m.field = { item, person };
+      r.field = markOf(item, person);
+      r.flow.ui.statusPerson = person;
+    }),
+  ),
+  fc.nat(2).map((times) =>
+    step(`status ${times}`, (m) => m.field !== null, (m, r) => {
+      if (m.items.includes(m.field.item)) send(m, 'set_status', { item_id: m.field.item, person_id: m.field.person, times });
+      void r.flow.setStatus(r.field, { times });
+    }),
+  ),
   fc.constantFrom('a', 'b').map((id) =>
-    step(`status ${id}`, () => true, (m, r) => {
-      send(m, 'set_status', { item_id: id }, { okText: OK_TEXT });
-      void r.flow.run('set_status', { item_id: id }, OK_TEXT);
+    step(`refresh ${id}`, () => true, (m, r) => {
+      send(m, 'refresh_item', { item_id: id }, { okText: OK_TEXT });
+      void r.flow.run('refresh_item', { item_id: id }, OK_TEXT);
     }),
   ),
   fc.constantFrom(...Object.keys(FILES)).map((name) =>
@@ -282,8 +296,8 @@ const COMMANDS = [
 ];
 
 // The steps that need an earlier one come more often.
-const [OPEN, TYPE, CLOSE, SAVE, SEARCH, DELETE, STATUS, FILE, IMPORT, GO, EVENT, REPLY] = COMMANDS;
-const OFTEN = [OPEN, OPEN, TYPE, TYPE, TYPE, CLOSE, SAVE, SAVE, SEARCH, DELETE, DELETE, STATUS, FILE, FILE, FILE, IMPORT, IMPORT, IMPORT, GO, EVENT, REPLY, REPLY, REPLY, REPLY, REPLY];
+const [OPEN, TYPE, CLOSE, SAVE, SEARCH, DELETE, DRAW, STATUS, REFRESH, FILE, IMPORT, GO, EVENT, REPLY] = COMMANDS;
+const OFTEN = [OPEN, OPEN, TYPE, TYPE, TYPE, CLOSE, SAVE, SAVE, SEARCH, DELETE, DELETE, DRAW, STATUS, STATUS, REFRESH, FILE, FILE, FILE, IMPORT, IMPORT, IMPORT, GO, EVENT, REPLY, REPLY, REPLY, REPLY, REPLY];
 
 describe('the flow of the tab', () => {
   it('is correct for each order of the replies', async () => {
@@ -416,6 +430,35 @@ describe('a form', () => {
     Object.assign(r.form, { query: ' q ', query_year: 'x' });
     void r.flow.search();
     expect(r.calls[0].fields).toEqual({ query: 'q', year: null });
+  });
+});
+
+describe('a change of a status', () => {
+  it('has a mark for its item and its person', () => {
+    expect([markOf('a'), readMark('a'), readMark('')]).toEqual(['a', { itemId: 'a', personId: '' }, { itemId: '', personId: '' }]);
+    expect(readMark(markOf('a', 'x y'))).toEqual({ itemId: 'a', personId: 'x y' });
+  });
+
+  it('goes to its own record, and not to the one on the page', async () => {
+    const r = setup();
+    r.flow.enter('/items/b');
+    expect(await r.flow.setStatus('a', { times: 2 })).toBe(false);
+    expect(await r.flow.setStatus(markOf('gone', SAM), { times: 2 })).toBe(false);
+    void r.flow.setStatus(markOf('a', SAM), { times: 2 });
+    expect(r.calls.map(({ fields }) => fields)).toEqual([{ item_id: 'a', person_id: SAM, times: 2 }]);
+  });
+
+  it('is taken away with the second click', async () => {
+    const r = setup();
+    const mark = markOf('a', SAM);
+    r.flow.idx.item.get('a').statuses[SAM] = { status: 'done', rating: 3 };
+    for (const [name, value] of [['status', 'done'], ['status', 'want'], ['rating', 3], ['rating', 4]]) {
+      void r.flow.toggleStatus(mark, name, value);
+    }
+    void r.flow.toggleStatus(markOf('b', SAM), 'rating', 3);
+    expect(r.calls.map(({ fields: { item_id, status, rating } }) => [item_id, status, rating])).toEqual([
+      ['a', null, undefined], ['a', 'want', undefined], ['a', undefined, null], ['a', undefined, 4], ['b', undefined, 3],
+    ]);
   });
 });
 

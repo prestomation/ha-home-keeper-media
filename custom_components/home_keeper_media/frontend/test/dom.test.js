@@ -45,6 +45,16 @@ describe('renderKeepFocus', () => {
     renderKeepFocus(root, box, '');
     expect(root.activeElement).toBeNull();
   });
+  it('keeps a typed text only for the same record', () => {
+    const field = (of) => `<div data-of="${of}"><input type="text" data-k="t" value="old ${of}"></div>`;
+    renderKeepFocus(root, box, field('1'));
+    el('t').focus();
+    el('t').value = 'typed';
+    renderKeepFocus(root, box, field('1'));
+    expect(el('t').value).toBe('typed');
+    renderKeepFocus(root, box, field('2'));
+    expect([el('t').value, root.activeElement]).toEqual(['old 2', el('t')]);
+  });
   it('keeps the text of a text area only for the same record', () => {
     const area = (keep) => `<textarea data-keep="${keep}" data-k="t">old</textarea>`;
     renderKeepFocus(root, box, area('1'));

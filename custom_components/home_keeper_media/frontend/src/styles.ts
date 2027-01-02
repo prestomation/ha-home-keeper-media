@@ -152,13 +152,13 @@ a.hkm-row-title:hover { text-decoration: underline; }
 .hkm-summary h1 { font-size: 12px; font-weight: 500; }
 .hkm-row-acts { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
 .hkm-plain { border: none; margin: 0; padding: 0; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
-.hkm-root > [inert] { display: contents; }
+.hkm-root > [inert], .hkm-of { display: contents; }
 .hkm-plain[hidden], [data-k="d-same"]:empty { display: none; }
 .hkm-problems { margin: 8px 0 0; padding-left: 20px; font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
 
 /* Cards and boxes */
 .hkm-card { background: var(--hkm-surface); border: 1px solid var(--hkm-divider); border-radius: var(--hkm-radius); padding: 16px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
-.hkm-card > .hkm-btn { align-self: flex-start; }
+.hkm-card > .hkm-btn, .hkm-card > .hkm-of > .hkm-btn { align-self: flex-start; }
 .hkm-banner .hkm-btn.tonal { background: var(--hkm-surface); }
 .hkm-card-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .hkm-head-actions { display: inline-flex; align-items: center; gap: 12px; flex-wrap: nowrap; }
