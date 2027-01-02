@@ -112,7 +112,8 @@ Each check catches a failure that leaves no trace on its own.
 | **Release gate** | `release.yml` | A release from another branch or from a dry run, and versions that differ. |
 
 **Each night:** `ha-beta.yml` runs the Docker tiers and mypy against the beta of Home Assistant, and
-opens or closes 1 issue. `library.yml` runs with the newest library.
+opens or closes 1 issue. It also runs the frontend models with new random inputs.
+`library.yml` runs with the newest library.
 
 **Each week:** `integration.yml` runs with the newest `main` of Home Keeper.
 `e2e.yml` does so with the `main` of Home Keeper and of the library.

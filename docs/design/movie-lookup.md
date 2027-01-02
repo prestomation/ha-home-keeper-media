@@ -6,7 +6,6 @@ implements:
   - custom_components/home_keeper_media/core/tmdb.py
   - custom_components/home_keeper_media/core/marks.py
   - custom_components/home_keeper_media/core/content.py
-  - custom_components/home_keeper_media/core/marks.py
   - custom_components/home_keeper_media/core/batch.py
   - custom_components/home_keeper_media/tmdb_client.py
   - custom_components/home_keeper_media/lookups.py
