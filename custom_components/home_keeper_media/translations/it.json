@@ -8,7 +8,8 @@
     },
     "abort": {
       "home_keeper_missing": "Home Keeper Media richiede Home Keeper. Installa Home Keeper, riavvia Home Assistant e poi aggiungi di nuovo Home Keeper Media. Passi di installazione: {url}",
-      "home_keeper_not_set_up": "Aggiungi prima l'integrazione Home Keeper."
+      "home_keeper_not_set_up": "Aggiungi prima l'integrazione Home Keeper.",
+      "home_keeper_too_old": "Questo Home Keeper non ha posto per la scheda Media. Aggiorna Home Keeper, riavvia Home Assistant e poi aggiungi di nuovo Home Keeper Media."
     }
   },
   "issues": {
@@ -19,6 +20,10 @@
     "home_keeper_not_set_up": {
       "title": "Home Keeper non è configurato",
       "description": "Home Keeper Media richiede un'integrazione Home Keeper caricata. Aggiungi o attiva l'integrazione Home Keeper."
+    },
+    "home_keeper_too_old": {
+      "title": "Home Keeper è troppo vecchio",
+      "description": "Questo Home Keeper non ha posto per la scheda Media. Aggiorna Home Keeper e riavvia Home Assistant. Fino ad allora la scheda della dashboard, i servizi e le entità funzionano ancora."
     },
     "todo_list_missing": {
       "title": "Manca un elenco di cose da fare",
@@ -50,6 +55,12 @@
     }
   },
   "selector": {
+    "panel": {
+      "options": {
+        "tab": "Media",
+        "companion": "Film e altri media, con scaffali, prestiti e liste dei desideri."
+      }
+    },
     "loan_task": {
       "options": {
         "out": "Riavere {title} da {party}",

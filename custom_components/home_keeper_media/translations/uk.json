@@ -8,7 +8,8 @@
     },
     "abort": {
       "home_keeper_missing": "Для Home Keeper Media потрібен Home Keeper. Встановіть Home Keeper, перезапустіть Home Assistant і знову додайте Home Keeper Media. Кроки встановлення: {url}",
-      "home_keeper_not_set_up": "Спочатку додайте інтеграцію Home Keeper."
+      "home_keeper_not_set_up": "Спочатку додайте інтеграцію Home Keeper.",
+      "home_keeper_too_old": "У цьому Home Keeper немає місця для вкладки «Медіа». Оновіть Home Keeper, перезапустіть Home Assistant і знову додайте Home Keeper Media."
     }
   },
   "issues": {
@@ -19,6 +20,10 @@
     "home_keeper_not_set_up": {
       "title": "Home Keeper не налаштовано",
       "description": "Для Home Keeper Media потрібна завантажена інтеграція Home Keeper. Додайте або ввімкніть інтеграцію Home Keeper."
+    },
+    "home_keeper_too_old": {
+      "title": "Home Keeper застарий",
+      "description": "У цьому Home Keeper немає місця для вкладки «Медіа». Оновіть Home Keeper і перезапустіть Home Assistant. До того часу картка, служби та сутності працюють далі."
     },
     "todo_list_missing": {
       "title": "Немає списку справ",
@@ -50,6 +55,12 @@
     }
   },
   "selector": {
+    "panel": {
+      "options": {
+        "tab": "Медіа",
+        "companion": "Фільми та інші медіа: полиці, позики та списки бажань."
+      }
+    },
     "loan_task": {
       "options": {
         "out": "Забрати {title} у {party}",

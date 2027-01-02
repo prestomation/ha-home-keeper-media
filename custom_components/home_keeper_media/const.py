@@ -10,7 +10,7 @@ NAME = "Home Keeper Media"
 ICON = "mdi:movie-open"
 
 # The same string as the version in manifest.json. CI compares them, and the frontend
-# bundle will read its version from here.
+# bundles read their version from here.
 PANEL_VERSION = "0.1.0b1"
 
 STORAGE_KEY = DOMAIN
@@ -34,7 +34,27 @@ HOME_KEEPER_INSTALL_URL = "https://github.com/prestomation/ha-home-keeper#instal
 # repair issue id with the same translation key.
 ISSUE_HOME_KEEPER_MISSING = "home_keeper_missing"
 ISSUE_HOME_KEEPER_NOT_SET_UP = "home_keeper_not_set_up"
-HOME_KEEPER_REASONS = (ISSUE_HOME_KEEPER_MISSING, ISSUE_HOME_KEEPER_NOT_SET_UP)
+ISSUE_HOME_KEEPER_TOO_OLD = "home_keeper_too_old"
+HOME_KEEPER_REASONS = (
+    ISSUE_HOME_KEEPER_MISSING,
+    ISSUE_HOME_KEEPER_NOT_SET_UP,
+    ISSUE_HOME_KEEPER_TOO_OLD,
+)
+# Home Keeper asks for its companions with this event, for example after a restart.
+HOME_KEEPER_EVENT_REGISTER_COMPANIONS = "home_keeper_register_companions"
+
+# The built frontend. Home Assistant serves the directory with no login.
+STATIC_URL = f"/{DOMAIN}_static"
+TAB_JS_FILENAME = "media-tab.js"
+CARD_JS_FILENAME = "media-card.js"
+
+# The tab in the panel of Home Keeper, at /home-keeper/media.
+TAB_ID = "media"
+TAB_ELEMENT = "home-keeper-media-tab"
+# The Library tab has 50.
+TAB_ORDER = 51
+TAB_HOST_API = 1
+DOCS_URL = "https://github.com/prestomation/ha-home-keeper-media"
 
 # The repair issue while a to-do list for the things to buy is gone.
 ISSUE_TODO_LIST_MISSING = "todo_list_missing"

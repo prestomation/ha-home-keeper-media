@@ -9,7 +9,7 @@ implements:
   - custom_components/home_keeper_media/diagnostics.py
   - custom_components/home_keeper_media/home_keeper.py
   - custom_components/home_keeper_media/runner.py
-related: [core, shared-places, store-and-services]
+related: [core, shared-places, store-and-services, tab-and-card]
 source_hash: ced9a89f3634
 ---
 
@@ -39,7 +39,8 @@ Home Keeper gives it a place in the panel.
 | `core/` | The data and its rules ([core](core.md)) | No |
 | `api_surface.py` | The services, commands and events that others can use | No |
 | `const.py` | The names that more than 1 module uses | No |
-| `home_keeper.py` | The check of Home Keeper and the repair issue | Yes |
+| `home_keeper.py` | The check of Home Keeper, the repair issue and the tab | Yes |
+| `frontend_assets.py`, `card.py` | The built screens ([tab and card](tab-and-card.md)) | Yes |
 | `config_flow.py` | The 1 step that adds the integration | Yes |
 | `diagnostics.py` | The file that a user adds to a bug report | Yes |
 | `store.py` | The document, its file and its events ([store and services](store-and-services.md)) | Yes |
@@ -53,11 +54,16 @@ Home Keeper gives it a place in the panel.
 **Home Keeper.** `manifest.json` names `home_keeper` and `home_keeper_library` in
 `after_dependencies`. Home Assistant then loads them first if they are installed, and loads this
 integration also without them. `home_keeper.async_check` gives the reason why Home Keeper is not
-ready. The config flow stops with that reason. `HomeKeeperLink` shows it as a repair issue.
+ready. The config flow stops with that reason. `HomeKeeperLink` shows it as a repair issue. With no
+reason, it adds the Media tab and a companion row in Home Keeper. That row has the switch of the tab.
+
+**An old Home Keeper.** The check looks for the module `panel_tabs` of Home Keeper, and not for a
+version number. So it is also right for a beta.
 
 **Changes of Home Keeper.** The link listens to the config entries of Home Keeper, and runs the
 check `RECHECK_DELAY` seconds after the last change. A reload takes less time than that, so a
-reload shows no repair issue. The handler writes only the repair issue, so it never starts itself.
+reload shows no repair issue and keeps the tab. The link adds the tab again after each check,
+because Home Keeper forgets the tabs when its entry is removed.
 Each check has a number, and only the newest one shows its result. An unload also makes a check old.
 
 **Config entry.** `manifest.json` has `single_config_entry`, so a home has 1 library. The entry
@@ -82,7 +88,7 @@ and the number of records in each section. It has no title, name or other data o
 ## One-way doors
 
 - The domain `home_keeper_media`, the version 1.1 of the config entry, and the ids
-  `home_keeper_missing` and `home_keeper_not_set_up` of the repair issues.
+  `home_keeper_missing`, `home_keeper_not_set_up` and `home_keeper_too_old` of the repair issues.
 
 ## Design doc index
 
@@ -90,6 +96,7 @@ and the number of records in each section. It has no title, name or other data o
 |---|---|
 | [core](core.md) | The records, the rules and the changes as pure functions |
 | [store-and-services](store-and-services.md) | The storage, the services, who can call them, and the replies |
+| [tab-and-card](tab-and-card.md) | The Media tab, the card and the bundles |
 | [entities](entities.md) | The sensors and the to-do list of each person |
 | [loan-tasks](loan-tasks.md) | The loans as tasks in Home Keeper |
 | [wishlist](wishlist.md) | The things to buy on a to-do list |

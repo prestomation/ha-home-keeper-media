@@ -8,7 +8,8 @@
     },
     "abort": {
       "home_keeper_missing": "Home Keeper Media 需要 Home Keeper。请安装 Home Keeper，重启 Home Assistant，然后再次添加 Home Keeper Media。安装步骤：{url}",
-      "home_keeper_not_set_up": "请先添加 Home Keeper 集成。"
+      "home_keeper_not_set_up": "请先添加 Home Keeper 集成。",
+      "home_keeper_too_old": "此 Home Keeper 没有放置“媒体”标签页的位置。请更新 Home Keeper，重启 Home Assistant，然后再次添加 Home Keeper Media。"
     }
   },
   "issues": {
@@ -19,6 +20,10 @@
     "home_keeper_not_set_up": {
       "title": "未设置 Home Keeper",
       "description": "Home Keeper Media 需要已加载的 Home Keeper 集成。请添加或启用 Home Keeper 集成。"
+    },
+    "home_keeper_too_old": {
+      "title": "Home Keeper 版本过旧",
+      "description": "此 Home Keeper 没有放置“媒体”标签页的位置。请更新 Home Keeper 并重启 Home Assistant。在此之前，卡片、服务和实体仍可使用。"
     },
     "todo_list_missing": {
       "title": "缺少待办事项列表",
@@ -50,6 +55,12 @@
     }
   },
   "selector": {
+    "panel": {
+      "options": {
+        "tab": "媒体",
+        "companion": "电影和其他媒体，以及它们的搁板、借阅和心愿单。"
+      }
+    },
     "loan_task": {
       "options": {
         "out": "从{party}处取回《{title}》",

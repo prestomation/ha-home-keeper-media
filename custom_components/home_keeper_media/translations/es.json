@@ -8,7 +8,8 @@
     },
     "abort": {
       "home_keeper_missing": "Home Keeper Media necesita Home Keeper. Instala Home Keeper, reinicia Home Assistant y añade de nuevo Home Keeper Media. Pasos de instalación: {url}",
-      "home_keeper_not_set_up": "Añade primero la integración Home Keeper."
+      "home_keeper_not_set_up": "Añade primero la integración Home Keeper.",
+      "home_keeper_too_old": "Este Home Keeper no tiene sitio para la pestaña Medios. Actualiza Home Keeper, reinicia Home Assistant y añade de nuevo Home Keeper Media."
     }
   },
   "issues": {
@@ -19,6 +20,10 @@
     "home_keeper_not_set_up": {
       "title": "Home Keeper no está configurado",
       "description": "Home Keeper Media necesita una integración Home Keeper cargada. Añade o activa la integración Home Keeper."
+    },
+    "home_keeper_too_old": {
+      "title": "Home Keeper es demasiado antiguo",
+      "description": "Este Home Keeper no tiene sitio para la pestaña Medios. Actualiza Home Keeper y reinicia Home Assistant. Hasta entonces, la tarjeta, los servicios y las entidades siguen funcionando."
     },
     "todo_list_missing": {
       "title": "Falta una lista de tareas",
@@ -50,6 +55,12 @@
     }
   },
   "selector": {
+    "panel": {
+      "options": {
+        "tab": "Medios",
+        "companion": "Películas y otros medios, con sus estantes, préstamos y listas de deseos."
+      }
+    },
     "loan_task": {
       "options": {
         "out": "Recuperar {title} de {party}",

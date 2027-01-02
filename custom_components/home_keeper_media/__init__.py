@@ -19,6 +19,7 @@ from homeassistant.exceptions import (
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.typing import ConfigType
 
+from . import card, frontend_assets
 from .const import CONF_DOCUMENT, DOMAIN
 from .core.fields import MediaError
 from .home_keeper import HomeKeeperLink
@@ -70,6 +71,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: MediaConfigEntry) -> boo
     home_keeper = HomeKeeperLink(hass, entry)
     library = LibraryLink(hass, entry, store)
     entry.runtime_data = MediaData(store, home_keeper, library)
+    await frontend_assets.async_register(hass)
     await home_keeper.async_start()
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     library.async_start()
@@ -87,11 +89,12 @@ async def async_unload_entry(hass: HomeAssistant, entry: MediaConfigEntry) -> bo
 
 
 async def async_remove_entry(hass: HomeAssistant, entry: MediaConfigEntry) -> None:
-    """Delete the document, and the tasks of the loans in Home Keeper.
+    """Delete the document, the card and the tasks of the loans in Home Keeper.
 
     The data that this version cannot read stays in a file with another name. Its loans
     can come back, so their tasks stay too.
     """
+    await card.async_unregister_card(hass)
     if media := getattr(entry, "runtime_data", None):
         # The unload failed, and the store still works.
         await media.store.async_close()

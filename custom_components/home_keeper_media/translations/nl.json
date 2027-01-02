@@ -8,7 +8,8 @@
     },
     "abort": {
       "home_keeper_missing": "Home Keeper Media heeft Home Keeper nodig. Installeer Home Keeper, start Home Assistant opnieuw en voeg Home Keeper Media daarna opnieuw toe. Installatiestappen: {url}",
-      "home_keeper_not_set_up": "Voeg eerst de Home Keeper-integratie toe."
+      "home_keeper_not_set_up": "Voeg eerst de Home Keeper-integratie toe.",
+      "home_keeper_too_old": "Deze Home Keeper heeft geen plaats voor het tabblad Media. Werk Home Keeper bij, start Home Assistant opnieuw en voeg Home Keeper Media daarna opnieuw toe."
     }
   },
   "issues": {
@@ -19,6 +20,10 @@
     "home_keeper_not_set_up": {
       "title": "Home Keeper is niet ingesteld",
       "description": "Home Keeper Media heeft een geladen Home Keeper-integratie nodig. Voeg de Home Keeper-integratie toe of schakel deze in."
+    },
+    "home_keeper_too_old": {
+      "title": "Home Keeper is te oud",
+      "description": "Deze Home Keeper heeft geen plaats voor het tabblad Media. Werk Home Keeper bij en start Home Assistant opnieuw. Tot dan werken de kaart, de diensten en de entiteiten nog."
     },
     "todo_list_missing": {
       "title": "Er ontbreekt een takenlijst",
@@ -50,6 +55,12 @@
     }
   },
   "selector": {
+    "panel": {
+      "options": {
+        "tab": "Media",
+        "companion": "Films en andere media, met hun planken, uitleningen en verlanglijsten."
+      }
+    },
     "loan_task": {
       "options": {
         "out": "{title} terugkrijgen van {party}",

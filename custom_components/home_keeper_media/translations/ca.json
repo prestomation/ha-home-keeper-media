@@ -8,7 +8,8 @@
     },
     "abort": {
       "home_keeper_missing": "Home Keeper Media necessita Home Keeper. Instal·la Home Keeper, reinicia Home Assistant i torna a afegir Home Keeper Media. Passos d'instal·lació: {url}",
-      "home_keeper_not_set_up": "Afegeix primer la integració Home Keeper."
+      "home_keeper_not_set_up": "Afegeix primer la integració Home Keeper.",
+      "home_keeper_too_old": "Aquest Home Keeper no té lloc per a la pestanya Mitjans. Actualitza Home Keeper, reinicia Home Assistant i torna a afegir Home Keeper Media."
     }
   },
   "issues": {
@@ -19,6 +20,10 @@
     "home_keeper_not_set_up": {
       "title": "Home Keeper no està configurat",
       "description": "Home Keeper Media necessita una integració Home Keeper carregada. Afegeix o activa la integració Home Keeper."
+    },
+    "home_keeper_too_old": {
+      "title": "Home Keeper és massa antic",
+      "description": "Aquest Home Keeper no té lloc per a la pestanya Mitjans. Actualitza Home Keeper i reinicia Home Assistant. Mentrestant, la targeta, els serveis i les entitats continuen funcionant."
     },
     "todo_list_missing": {
       "title": "Falta una llista de tasques",
@@ -50,6 +55,12 @@
     }
   },
   "selector": {
+    "panel": {
+      "options": {
+        "tab": "Mitjans",
+        "companion": "Pel·lícules i altres mitjans, amb els seus prestatges, préstecs i llistes de desitjos."
+      }
+    },
     "loan_task": {
       "options": {
         "out": "Recupera {title} de {party}",

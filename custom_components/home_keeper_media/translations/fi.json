@@ -8,7 +8,8 @@
     },
     "abort": {
       "home_keeper_missing": "Home Keeper Media vaatii Home Keeperin. Asenna Home Keeper, käynnistä Home Assistant uudelleen ja lisää sitten Home Keeper Media uudelleen. Asennusohjeet: {url}",
-      "home_keeper_not_set_up": "Lisää ensin Home Keeper -integraatio."
+      "home_keeper_not_set_up": "Lisää ensin Home Keeper -integraatio.",
+      "home_keeper_too_old": "Tässä Home Keeperissä ei ole paikkaa Media-välilehdelle. Päivitä Home Keeper, käynnistä Home Assistant uudelleen ja lisää sitten Home Keeper Media uudelleen."
     }
   },
   "issues": {
@@ -19,6 +20,10 @@
     "home_keeper_not_set_up": {
       "title": "Home Keeperia ei ole määritetty",
       "description": "Home Keeper Media vaatii ladatun Home Keeper -integraation. Lisää Home Keeper -integraatio tai ota se käyttöön."
+    },
+    "home_keeper_too_old": {
+      "title": "Home Keeper on liian vanha",
+      "description": "Tässä Home Keeperissä ei ole paikkaa Media-välilehdelle. Päivitä Home Keeper ja käynnistä Home Assistant uudelleen. Siihen asti kortti, palvelut ja entiteetit toimivat edelleen."
     },
     "todo_list_missing": {
       "title": "Tehtävälista puuttuu",
@@ -50,6 +55,12 @@
     }
   },
   "selector": {
+    "panel": {
+      "options": {
+        "tab": "Media",
+        "companion": "Elokuvat ja muu media hyllyineen, lainoineen ja toivelistoineen."
+      }
+    },
     "loan_task": {
       "options": {
         "out": "Hae {title} takaisin: {party}",

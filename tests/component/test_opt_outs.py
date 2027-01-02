@@ -24,6 +24,8 @@ LOOP_STEP_OPT_OUTS = {
 }
 #: Every test that allows a warning log, as ``file::test``.
 ALLOWED_LOGS = {
+    "test_frontend.py::test_a_refused_tab_stops_nothing",
+    "test_frontend.py::test_the_card_is_a_module_when_the_resource_fails",
     "test_library_link.py::test_a_library_that_fails_gets_a_new_try",
     "test_library_link.py::test_a_reply_with_another_shape_changes_nothing",
     "test_library_link.py::test_a_slow_library_stops_nothing",
