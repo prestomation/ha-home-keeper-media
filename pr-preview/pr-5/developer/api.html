@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">API reference | Home Keeper Media</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:image" content="https://prestomation.github.io/ha-home-keeper-media/pr-preview/pr-5/img/logo.svg"><meta data-rh="true" name="twitter:image" content="https://prestomation.github.io/ha-home-keeper-media/pr-preview/pr-5/img/logo.svg"><meta data-rh="true" property="og:url" content="https://prestomation.github.io/ha-home-keeper-media/pr-preview/pr-5/developer/api"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-developer-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-developer-current"><meta data-rh="true" property="og:title" content="API reference | Home Keeper Media"><meta data-rh="true" name="description" content="Each service, websocket command and event of Home Keeper Media. The labels and the"><meta data-rh="true" property="og:description" content="Each service, websocket command and event of Home Keeper Media. The labels and the"><link data-rh="true" rel="icon" href="/ha-home-keeper-media/pr-preview/pr-5/img/favicon.svg"><link data-rh="true" rel="canonical" href="https://prestomation.github.io/ha-home-keeper-media/pr-preview/pr-5/developer/api"><link data-rh="true" rel="alternate" href="https://prestomation.github.io/ha-home-keeper-media/pr-preview/pr-5/developer/api" hreflang="en"><link data-rh="true" rel="alternate" href="https://prestomation.github.io/ha-home-keeper-media/pr-preview/pr-5/developer/api" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"API reference","item":"https://prestomation.github.io/ha-home-keeper-media/pr-preview/pr-5/developer/api"}]}</script><link rel="stylesheet" href="/ha-home-keeper-media/pr-preview/pr-5/assets/css/styles.eef33b07.css">
-<script src="/ha-home-keeper-media/pr-preview/pr-5/assets/js/runtime~main.75b33de2.js" defer="defer"></script>
+<script src="/ha-home-keeper-media/pr-preview/pr-5/assets/js/runtime~main.ffe74cf0.js" defer="defer"></script>
 <script src="/ha-home-keeper-media/pr-preview/pr-5/assets/js/main.62d9caad.js" defer="defer"></script>
 </head>
 <body>
@@ -617,7 +617,7 @@ descriptions are the text that Home Assistant shows in its dialogs. To start, re
 
 
 
-<table><thead><tr><th>Field</th><th>Label</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>item_id</code> (required)</td><td>Item</td><td>text</td><td>The ID of the item.</td></tr><tr><td><code>shelf_id</code></td><td>Shelf</td><td>text</td><td>The ID of the shelf. Empty for no shelf.</td></tr><tr><td><code>format</code></td><td>Format</td><td>select (dvd, bluray, 4k_bluray, digital, other)</td><td>The format of the copy.</td></tr><tr><td><code>edition</code></td><td>Edition</td><td>text</td><td>The edition of the copy.</td></tr><tr><td><code>condition</code></td><td>Condition</td><td>select (new, fine, good, fair, poor)</td><td>The condition of the copy.</td></tr><tr><td><code>acquired</code></td><td>Acquired</td><td>date</td><td>The date when the copy was acquired.</td></tr><tr><td><code>acquired_from</code></td><td>Acquired from</td><td>text</td><td>The shop or the person.</td></tr><tr><td><code>price</code></td><td>Price</td><td>number (min 0, max 1000000000)</td><td>The price that was paid.</td></tr><tr><td><code>value</code></td><td>Value</td><td>number (min 0, max 1000000000)</td><td>The value of the copy now.</td></tr><tr><td><code>note</code></td><td>Note</td><td>text</td><td>A short note.</td></tr><tr><td><code>off_wishlist</code></td><td>Off the wishlist</td><td>boolean</td><td>Take the item off the wishlist, also if it had a copy before.</td></tr></tbody></table>
+<table><thead><tr><th>Field</th><th>Label</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>item_id</code> (required)</td><td>Item</td><td>text</td><td>The ID of the item.</td></tr><tr><td><code>shelf_id</code></td><td>Shelf</td><td>text</td><td>The ID of the shelf. Empty for no shelf.</td></tr><tr><td><code>format</code></td><td>Format</td><td>select (dvd, bluray, 4k_bluray, digital, other)</td><td>The format of the copy.</td></tr><tr><td><code>edition</code></td><td>Edition</td><td>text</td><td>The edition of the copy.</td></tr><tr><td><code>condition</code></td><td>Condition</td><td>select (new, fine, good, fair, poor)</td><td>The condition of the copy.</td></tr><tr><td><code>acquired</code></td><td>Acquired</td><td>date</td><td>The date when the copy was acquired.</td></tr><tr><td><code>acquired_from</code></td><td>Acquired from</td><td>text</td><td>The shop or the person.</td></tr><tr><td><code>price</code></td><td>Price</td><td>number (min 0, max 1000000000)</td><td>The price that was paid.</td></tr><tr><td><code>value</code></td><td>Value</td><td>number (min 0, max 1000000000)</td><td>The value of the copy now.</td></tr><tr><td><code>note</code></td><td>Note</td><td>text</td><td>A short note.</td></tr><tr><td><code>off_wishlist</code></td><td>Wishlist removal</td><td>boolean</td><td>Take the item off the wishlist, also if it had a copy before.</td></tr></tbody></table>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="home_keeper_mediaupdate_copy"><code>home_keeper_media.update_copy</code><a href="#home_keeper_mediaupdate_copy" class="hash-link" aria-label="Direct link to home_keeper_mediaupdate_copy" title="Direct link to home_keeper_mediaupdate_copy" translate="no">​</a></h3>
 <p>Change a copy.</p>
 <p><strong>Admin only</strong>.</p>
@@ -986,7 +986,7 @@ descriptions are the text that Home Assistant shows in its dialogs. To start, re
 
 
 
-<table><thead><tr><th>Field</th><th>Label</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>item_id</code> (required)</td><td>Item</td><td>text</td><td>The ID of the item.</td></tr><tr><td><code>person_id</code></td><td>Person</td><td>entity</td><td>The ID or the entity of the person. The default is the person of the user.</td></tr><tr><td><code>buy</code></td><td>Buy</td><td>boolean</td><td>Put the item on the wishlist to-do list of the person.</td></tr></tbody></table>
+<table><thead><tr><th>Field</th><th>Label</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>item_id</code> (required)</td><td>Item</td><td>text</td><td>The ID of the item.</td></tr><tr><td><code>person_id</code></td><td>Person</td><td>entity</td><td>The ID or the entity of the person. The default is the person of the user.</td></tr><tr><td><code>buy</code></td><td>Planned purchase</td><td>boolean</td><td>Put the item on the wishlist to-do list of the person.</td></tr></tbody></table>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="home_keeper_mediaremove_from_wishlist"><code>home_keeper_media.remove_from_wishlist</code><a href="#home_keeper_mediaremove_from_wishlist" class="hash-link" aria-label="Direct link to home_keeper_mediaremove_from_wishlist" title="Direct link to home_keeper_mediaremove_from_wishlist" translate="no">​</a></h3>
 <p>Take an item off the wishlist.</p>
 <p><strong>Admin only</strong>.</p>
@@ -1136,7 +1136,13 @@ descriptions are the text that Home Assistant shows in its dialogs. To start, re
 
 
 
-<table><thead><tr><th>Field</th><th>Label</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>person_id</code></td><td>Person</td><td>entity</td><td>The ID or the entity of the person. The default is the person of the user.</td></tr><tr><td><code>share_status</code></td><td>Share status</td><td>boolean</td><td>Other users can see the status. When off, the sensors and the to-do list of the person are unavailable.</td></tr><tr><td><code>yearly_goal</code></td><td>Yearly goal</td><td>number (min 1, max 10000)</td><td>The number of items to finish this year.</td></tr><tr><td><code>wishlist_todo</code></td><td>Wishlist list</td><td>entity</td><td>The to-do list for the items to buy. Only an admin user can set it.</td></tr></tbody></table>
+
+
+
+
+
+
+<table><thead><tr><th>Field</th><th>Label</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>person_id</code></td><td>Person</td><td>entity</td><td>The ID or the entity of the person. The default is the person of the user.</td></tr><tr><td><code>share_status</code></td><td>Shared status</td><td>boolean</td><td>Other users can see the status. When off, the sensors and the to-do list of the person are unavailable.</td></tr><tr><td><code>yearly_goal</code></td><td>Yearly goal</td><td>number (min 1, max 10000)</td><td>The number of items to finish this year.</td></tr><tr><td><code>wishlist_todo</code></td><td>Wishlist list</td><td>entity</td><td>The to-do list for the items to buy. Only an admin user can set it.</td></tr><tr><td><code>scan_auto</code></td><td>Automatic pictures</td><td>boolean</td><td>The scanner takes a picture by itself when it can read a title.</td></tr></tbody></table>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="home_keeper_medialookup"><code>home_keeper_media.lookup</code><a href="#home_keeper_medialookup" class="hash-link" aria-label="Direct link to home_keeper_medialookup" title="Direct link to home_keeper_medialookup" translate="no">​</a></h3>
 <p>Search for a title or a barcode at a source such as TMDB.</p>
 <p><strong>Admin only</strong>. Ask for the reply, because the service changes nothing.</p>
@@ -1175,7 +1181,7 @@ descriptions are the text that Home Assistant shows in its dialogs. To start, re
 
 
 
-<table><thead><tr><th>Field</th><th>Label</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>kind</code> (required)</td><td>Kind</td><td>select (movie)</td><td>The kind of the item. Use &quot;other&quot; for music, games and all else.</td></tr><tr><td><code>query</code></td><td>Title to find</td><td>text</td><td>The title, or a part of it.</td></tr><tr><td><code>year</code></td><td>Year</td><td>number (min 1000, max 2200)</td><td>The year of the first release.</td></tr><tr><td><code>barcode</code></td><td>Barcode</td><td>text</td><td>The EAN or UPC code.</td></tr></tbody></table>
+<table><thead><tr><th>Field</th><th>Label</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>kind</code> (required)</td><td>Kind</td><td>select (movie)</td><td>The kind of the item. Use &quot;other&quot; for music, games and all else.</td></tr><tr><td><code>query</code></td><td>Search text</td><td>text</td><td>The title, or a part of it.</td></tr><tr><td><code>year</code></td><td>Year</td><td>number (min 1000, max 2200)</td><td>The year of the first release.</td></tr><tr><td><code>barcode</code></td><td>Barcode</td><td>text</td><td>The EAN or UPC code.</td></tr></tbody></table>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="home_keeper_mediarefresh_item"><code>home_keeper_media.refresh_item</code><a href="#home_keeper_mediarefresh_item" class="hash-link" aria-label="Direct link to home_keeper_mediarefresh_item" title="Direct link to home_keeper_mediarefresh_item" translate="no">​</a></h3>
 <p>Read the details of a linked item again. Values that you changed stay.</p>
 <p><strong>Admin only</strong>.</p>
@@ -1275,6 +1281,357 @@ descriptions are the text that Home Assistant shows in its dialogs. To start, re
 
 
 <table><thead><tr><th>Field</th><th>Label</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>document</code> (required)</td><td>Document</td><td>object</td><td>The reply of the export service, or its data.</td></tr><tr><td><code>dry_run</code></td><td>Dry run</td><td>boolean</td><td>Only report the changes of the import.</td></tr></tbody></table>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="home_keeper_mediaadd_scan"><code>home_keeper_media.add_scan</code><a href="#home_keeper_mediaadd_scan" class="hash-link" aria-label="Direct link to home_keeper_mediaadd_scan" title="Direct link to home_keeper_mediaadd_scan" translate="no">​</a></h3>
+<p>Add a scan of a cover or a spine. An AI or the phone reads it, and nothing goes into the library before you confirm it.</p>
+<p><strong>Admin only</strong>.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>Field</th><th>Label</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>scan_id</code> (required)</td><td>Scan</td><td>text</td><td>A new ID of 32 hexadecimal digits. The same ID again is the same scan.</td></tr><tr><td><code>shelf_id</code></td><td>Shelf</td><td>text</td><td>The ID of the shelf for the new copy.</td></tr><tr><td><code>file</code></td><td>Photo</td><td>text</td><td>The file name of a photo that is already uploaded.</td></tr><tr><td><code>side</code></td><td>Side</td><td>select (cover, spine, back)</td><td>The side of the item on the photo.</td></tr><tr><td><code>text</code></td><td>Text</td><td>text</td><td>The text that the phone read on this side.</td></tr><tr><td><code>titles</code></td><td>Titles</td><td>text</td><td>The possible titles that the phone found, the best first.</td></tr><tr><td><code>title</code></td><td>Title</td><td>text</td><td>A title that the user typed.</td></tr><tr><td><code>automatic</code></td><td>Automatic</td><td>boolean</td><td>The scanner took the picture by itself, so the scan waits some seconds before it goes to the AI.</td></tr><tr><td><code>on_phone</code></td><td>On this phone</td><td>boolean</td><td>Do not send the scan to an AI.</td></tr><tr><td><code>reader_id</code></td><td>Reader ID</td><td>text</td><td>The ID of the reader that the user saw. Another reader now gives an error, and nothing is sent.</td></tr></tbody></table>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="home_keeper_mediaadd_scan_photo"><code>home_keeper_media.add_scan_photo</code><a href="#home_keeper_mediaadd_scan_photo" class="hash-link" aria-label="Direct link to home_keeper_mediaadd_scan_photo" title="Direct link to home_keeper_mediaadd_scan_photo" translate="no">​</a></h3>
+<p>Add a photo of another side to a scan. An AI then reads all photos of the scan.</p>
+<p><strong>Admin only</strong>.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>Field</th><th>Label</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>scan_id</code> (required)</td><td>Scan</td><td>text</td><td>The ID of the scan.</td></tr><tr><td><code>file</code> (required)</td><td>Photo</td><td>text</td><td>The file name of a photo that is already uploaded.</td></tr><tr><td><code>side</code> (required)</td><td>Side</td><td>select (cover, spine, back)</td><td>The side of the item on the photo.</td></tr><tr><td><code>text</code></td><td>Text</td><td>text</td><td>The text that the phone read on this side.</td></tr><tr><td><code>on_phone</code></td><td>On this phone</td><td>boolean</td><td>Do not send the scan to an AI.</td></tr><tr><td><code>reader_id</code></td><td>Reader ID</td><td>text</td><td>The ID of the reader that the user saw. Another reader now gives an error, and nothing is sent.</td></tr></tbody></table>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="home_keeper_mediaupdate_scan"><code>home_keeper_media.update_scan</code><a href="#home_keeper_mediaupdate_scan" class="hash-link" aria-label="Direct link to home_keeper_mediaupdate_scan" title="Direct link to home_keeper_mediaupdate_scan" translate="no">​</a></h3>
+<p>Give a scan a typed title or the result of the phone, or choose what it shows.</p>
+<p><strong>Admin only</strong>.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>Field</th><th>Label</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>scan_id</code> (required)</td><td>Scan</td><td>text</td><td>The ID of the scan.</td></tr><tr><td><code>title</code></td><td>Title</td><td>text</td><td>A title that the user typed.</td></tr><tr><td><code>texts</code></td><td>Texts</td><td>object</td><td>The text that the phone read, for each side.</td></tr><tr><td><code>titles</code></td><td>Titles</td><td>text</td><td>The possible titles that the phone found, the best first.</td></tr><tr><td><code>show_newest</code></td><td>Show newest result</td><td>boolean</td><td>Show the newest result of the scan.</td></tr><tr><td><code>wait_for_back</code></td><td>Wait for the back</td><td>boolean</td><td>Keep the scan until the photo of the back is there, for 1 minute at most.</td></tr></tbody></table>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="home_keeper_mediaread_scan"><code>home_keeper_media.read_scan</code><a href="#home_keeper_mediaread_scan" class="hash-link" aria-label="Direct link to home_keeper_mediaread_scan" title="Direct link to home_keeper_mediaread_scan" translate="no">​</a></h3>
+<p>Send a scan to the AI again.</p>
+<p><strong>Admin only</strong>.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>Field</th><th>Label</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>scan_id</code> (required)</td><td>Scan</td><td>text</td><td>The ID of the scan.</td></tr><tr><td><code>reader_id</code></td><td>Reader ID</td><td>text</td><td>The ID of the reader that the user saw. Another reader now gives an error, and nothing is sent.</td></tr></tbody></table>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="home_keeper_mediastop_scan"><code>home_keeper_media.stop_scan</code><a href="#home_keeper_mediastop_scan" class="hash-link" aria-label="Direct link to home_keeper_mediastop_scan" title="Direct link to home_keeper_mediastop_scan" translate="no">​</a></h3>
+<p>Stop the request of the AI for a scan. The photos stay.</p>
+<p><strong>Admin only</strong>.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>Field</th><th>Label</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>scan_id</code> (required)</td><td>Scan</td><td>text</td><td>The ID of the scan.</td></tr></tbody></table>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="home_keeper_mediaconfirm_scan"><code>home_keeper_media.confirm_scan</code><a href="#home_keeper_mediaconfirm_scan" class="hash-link" aria-label="Direct link to home_keeper_mediaconfirm_scan" title="Direct link to home_keeper_mediaconfirm_scan" translate="no">​</a></h3>
+<p>Add the scanned item to the library. For an item that was read again, use the chosen fields.</p>
+<p><strong>Admin only</strong>.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>Field</th><th>Label</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>scan_id</code> (required)</td><td>Scan</td><td>text</td><td>The ID of the scan.</td></tr><tr><td><code>choice</code></td><td>Choice</td><td>text</td><td>The ID of another title in the choices of the scan.</td></tr><tr><td><code>fields</code></td><td>Fields</td><td>text</td><td>For an item that was read again: the fields to change. With no field, the item stays as it is.</td></tr><tr><td><code>seen</code></td><td>Seen values</td><td>text</td><td>The value &quot;seen&quot; of the scan. If the values changed after that, the call gives an error.</td></tr></tbody></table>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="home_keeper_mediadelete_scan"><code>home_keeper_media.delete_scan</code><a href="#home_keeper_mediadelete_scan" class="hash-link" aria-label="Direct link to home_keeper_mediadelete_scan" title="Direct link to home_keeper_mediadelete_scan" translate="no">​</a></h3>
+<p>Delete a scan with its photos. The photos of an item in the library stay.</p>
+<p><strong>Admin only</strong>.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>Field</th><th>Label</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>scan_id</code> (required)</td><td>Scan</td><td>text</td><td>The ID of the scan.</td></tr></tbody></table>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="home_keeper_mediaread_again"><code>home_keeper_media.read_again</code><a href="#home_keeper_mediaread_again" class="hash-link" aria-label="Direct link to home_keeper_mediaread_again" title="Direct link to home_keeper_mediaread_again" translate="no">​</a></h3>
+<p>Read the stored photos of items again. Nothing changes before you confirm each result.</p>
+<p><strong>Admin only</strong>.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>Field</th><th>Label</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>item_ids</code> (required)</td><td>Items</td><td>text</td><td>The IDs of the items.</td></tr><tr><td><code>on_phone</code></td><td>On this phone</td><td>boolean</td><td>Do not send the scan to an AI.</td></tr><tr><td><code>reader_id</code></td><td>Reader ID</td><td>text</td><td>The ID of the reader that the user saw. Another reader now gives an error, and nothing is sent.</td></tr></tbody></table>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="home_keeper_mediaset_scan_settings"><code>home_keeper_media.set_scan_settings</code><a href="#home_keeper_mediaset_scan_settings" class="hash-link" aria-label="Direct link to home_keeper_mediaset_scan_settings" title="Direct link to home_keeper_mediaset_scan_settings" translate="no">​</a></h3>
+<p>Choose who reads the scans.</p>
+<p><strong>Admin only</strong>.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>Field</th><th>Label</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>scan_with</code></td><td>Scan with</td><td>select (automatic, ai, phone)</td><td>&quot;Automatic&quot; uses the preferred AI of Home Assistant if there is one, or else the phone.</td></tr><tr><td><code>ai_entity_id</code></td><td>AI</td><td>entity</td><td>The AI for &quot;Scan with&quot; set to AI. Empty is the preferred AI of Home Assistant.</td></tr></tbody></table>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="home_keeper_mediadelete_scan_photos"><code>home_keeper_media.delete_scan_photos</code><a href="#home_keeper_mediadelete_scan_photos" class="hash-link" aria-label="Direct link to home_keeper_mediadelete_scan_photos" title="Direct link to home_keeper_mediadelete_scan_photos" translate="no">​</a></h3>
+<p>Delete the stored scan photos of all items. The items stay.</p>
+<p><strong>Admin only</strong>.</p>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="home_keeper_medialist_scans"><code>home_keeper_media.list_scans</code><a href="#home_keeper_medialist_scans" class="hash-link" aria-label="Direct link to home_keeper_medialist_scans" title="Direct link to home_keeper_medialist_scans" translate="no">​</a></h3>
+<p>List the scans that are not confirmed, and who reads the next scan.</p>
+<p><strong>Admin only</strong>. Ask for the reply, because the service changes nothing.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="home_keeper_medialist_items"><code>home_keeper_media.list_items</code><a href="#home_keeper_medialist_items" class="hash-link" aria-label="Direct link to home_keeper_medialist_items" title="Direct link to home_keeper_medialist_items" translate="no">​</a></h3>
 <p>Return the items that match the filters.</p>
 <p><strong>All users</strong>. Ask for the reply, because the service changes nothing.</p>
@@ -1581,7 +1938,55 @@ descriptions are the text that Home Assistant shows in its dialogs. To start, re
 
 
 
-<table><thead><tr><th>Command</th><th>Who</th></tr></thead><tbody><tr><td><code>home_keeper_media/add_room</code></td><td>Admin only</td></tr><tr><td><code>home_keeper_media/update_room</code></td><td>Admin only</td></tr><tr><td><code>home_keeper_media/delete_room</code></td><td>Admin only</td></tr><tr><td><code>home_keeper_media/add_bookcase</code></td><td>Admin only</td></tr><tr><td><code>home_keeper_media/update_bookcase</code></td><td>Admin only</td></tr><tr><td><code>home_keeper_media/delete_bookcase</code></td><td>Admin only</td></tr><tr><td><code>home_keeper_media/add_shelf</code></td><td>Admin only</td></tr><tr><td><code>home_keeper_media/update_shelf</code></td><td>Admin only</td></tr><tr><td><code>home_keeper_media/delete_shelf</code></td><td>Admin only</td></tr><tr><td><code>home_keeper_media/add_item</code></td><td>Admin only</td></tr><tr><td><code>home_keeper_media/update_item</code></td><td>Admin only</td></tr><tr><td><code>home_keeper_media/delete_item</code></td><td>Admin only</td></tr><tr><td><code>home_keeper_media/add_copy</code></td><td>Admin only</td></tr><tr><td><code>home_keeper_media/update_copy</code></td><td>Admin only</td></tr><tr><td><code>home_keeper_media/move_copy</code></td><td>Admin only</td></tr><tr><td><code>home_keeper_media/delete_copy</code></td><td>Admin only</td></tr><tr><td><code>home_keeper_media/lend_copy</code></td><td>Admin only</td></tr><tr><td><code>home_keeper_media/borrow_item</code></td><td>Admin only</td></tr><tr><td><code>home_keeper_media/return_loan</code></td><td>Admin only</td></tr><tr><td><code>home_keeper_media/update_loan</code></td><td>Admin only</td></tr><tr><td><code>home_keeper_media/delete_loan</code></td><td>Admin only</td></tr><tr><td><code>home_keeper_media/add_to_wishlist</code></td><td>Admin only</td></tr><tr><td><code>home_keeper_media/remove_from_wishlist</code></td><td>Admin only</td></tr><tr><td><code>home_keeper_media/set_status</code></td><td>All users</td></tr><tr><td><code>home_keeper_media/clear_status</code></td><td>All users</td></tr><tr><td><code>home_keeper_media/set_person_settings</code></td><td>All users</td></tr><tr><td><code>home_keeper_media/lookup</code></td><td>Admin only</td></tr><tr><td><code>home_keeper_media/refresh_item</code></td><td>Admin only</td></tr><tr><td><code>home_keeper_media/unlink_item</code></td><td>Admin only</td></tr><tr><td><code>home_keeper_media/remove_poster</code></td><td>Admin only</td></tr><tr><td><code>home_keeper_media/export_data</code></td><td>Admin only</td></tr><tr><td><code>home_keeper_media/import_data</code></td><td>Admin only</td></tr><tr><td><code>home_keeper_media/list_items</code></td><td>All users</td></tr><tr><td><code>home_keeper_media/get_item</code></td><td>All users</td></tr><tr><td><code>home_keeper_media/list_places</code></td><td>All users</td></tr><tr><td><code>home_keeper_media/list_loans</code></td><td>All users</td></tr><tr><td><code>home_keeper_media/list_people</code></td><td>All users</td></tr><tr><td><code>home_keeper_media/get_state</code></td><td>All users</td></tr><tr><td><code>home_keeper_media/subscribe</code></td><td>All users</td></tr><tr><td><code>home_keeper_media/list_todo_entities</code></td><td>Admin only</td></tr></tbody></table>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>Command</th><th>Who</th></tr></thead><tbody><tr><td><code>home_keeper_media/add_room</code></td><td>Admin only</td></tr><tr><td><code>home_keeper_media/update_room</code></td><td>Admin only</td></tr><tr><td><code>home_keeper_media/delete_room</code></td><td>Admin only</td></tr><tr><td><code>home_keeper_media/add_bookcase</code></td><td>Admin only</td></tr><tr><td><code>home_keeper_media/update_bookcase</code></td><td>Admin only</td></tr><tr><td><code>home_keeper_media/delete_bookcase</code></td><td>Admin only</td></tr><tr><td><code>home_keeper_media/add_shelf</code></td><td>Admin only</td></tr><tr><td><code>home_keeper_media/update_shelf</code></td><td>Admin only</td></tr><tr><td><code>home_keeper_media/delete_shelf</code></td><td>Admin only</td></tr><tr><td><code>home_keeper_media/add_item</code></td><td>Admin only</td></tr><tr><td><code>home_keeper_media/update_item</code></td><td>Admin only</td></tr><tr><td><code>home_keeper_media/delete_item</code></td><td>Admin only</td></tr><tr><td><code>home_keeper_media/add_copy</code></td><td>Admin only</td></tr><tr><td><code>home_keeper_media/update_copy</code></td><td>Admin only</td></tr><tr><td><code>home_keeper_media/move_copy</code></td><td>Admin only</td></tr><tr><td><code>home_keeper_media/delete_copy</code></td><td>Admin only</td></tr><tr><td><code>home_keeper_media/lend_copy</code></td><td>Admin only</td></tr><tr><td><code>home_keeper_media/borrow_item</code></td><td>Admin only</td></tr><tr><td><code>home_keeper_media/return_loan</code></td><td>Admin only</td></tr><tr><td><code>home_keeper_media/update_loan</code></td><td>Admin only</td></tr><tr><td><code>home_keeper_media/delete_loan</code></td><td>Admin only</td></tr><tr><td><code>home_keeper_media/add_to_wishlist</code></td><td>Admin only</td></tr><tr><td><code>home_keeper_media/remove_from_wishlist</code></td><td>Admin only</td></tr><tr><td><code>home_keeper_media/set_status</code></td><td>All users</td></tr><tr><td><code>home_keeper_media/clear_status</code></td><td>All users</td></tr><tr><td><code>home_keeper_media/set_person_settings</code></td><td>All users</td></tr><tr><td><code>home_keeper_media/lookup</code></td><td>Admin only</td></tr><tr><td><code>home_keeper_media/refresh_item</code></td><td>Admin only</td></tr><tr><td><code>home_keeper_media/unlink_item</code></td><td>Admin only</td></tr><tr><td><code>home_keeper_media/remove_poster</code></td><td>Admin only</td></tr><tr><td><code>home_keeper_media/export_data</code></td><td>Admin only</td></tr><tr><td><code>home_keeper_media/import_data</code></td><td>Admin only</td></tr><tr><td><code>home_keeper_media/add_scan</code></td><td>Admin only</td></tr><tr><td><code>home_keeper_media/add_scan_photo</code></td><td>Admin only</td></tr><tr><td><code>home_keeper_media/update_scan</code></td><td>Admin only</td></tr><tr><td><code>home_keeper_media/read_scan</code></td><td>Admin only</td></tr><tr><td><code>home_keeper_media/stop_scan</code></td><td>Admin only</td></tr><tr><td><code>home_keeper_media/confirm_scan</code></td><td>Admin only</td></tr><tr><td><code>home_keeper_media/delete_scan</code></td><td>Admin only</td></tr><tr><td><code>home_keeper_media/read_again</code></td><td>Admin only</td></tr><tr><td><code>home_keeper_media/set_scan_settings</code></td><td>Admin only</td></tr><tr><td><code>home_keeper_media/delete_scan_photos</code></td><td>Admin only</td></tr><tr><td><code>home_keeper_media/list_scans</code></td><td>Admin only</td></tr><tr><td><code>home_keeper_media/list_items</code></td><td>All users</td></tr><tr><td><code>home_keeper_media/get_item</code></td><td>All users</td></tr><tr><td><code>home_keeper_media/list_places</code></td><td>All users</td></tr><tr><td><code>home_keeper_media/list_loans</code></td><td>All users</td></tr><tr><td><code>home_keeper_media/list_people</code></td><td>All users</td></tr><tr><td><code>home_keeper_media/get_state</code></td><td>All users</td></tr><tr><td><code>home_keeper_media/subscribe</code></td><td>All users</td></tr><tr><td><code>home_keeper_media/list_todo_entities</code></td><td>Admin only</td></tr><tr><td><code>home_keeper_media/get_scan_settings</code></td><td>Admin only</td></tr></tbody></table>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="events">Events<a href="#events" class="hash-link" aria-label="Direct link to Events" title="Direct link to Events" translate="no">​</a></h2>
 <p><a class="" href="/ha-home-keeper-media/pr-preview/pr-5/developer/events">Events</a> says when each event fires.</p>
 
@@ -1705,7 +2110,15 @@ descriptions are the text that Home Assistant shows in its dialogs. To start, re
 
 
 
-<table><thead><tr><th>Event</th><th>Data</th></tr></thead><tbody><tr><td><code>home_keeper_media_room_added</code></td><td><code>id</code></td></tr><tr><td><code>home_keeper_media_room_updated</code></td><td><code>id</code>, <code>changed</code></td></tr><tr><td><code>home_keeper_media_room_removed</code></td><td><code>id</code></td></tr><tr><td><code>home_keeper_media_bookcase_added</code></td><td><code>id</code></td></tr><tr><td><code>home_keeper_media_bookcase_updated</code></td><td><code>id</code>, <code>changed</code></td></tr><tr><td><code>home_keeper_media_bookcase_removed</code></td><td><code>id</code></td></tr><tr><td><code>home_keeper_media_shelf_added</code></td><td><code>id</code></td></tr><tr><td><code>home_keeper_media_shelf_updated</code></td><td><code>id</code>, <code>changed</code></td></tr><tr><td><code>home_keeper_media_shelf_removed</code></td><td><code>id</code></td></tr><tr><td><code>home_keeper_media_places_owner_changed</code></td><td><code>shared</code></td></tr><tr><td><code>home_keeper_media_item_added</code></td><td><code>id</code>, <code>kind</code></td></tr><tr><td><code>home_keeper_media_item_updated</code></td><td><code>id</code>, <code>kind</code>, <code>changed</code></td></tr><tr><td><code>home_keeper_media_item_removed</code></td><td><code>id</code>, <code>kind</code></td></tr><tr><td><code>home_keeper_media_copy_added</code></td><td><code>id</code>, <code>item_id</code></td></tr><tr><td><code>home_keeper_media_copy_moved</code></td><td><code>id</code>, <code>item_id</code></td></tr><tr><td><code>home_keeper_media_copy_updated</code></td><td><code>id</code>, <code>item_id</code>, <code>changed</code></td></tr><tr><td><code>home_keeper_media_copy_removed</code></td><td><code>id</code>, <code>item_id</code></td></tr><tr><td><code>home_keeper_media_loan_started</code></td><td><code>id</code>, <code>item_id</code>, <code>copy_id</code>, <code>direction</code></td></tr><tr><td><code>home_keeper_media_loan_updated</code></td><td><code>id</code>, <code>item_id</code>, <code>copy_id</code>, <code>direction</code>, <code>changed</code></td></tr><tr><td><code>home_keeper_media_loan_returned</code></td><td><code>id</code>, <code>item_id</code>, <code>copy_id</code>, <code>direction</code></td></tr><tr><td><code>home_keeper_media_loan_removed</code></td><td><code>id</code>, <code>item_id</code>, <code>copy_id</code>, <code>direction</code></td></tr><tr><td><code>home_keeper_media_status_changed</code></td><td><code>item_id</code>, <code>person_id</code>, <code>changed</code></td></tr><tr><td><code>home_keeper_media_wishlist_added</code></td><td><code>item_id</code>, <code>person_id</code></td></tr><tr><td><code>home_keeper_media_wishlist_updated</code></td><td><code>item_id</code>, <code>person_id</code>, <code>changed</code></td></tr><tr><td><code>home_keeper_media_wishlist_removed</code></td><td><code>item_id</code>, <code>person_id</code></td></tr><tr><td><code>home_keeper_media_person_settings_updated</code></td><td><code>person_id</code>, <code>changed</code></td></tr><tr><td><code>home_keeper_media_lookup_data_removed</code></td><td><code>items</code></td></tr><tr><td><code>home_keeper_media_data_imported</code></td><td><code>created</code>, <code>updated</code>, <code>problems</code></td></tr></tbody></table>
+
+
+
+
+
+
+
+
+<table><thead><tr><th>Event</th><th>Data</th></tr></thead><tbody><tr><td><code>home_keeper_media_room_added</code></td><td><code>id</code></td></tr><tr><td><code>home_keeper_media_room_updated</code></td><td><code>id</code>, <code>changed</code></td></tr><tr><td><code>home_keeper_media_room_removed</code></td><td><code>id</code></td></tr><tr><td><code>home_keeper_media_bookcase_added</code></td><td><code>id</code></td></tr><tr><td><code>home_keeper_media_bookcase_updated</code></td><td><code>id</code>, <code>changed</code></td></tr><tr><td><code>home_keeper_media_bookcase_removed</code></td><td><code>id</code></td></tr><tr><td><code>home_keeper_media_shelf_added</code></td><td><code>id</code></td></tr><tr><td><code>home_keeper_media_shelf_updated</code></td><td><code>id</code>, <code>changed</code></td></tr><tr><td><code>home_keeper_media_shelf_removed</code></td><td><code>id</code></td></tr><tr><td><code>home_keeper_media_places_owner_changed</code></td><td><code>shared</code></td></tr><tr><td><code>home_keeper_media_item_added</code></td><td><code>id</code>, <code>kind</code></td></tr><tr><td><code>home_keeper_media_item_updated</code></td><td><code>id</code>, <code>kind</code>, <code>changed</code></td></tr><tr><td><code>home_keeper_media_item_removed</code></td><td><code>id</code>, <code>kind</code></td></tr><tr><td><code>home_keeper_media_copy_added</code></td><td><code>id</code>, <code>item_id</code></td></tr><tr><td><code>home_keeper_media_copy_moved</code></td><td><code>id</code>, <code>item_id</code></td></tr><tr><td><code>home_keeper_media_copy_updated</code></td><td><code>id</code>, <code>item_id</code>, <code>changed</code></td></tr><tr><td><code>home_keeper_media_copy_removed</code></td><td><code>id</code>, <code>item_id</code></td></tr><tr><td><code>home_keeper_media_loan_started</code></td><td><code>id</code>, <code>item_id</code>, <code>copy_id</code>, <code>direction</code></td></tr><tr><td><code>home_keeper_media_loan_updated</code></td><td><code>id</code>, <code>item_id</code>, <code>copy_id</code>, <code>direction</code>, <code>changed</code></td></tr><tr><td><code>home_keeper_media_loan_returned</code></td><td><code>id</code>, <code>item_id</code>, <code>copy_id</code>, <code>direction</code></td></tr><tr><td><code>home_keeper_media_loan_removed</code></td><td><code>id</code>, <code>item_id</code>, <code>copy_id</code>, <code>direction</code></td></tr><tr><td><code>home_keeper_media_status_changed</code></td><td><code>item_id</code>, <code>person_id</code>, <code>changed</code></td></tr><tr><td><code>home_keeper_media_wishlist_added</code></td><td><code>item_id</code>, <code>person_id</code></td></tr><tr><td><code>home_keeper_media_wishlist_updated</code></td><td><code>item_id</code>, <code>person_id</code>, <code>changed</code></td></tr><tr><td><code>home_keeper_media_wishlist_removed</code></td><td><code>item_id</code>, <code>person_id</code></td></tr><tr><td><code>home_keeper_media_person_settings_updated</code></td><td><code>person_id</code>, <code>changed</code></td></tr><tr><td><code>home_keeper_media_lookup_data_removed</code></td><td><code>items</code></td></tr><tr><td><code>home_keeper_media_data_imported</code></td><td><code>created</code>, <code>updated</code>, <code>problems</code></td></tr><tr><td><code>home_keeper_media_scan_photos_removed</code></td><td><code>items</code></td></tr><tr><td><code>home_keeper_media_scan_reading_finished</code></td><td><code>id</code>, <code>item_id</code>, <code>state</code></td></tr></tbody></table>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="errors">Errors<a href="#errors" class="hash-link" aria-label="Direct link to Errors" title="Direct link to Errors" translate="no">​</a></h2>
 <p>The key of an error stays the same in each language.</p>
 
@@ -1945,6 +2358,38 @@ descriptions are the text that Home Assistant shows in its dialogs. To start, re
 
 
 
-<table><thead><tr><th>Key</th><th>Message</th></tr></thead><tbody><tr><td><code>bookcase_not_empty</code></td><td>The bookcase has {count} shelves. Use force to delete them too.</td></tr><tr><td><code>bookcase_not_found</code></td><td>No bookcase has the ID {id}.</td></tr><tr><td><code>copy_already_lent</code></td><td>The copy is lent out. Return the loan first.</td></tr><tr><td><code>copy_not_found</code></td><td>No copy has the ID {id}.</td></tr><tr><td><code>digital_no_loan</code></td><td>Only a physical copy can be lent out.</td></tr><tr><td><code>digital_no_shelf</code></td><td>Only a physical copy can be on a shelf. Change the format or remove the shelf.</td></tr><tr><td><code>document_damaged</code></td><td>The stored data has damage in {section}. The file stays as it is. Restore it from a backup, then reload Home Keeper Media.</td></tr><tr><td><code>document_missing</code></td><td>The file with the stored data is gone: {file}. Restore it from a backup, then reload Home Keeper Media. To start empty, remove Home Keeper Media and add it again.</td></tr><tr><td><code>document_newer</code></td><td>The stored data has format {format}. This version reads format {known} or lower. Update Home Keeper Media.</td></tr><tr><td><code>document_unknown_kind</code></td><td>The stored data has an item of the kind &quot;{kind}&quot;. This version knows: {kinds}. Update Home Keeper Media.</td></tr><tr><td><code>due_before_start</code></td><td>The due date is before the start date.</td></tr><tr><td><code>field_required</code></td><td>{field} is required.</td></tr><tr><td><code>field_too_long</code></td><td>{field} is too long. The maximum is {max}.</td></tr><tr><td><code>import_damaged</code></td><td>The document has damage in {section}.</td></tr><tr><td><code>import_double</code></td><td>The document has the record {id} more than 1 time.</td></tr><tr><td><code>import_newer</code></td><td>The document has format {format}. This version reads format {known} or lower.</td></tr><tr><td><code>import_no_record</code></td><td>{field} {id} is not in the document.</td></tr><tr><td><code>import_other_item</code></td><td>The record {id} belongs to another item.</td></tr><tr><td><code>import_share_kept</code></td><td>{id} does not share their status. The import keeps that setting.</td></tr><tr><td><code>invalid_barcode</code></td><td>The barcode is not valid. Check each digit.</td></tr><tr><td><code>invalid_choice</code></td><td>{field} must be one of: {options}.</td></tr><tr><td><code>invalid_date</code></td><td>{field} must be a date in the form YYYY-MM-DD.</td></tr><tr><td><code>invalid_field</code></td><td>The value of {field} is not valid.</td></tr><tr><td><code>item_not_found</code></td><td>No item has the ID {id}.</td></tr><tr><td><code>library_slow</code></td><td>Home Keeper Library did not answer in time. The change can still come. Look at the rooms and shelves before you try again.</td></tr><tr><td><code>loan_already_returned</code></td><td>The loan is already returned.</td></tr><tr><td><code>loan_not_found</code></td><td>No loan has the ID {id}.</td></tr><tr><td><code>lookup_bad_reply</code></td><td>TMDB gives an answer that cannot be used. Try again later.</td></tr><tr><td><code>lookup_busy</code></td><td>TMDB gets too many requests now. Try again in some minutes.</td></tr><tr><td><code>lookup_changed</code></td><td>The link of the item changed during the search. Try again.</td></tr><tr><td><code>lookup_kind</code></td><td>There is no title search for the kind &quot;{kind}&quot;.</td></tr><tr><td><code>lookup_no_barcode</code></td><td>{source} cannot search for a barcode. Search for the title.</td></tr><tr><td><code>lookup_no_key</code></td><td>The title search needs a token of TMDB. Reconfigure Home Keeper Media to add one.</td></tr><tr><td><code>lookup_no_link</code></td><td>The item has no link. Select a record first.</td></tr><tr><td><code>lookup_not_found</code></td><td>{source} has no record with the ID {id}.</td></tr><tr><td><code>lookup_offline</code></td><td>TMDB gives no answer now. Try again later.</td></tr><tr><td><code>lookup_refused</code></td><td>TMDB refuses the token. Reconfigure Home Keeper Media to enter a new one.</td></tr><tr><td><code>no_person</code></td><td>No person is linked to this user. Give a person, or link a person to the user.</td></tr><tr><td><code>not_loaded</code></td><td>Home Keeper Media is not loaded.</td></tr><tr><td><code>not_on_wishlist</code></td><td>The item is not on a wishlist.</td></tr><tr><td><code>out_of_range</code></td><td>{field} must be from {low} to {high}.</td></tr><tr><td><code>person_not_found</code></td><td>No person has the ID {id}.</td></tr><tr><td><code>photo_not_found</code></td><td>No photo has the ID {id}.</td></tr><tr><td><code>places_shared</code></td><td>Home Keeper Library keeps the rooms and shelves. Try again after it starts.</td></tr><tr><td><code>poster_too_large</code></td><td>The picture is too large. The maximum is {mb} MB.</td></tr><tr><td><code>poster_unreadable</code></td><td>Home Keeper Media cannot read this picture. Use a JPEG, PNG or WebP file.</td></tr><tr><td><code>returned_before_start</code></td><td>The return date is before the start date.</td></tr><tr><td><code>room_not_empty</code></td><td>The room has {count} bookcases. Use force to delete them too.</td></tr><tr><td><code>room_not_found</code></td><td>No room has the ID {id}.</td></tr><tr><td><code>save_failed</code></td><td>The change was not saved. Look at the log of Home Assistant.</td></tr><tr><td><code>shelf_not_empty</code></td><td>The shelf has {count} copies. Use force to move them to no shelf.</td></tr><tr><td><code>shelf_not_found</code></td><td>No shelf has the ID {id}.</td></tr><tr><td><code>status_not_found</code></td><td>The person has no status for this item.</td></tr><tr><td><code>todo_entity_not_found</code></td><td>{entity_id} is not a to-do list of another integration.</td></tr><tr><td><code>todo_not_allowed</code></td><td>Only {person} or an admin user can change this to-do list.</td></tr><tr><td><code>unknown_field</code></td><td>There is no field {field}.</td></tr><tr><td><code>unknown_kind</code></td><td>The kind &quot;{kind}&quot; is unknown. Use one of: {kinds}.</td></tr></tbody></table></div><footer class="theme-doc-footer docusaurus-mt-lg"><div class="row margin-top--sm theme-doc-footer-edit-meta-row"><div class="col noPrint_WFHX"><a href="https://github.com/prestomation/ha-home-keeper-media/tree/main/website/developer/api.md" target="_blank" rel="noopener noreferrer" class="theme-edit-this-page"><svg fill="currentColor" height="20" width="20" viewBox="0 0 40 40" class="iconEdit_Z9Sw" aria-hidden="true"><g><path d="m34.5 11.7l-3 3.1-6.3-6.3 3.1-3q0.5-0.5 1.2-0.5t1.1 0.5l3.9 3.9q0.5 0.4 0.5 1.1t-0.5 1.2z m-29.5 17.1l18.4-18.5 6.3 6.3-18.4 18.4h-6.3v-6.2z"></path></g></svg>Edit this page</a></div><div class="col lastUpdated_JAkA"></div></div></footer></article><nav class="docusaurus-mt-lg pagination-nav" aria-label="Docs pages"><a class="pagination-nav__link pagination-nav__link--prev" href="/ha-home-keeper-media/pr-preview/pr-5/developer/integrating"><div class="pagination-nav__sublabel">Previous</div><div class="pagination-nav__label">Integrating</div></a><a class="pagination-nav__link pagination-nav__link--next" href="/ha-home-keeper-media/pr-preview/pr-5/developer/events"><div class="pagination-nav__sublabel">Next</div><div class="pagination-nav__label">Events</div></a></nav></div></div><div class="col col--3"><div class="tableOfContents_bqdL thin-scrollbar theme-doc-toc-desktop"><ul class="table-of-contents table-of-contents__left-border"><li><a href="#services" class="table-of-contents__link toc-highlight">Services</a><ul><li><a href="#home_keeper_mediaadd_room" class="table-of-contents__link toc-highlight"><code>home_keeper_media.add_room</code></a></li><li><a href="#home_keeper_mediaupdate_room" class="table-of-contents__link toc-highlight"><code>home_keeper_media.update_room</code></a></li><li><a href="#home_keeper_mediadelete_room" class="table-of-contents__link toc-highlight"><code>home_keeper_media.delete_room</code></a></li><li><a href="#home_keeper_mediaadd_bookcase" class="table-of-contents__link toc-highlight"><code>home_keeper_media.add_bookcase</code></a></li><li><a href="#home_keeper_mediaupdate_bookcase" class="table-of-contents__link toc-highlight"><code>home_keeper_media.update_bookcase</code></a></li><li><a href="#home_keeper_mediadelete_bookcase" class="table-of-contents__link toc-highlight"><code>home_keeper_media.delete_bookcase</code></a></li><li><a href="#home_keeper_mediaadd_shelf" class="table-of-contents__link toc-highlight"><code>home_keeper_media.add_shelf</code></a></li><li><a href="#home_keeper_mediaupdate_shelf" class="table-of-contents__link toc-highlight"><code>home_keeper_media.update_shelf</code></a></li><li><a href="#home_keeper_mediadelete_shelf" class="table-of-contents__link toc-highlight"><code>home_keeper_media.delete_shelf</code></a></li><li><a href="#home_keeper_mediaadd_item" class="table-of-contents__link toc-highlight"><code>home_keeper_media.add_item</code></a></li><li><a href="#home_keeper_mediaupdate_item" class="table-of-contents__link toc-highlight"><code>home_keeper_media.update_item</code></a></li><li><a href="#home_keeper_mediadelete_item" class="table-of-contents__link toc-highlight"><code>home_keeper_media.delete_item</code></a></li><li><a href="#home_keeper_mediaadd_copy" class="table-of-contents__link toc-highlight"><code>home_keeper_media.add_copy</code></a></li><li><a href="#home_keeper_mediaupdate_copy" class="table-of-contents__link toc-highlight"><code>home_keeper_media.update_copy</code></a></li><li><a href="#home_keeper_mediamove_copy" class="table-of-contents__link toc-highlight"><code>home_keeper_media.move_copy</code></a></li><li><a href="#home_keeper_mediadelete_copy" class="table-of-contents__link toc-highlight"><code>home_keeper_media.delete_copy</code></a></li><li><a href="#home_keeper_medialend_copy" class="table-of-contents__link toc-highlight"><code>home_keeper_media.lend_copy</code></a></li><li><a href="#home_keeper_mediaborrow_item" class="table-of-contents__link toc-highlight"><code>home_keeper_media.borrow_item</code></a></li><li><a href="#home_keeper_mediareturn_loan" class="table-of-contents__link toc-highlight"><code>home_keeper_media.return_loan</code></a></li><li><a href="#home_keeper_mediaupdate_loan" class="table-of-contents__link toc-highlight"><code>home_keeper_media.update_loan</code></a></li><li><a href="#home_keeper_mediadelete_loan" class="table-of-contents__link toc-highlight"><code>home_keeper_media.delete_loan</code></a></li><li><a href="#home_keeper_mediaadd_to_wishlist" class="table-of-contents__link toc-highlight"><code>home_keeper_media.add_to_wishlist</code></a></li><li><a href="#home_keeper_mediaremove_from_wishlist" class="table-of-contents__link toc-highlight"><code>home_keeper_media.remove_from_wishlist</code></a></li><li><a href="#home_keeper_mediaset_status" class="table-of-contents__link toc-highlight"><code>home_keeper_media.set_status</code></a></li><li><a href="#home_keeper_mediaclear_status" class="table-of-contents__link toc-highlight"><code>home_keeper_media.clear_status</code></a></li><li><a href="#home_keeper_mediaset_person_settings" class="table-of-contents__link toc-highlight"><code>home_keeper_media.set_person_settings</code></a></li><li><a href="#home_keeper_medialookup" class="table-of-contents__link toc-highlight"><code>home_keeper_media.lookup</code></a></li><li><a href="#home_keeper_mediarefresh_item" class="table-of-contents__link toc-highlight"><code>home_keeper_media.refresh_item</code></a></li><li><a href="#home_keeper_mediaunlink_item" class="table-of-contents__link toc-highlight"><code>home_keeper_media.unlink_item</code></a></li><li><a href="#home_keeper_mediaremove_poster" class="table-of-contents__link toc-highlight"><code>home_keeper_media.remove_poster</code></a></li><li><a href="#home_keeper_mediaexport_data" class="table-of-contents__link toc-highlight"><code>home_keeper_media.export_data</code></a></li><li><a href="#home_keeper_mediaimport_data" class="table-of-contents__link toc-highlight"><code>home_keeper_media.import_data</code></a></li><li><a href="#home_keeper_medialist_items" class="table-of-contents__link toc-highlight"><code>home_keeper_media.list_items</code></a></li><li><a href="#home_keeper_mediaget_item" class="table-of-contents__link toc-highlight"><code>home_keeper_media.get_item</code></a></li><li><a href="#home_keeper_medialist_places" class="table-of-contents__link toc-highlight"><code>home_keeper_media.list_places</code></a></li><li><a href="#home_keeper_medialist_loans" class="table-of-contents__link toc-highlight"><code>home_keeper_media.list_loans</code></a></li><li><a href="#home_keeper_medialist_people" class="table-of-contents__link toc-highlight"><code>home_keeper_media.list_people</code></a></li></ul></li><li><a href="#websocket-commands" class="table-of-contents__link toc-highlight">Websocket commands</a></li><li><a href="#events" class="table-of-contents__link toc-highlight">Events</a></li><li><a href="#errors" class="table-of-contents__link toc-highlight">Errors</a></li></ul></div></div></div></div></main></div></div></div><footer class="theme-layout-footer footer footer--dark"><div class="container container-fluid"><div class="row footer__links"><div class="theme-layout-footer-column col footer__col"><div class="footer__title">Docs</div><ul class="footer__items clean-list"><li class="footer__item"><a class="footer__link-item" href="/ha-home-keeper-media/pr-preview/pr-5/docs/intro">User Guide</a></li><li class="footer__item"><a class="footer__link-item" href="/ha-home-keeper-media/pr-preview/pr-5/developer/integrating">Developer Guide</a></li></ul></div><div class="theme-layout-footer-column col footer__col"><div class="footer__title">Community</div><ul class="footer__items clean-list"><li class="footer__item"><a href="https://www.home-assistant.io/" target="_blank" rel="noopener noreferrer" class="footer__link-item">Home Assistant<svg width="13.5" height="13.5" aria-label="(opens in new tab)" class="iconExternalLink_nPIU"><use href="#theme-svg-external-link"></use></svg></a></li><li class="footer__item"><a href="https://hacs.xyz/" target="_blank" rel="noopener noreferrer" class="footer__link-item">HACS<svg width="13.5" height="13.5" aria-label="(opens in new tab)" class="iconExternalLink_nPIU"><use href="#theme-svg-external-link"></use></svg></a></li></ul></div><div class="theme-layout-footer-column col footer__col"><div class="footer__title">More</div><ul class="footer__items clean-list"><li class="footer__item"><a href="https://github.com/prestomation/ha-home-keeper-media" target="_blank" rel="noopener noreferrer" class="footer__link-item">GitHub<svg width="13.5" height="13.5" aria-label="(opens in new tab)" class="iconExternalLink_nPIU"><use href="#theme-svg-external-link"></use></svg></a></li><li class="footer__item"><a href="https://github.com/prestomation/ha-home-keeper-media/issues" target="_blank" rel="noopener noreferrer" class="footer__link-item">Issues<svg width="13.5" height="13.5" aria-label="(opens in new tab)" class="iconExternalLink_nPIU"><use href="#theme-svg-external-link"></use></svg></a></li></ul></div></div><div class="footer__bottom text--center"><div class="footer__copyright">Home Keeper Media, a community Home Assistant integration. Built with Docusaurus.</div></div></div></footer></div>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>Key</th><th>Message</th></tr></thead><tbody><tr><td><code>ai_entity_not_found</code></td><td>{entity_id} is not an AI entity of Home Assistant.</td></tr><tr><td><code>bookcase_not_empty</code></td><td>The bookcase has {count} shelves. Use force to delete them too.</td></tr><tr><td><code>bookcase_not_found</code></td><td>No bookcase has the ID {id}.</td></tr><tr><td><code>copy_already_lent</code></td><td>The copy is lent out. Return the loan first.</td></tr><tr><td><code>copy_not_found</code></td><td>No copy has the ID {id}.</td></tr><tr><td><code>digital_no_loan</code></td><td>Only a physical copy can be lent out.</td></tr><tr><td><code>digital_no_shelf</code></td><td>Only a physical copy can be on a shelf. Change the format or remove the shelf.</td></tr><tr><td><code>document_damaged</code></td><td>The stored data has damage in {section}. The file stays as it is. Restore it from a backup, then reload Home Keeper Media.</td></tr><tr><td><code>document_missing</code></td><td>The file with the stored data is gone: {file}. Restore it from a backup, then reload Home Keeper Media. To start empty, remove Home Keeper Media and add it again.</td></tr><tr><td><code>document_newer</code></td><td>The stored data has format {format}. This version reads format {known} or lower. Update Home Keeper Media.</td></tr><tr><td><code>document_unknown_kind</code></td><td>The stored data has an item of the kind &quot;{kind}&quot;. This version knows: {kinds}. Update Home Keeper Media.</td></tr><tr><td><code>due_before_start</code></td><td>The due date is before the start date.</td></tr><tr><td><code>field_required</code></td><td>{field} is required.</td></tr><tr><td><code>field_too_long</code></td><td>{field} is too long. The maximum is {max}.</td></tr><tr><td><code>import_damaged</code></td><td>The document has damage in {section}.</td></tr><tr><td><code>import_double</code></td><td>The document has the record {id} more than 1 time.</td></tr><tr><td><code>import_newer</code></td><td>The document has format {format}. This version reads format {known} or lower.</td></tr><tr><td><code>import_no_record</code></td><td>{field} {id} is not in the document.</td></tr><tr><td><code>import_other_item</code></td><td>The record {id} belongs to another item.</td></tr><tr><td><code>import_share_kept</code></td><td>{id} does not share their status. The import keeps that setting.</td></tr><tr><td><code>invalid_barcode</code></td><td>The barcode is not valid. Check each digit.</td></tr><tr><td><code>invalid_choice</code></td><td>{field} must be one of: {options}.</td></tr><tr><td><code>invalid_date</code></td><td>{field} must be a date in the form YYYY-MM-DD.</td></tr><tr><td><code>invalid_field</code></td><td>The value of {field} is not valid.</td></tr><tr><td><code>item_not_found</code></td><td>No item has the ID {id}.</td></tr><tr><td><code>library_slow</code></td><td>Home Keeper Library did not answer in time. The change can still come. Look at the rooms and shelves before you try again.</td></tr><tr><td><code>loan_already_returned</code></td><td>The loan is already returned.</td></tr><tr><td><code>loan_not_found</code></td><td>No loan has the ID {id}.</td></tr><tr><td><code>lookup_bad_reply</code></td><td>TMDB gives an answer that cannot be used. Try again later.</td></tr><tr><td><code>lookup_busy</code></td><td>TMDB gets too many requests now. Try again in some minutes.</td></tr><tr><td><code>lookup_changed</code></td><td>The link of the item changed during the search. Try again.</td></tr><tr><td><code>lookup_kind</code></td><td>There is no title search for the kind &quot;{kind}&quot;.</td></tr><tr><td><code>lookup_no_barcode</code></td><td>{source} cannot search for a barcode. Search for the title.</td></tr><tr><td><code>lookup_no_key</code></td><td>The title search needs a token of TMDB. Reconfigure Home Keeper Media to add one.</td></tr><tr><td><code>lookup_no_link</code></td><td>The item has no link. Select a record first.</td></tr><tr><td><code>lookup_not_found</code></td><td>{source} has no record with the ID {id}.</td></tr><tr><td><code>lookup_offline</code></td><td>TMDB gives no answer now. Try again later.</td></tr><tr><td><code>lookup_refused</code></td><td>TMDB refuses the token. Reconfigure Home Keeper Media to enter a new one.</td></tr><tr><td><code>no_person</code></td><td>No person is linked to this user. Give a person, or link a person to the user.</td></tr><tr><td><code>not_loaded</code></td><td>Home Keeper Media is not loaded.</td></tr><tr><td><code>not_on_wishlist</code></td><td>The item is not on a wishlist.</td></tr><tr><td><code>out_of_range</code></td><td>{field} must be from {low} to {high}.</td></tr><tr><td><code>person_not_found</code></td><td>No person has the ID {id}.</td></tr><tr><td><code>photo_not_found</code></td><td>No photo has the ID {id}.</td></tr><tr><td><code>places_shared</code></td><td>Home Keeper Library keeps the rooms and shelves. Try again after it starts.</td></tr><tr><td><code>poster_too_large</code></td><td>The picture is too large. The maximum is {mb} MB.</td></tr><tr><td><code>poster_unreadable</code></td><td>Home Keeper Media cannot read this picture. Use a JPEG, PNG or WebP file.</td></tr><tr><td><code>returned_before_start</code></td><td>The return date is before the start date.</td></tr><tr><td><code>room_not_empty</code></td><td>The room has {count} bookcases. Use force to delete them too.</td></tr><tr><td><code>room_not_found</code></td><td>No room has the ID {id}.</td></tr><tr><td><code>save_failed</code></td><td>The change was not saved. Look at the log of Home Assistant.</td></tr><tr><td><code>scan_already_added</code></td><td>The scan is already in the library.</td></tr><tr><td><code>scan_busy</code></td><td>The scan is already in progress.</td></tr><tr><td><code>scan_changed</code></td><td>The values changed in the meantime. Look at them again.</td></tr><tr><td><code>scan_exists</code></td><td>There is already a scan for this item.</td></tr><tr><td><code>scan_gone</code></td><td>The scan is not there any more.</td></tr><tr><td><code>scan_nothing_to_send</code></td><td>The AI cannot read this scan. Look at the scan settings and at the photos.</td></tr><tr><td><code>scan_reader_changed</code></td><td>The reader of the scans changed, so nothing was sent. Look at its name and try again.</td></tr><tr><td><code>shelf_not_empty</code></td><td>The shelf has {count} copies. Use force to move them to no shelf.</td></tr><tr><td><code>shelf_not_found</code></td><td>No shelf has the ID {id}.</td></tr><tr><td><code>status_not_found</code></td><td>The person has no status for this item.</td></tr><tr><td><code>todo_entity_not_found</code></td><td>{entity_id} is not a to-do list of another integration.</td></tr><tr><td><code>todo_not_allowed</code></td><td>Only {person} or an admin user can change this to-do list.</td></tr><tr><td><code>unknown_field</code></td><td>There is no field {field}.</td></tr><tr><td><code>unknown_kind</code></td><td>The kind &quot;{kind}&quot; is unknown. Use one of: {kinds}.</td></tr></tbody></table></div><footer class="theme-doc-footer docusaurus-mt-lg"><div class="row margin-top--sm theme-doc-footer-edit-meta-row"><div class="col noPrint_WFHX"><a href="https://github.com/prestomation/ha-home-keeper-media/tree/main/website/developer/api.md" target="_blank" rel="noopener noreferrer" class="theme-edit-this-page"><svg fill="currentColor" height="20" width="20" viewBox="0 0 40 40" class="iconEdit_Z9Sw" aria-hidden="true"><g><path d="m34.5 11.7l-3 3.1-6.3-6.3 3.1-3q0.5-0.5 1.2-0.5t1.1 0.5l3.9 3.9q0.5 0.4 0.5 1.1t-0.5 1.2z m-29.5 17.1l18.4-18.5 6.3 6.3-18.4 18.4h-6.3v-6.2z"></path></g></svg>Edit this page</a></div><div class="col lastUpdated_JAkA"></div></div></footer></article><nav class="docusaurus-mt-lg pagination-nav" aria-label="Docs pages"><a class="pagination-nav__link pagination-nav__link--prev" href="/ha-home-keeper-media/pr-preview/pr-5/developer/integrating"><div class="pagination-nav__sublabel">Previous</div><div class="pagination-nav__label">Integrating</div></a><a class="pagination-nav__link pagination-nav__link--next" href="/ha-home-keeper-media/pr-preview/pr-5/developer/events"><div class="pagination-nav__sublabel">Next</div><div class="pagination-nav__label">Events</div></a></nav></div></div><div class="col col--3"><div class="tableOfContents_bqdL thin-scrollbar theme-doc-toc-desktop"><ul class="table-of-contents table-of-contents__left-border"><li><a href="#services" class="table-of-contents__link toc-highlight">Services</a><ul><li><a href="#home_keeper_mediaadd_room" class="table-of-contents__link toc-highlight"><code>home_keeper_media.add_room</code></a></li><li><a href="#home_keeper_mediaupdate_room" class="table-of-contents__link toc-highlight"><code>home_keeper_media.update_room</code></a></li><li><a href="#home_keeper_mediadelete_room" class="table-of-contents__link toc-highlight"><code>home_keeper_media.delete_room</code></a></li><li><a href="#home_keeper_mediaadd_bookcase" class="table-of-contents__link toc-highlight"><code>home_keeper_media.add_bookcase</code></a></li><li><a href="#home_keeper_mediaupdate_bookcase" class="table-of-contents__link toc-highlight"><code>home_keeper_media.update_bookcase</code></a></li><li><a href="#home_keeper_mediadelete_bookcase" class="table-of-contents__link toc-highlight"><code>home_keeper_media.delete_bookcase</code></a></li><li><a href="#home_keeper_mediaadd_shelf" class="table-of-contents__link toc-highlight"><code>home_keeper_media.add_shelf</code></a></li><li><a href="#home_keeper_mediaupdate_shelf" class="table-of-contents__link toc-highlight"><code>home_keeper_media.update_shelf</code></a></li><li><a href="#home_keeper_mediadelete_shelf" class="table-of-contents__link toc-highlight"><code>home_keeper_media.delete_shelf</code></a></li><li><a href="#home_keeper_mediaadd_item" class="table-of-contents__link toc-highlight"><code>home_keeper_media.add_item</code></a></li><li><a href="#home_keeper_mediaupdate_item" class="table-of-contents__link toc-highlight"><code>home_keeper_media.update_item</code></a></li><li><a href="#home_keeper_mediadelete_item" class="table-of-contents__link toc-highlight"><code>home_keeper_media.delete_item</code></a></li><li><a href="#home_keeper_mediaadd_copy" class="table-of-contents__link toc-highlight"><code>home_keeper_media.add_copy</code></a></li><li><a href="#home_keeper_mediaupdate_copy" class="table-of-contents__link toc-highlight"><code>home_keeper_media.update_copy</code></a></li><li><a href="#home_keeper_mediamove_copy" class="table-of-contents__link toc-highlight"><code>home_keeper_media.move_copy</code></a></li><li><a href="#home_keeper_mediadelete_copy" class="table-of-contents__link toc-highlight"><code>home_keeper_media.delete_copy</code></a></li><li><a href="#home_keeper_medialend_copy" class="table-of-contents__link toc-highlight"><code>home_keeper_media.lend_copy</code></a></li><li><a href="#home_keeper_mediaborrow_item" class="table-of-contents__link toc-highlight"><code>home_keeper_media.borrow_item</code></a></li><li><a href="#home_keeper_mediareturn_loan" class="table-of-contents__link toc-highlight"><code>home_keeper_media.return_loan</code></a></li><li><a href="#home_keeper_mediaupdate_loan" class="table-of-contents__link toc-highlight"><code>home_keeper_media.update_loan</code></a></li><li><a href="#home_keeper_mediadelete_loan" class="table-of-contents__link toc-highlight"><code>home_keeper_media.delete_loan</code></a></li><li><a href="#home_keeper_mediaadd_to_wishlist" class="table-of-contents__link toc-highlight"><code>home_keeper_media.add_to_wishlist</code></a></li><li><a href="#home_keeper_mediaremove_from_wishlist" class="table-of-contents__link toc-highlight"><code>home_keeper_media.remove_from_wishlist</code></a></li><li><a href="#home_keeper_mediaset_status" class="table-of-contents__link toc-highlight"><code>home_keeper_media.set_status</code></a></li><li><a href="#home_keeper_mediaclear_status" class="table-of-contents__link toc-highlight"><code>home_keeper_media.clear_status</code></a></li><li><a href="#home_keeper_mediaset_person_settings" class="table-of-contents__link toc-highlight"><code>home_keeper_media.set_person_settings</code></a></li><li><a href="#home_keeper_medialookup" class="table-of-contents__link toc-highlight"><code>home_keeper_media.lookup</code></a></li><li><a href="#home_keeper_mediarefresh_item" class="table-of-contents__link toc-highlight"><code>home_keeper_media.refresh_item</code></a></li><li><a href="#home_keeper_mediaunlink_item" class="table-of-contents__link toc-highlight"><code>home_keeper_media.unlink_item</code></a></li><li><a href="#home_keeper_mediaremove_poster" class="table-of-contents__link toc-highlight"><code>home_keeper_media.remove_poster</code></a></li><li><a href="#home_keeper_mediaexport_data" class="table-of-contents__link toc-highlight"><code>home_keeper_media.export_data</code></a></li><li><a href="#home_keeper_mediaimport_data" class="table-of-contents__link toc-highlight"><code>home_keeper_media.import_data</code></a></li><li><a href="#home_keeper_mediaadd_scan" class="table-of-contents__link toc-highlight"><code>home_keeper_media.add_scan</code></a></li><li><a href="#home_keeper_mediaadd_scan_photo" class="table-of-contents__link toc-highlight"><code>home_keeper_media.add_scan_photo</code></a></li><li><a href="#home_keeper_mediaupdate_scan" class="table-of-contents__link toc-highlight"><code>home_keeper_media.update_scan</code></a></li><li><a href="#home_keeper_mediaread_scan" class="table-of-contents__link toc-highlight"><code>home_keeper_media.read_scan</code></a></li><li><a href="#home_keeper_mediastop_scan" class="table-of-contents__link toc-highlight"><code>home_keeper_media.stop_scan</code></a></li><li><a href="#home_keeper_mediaconfirm_scan" class="table-of-contents__link toc-highlight"><code>home_keeper_media.confirm_scan</code></a></li><li><a href="#home_keeper_mediadelete_scan" class="table-of-contents__link toc-highlight"><code>home_keeper_media.delete_scan</code></a></li><li><a href="#home_keeper_mediaread_again" class="table-of-contents__link toc-highlight"><code>home_keeper_media.read_again</code></a></li><li><a href="#home_keeper_mediaset_scan_settings" class="table-of-contents__link toc-highlight"><code>home_keeper_media.set_scan_settings</code></a></li><li><a href="#home_keeper_mediadelete_scan_photos" class="table-of-contents__link toc-highlight"><code>home_keeper_media.delete_scan_photos</code></a></li><li><a href="#home_keeper_medialist_scans" class="table-of-contents__link toc-highlight"><code>home_keeper_media.list_scans</code></a></li><li><a href="#home_keeper_medialist_items" class="table-of-contents__link toc-highlight"><code>home_keeper_media.list_items</code></a></li><li><a href="#home_keeper_mediaget_item" class="table-of-contents__link toc-highlight"><code>home_keeper_media.get_item</code></a></li><li><a href="#home_keeper_medialist_places" class="table-of-contents__link toc-highlight"><code>home_keeper_media.list_places</code></a></li><li><a href="#home_keeper_medialist_loans" class="table-of-contents__link toc-highlight"><code>home_keeper_media.list_loans</code></a></li><li><a href="#home_keeper_medialist_people" class="table-of-contents__link toc-highlight"><code>home_keeper_media.list_people</code></a></li></ul></li><li><a href="#websocket-commands" class="table-of-contents__link toc-highlight">Websocket commands</a></li><li><a href="#events" class="table-of-contents__link toc-highlight">Events</a></li><li><a href="#errors" class="table-of-contents__link toc-highlight">Errors</a></li></ul></div></div></div></div></main></div></div></div><footer class="theme-layout-footer footer footer--dark"><div class="container container-fluid"><div class="row footer__links"><div class="theme-layout-footer-column col footer__col"><div class="footer__title">Docs</div><ul class="footer__items clean-list"><li class="footer__item"><a class="footer__link-item" href="/ha-home-keeper-media/pr-preview/pr-5/docs/intro">User Guide</a></li><li class="footer__item"><a class="footer__link-item" href="/ha-home-keeper-media/pr-preview/pr-5/developer/integrating">Developer Guide</a></li></ul></div><div class="theme-layout-footer-column col footer__col"><div class="footer__title">Community</div><ul class="footer__items clean-list"><li class="footer__item"><a href="https://www.home-assistant.io/" target="_blank" rel="noopener noreferrer" class="footer__link-item">Home Assistant<svg width="13.5" height="13.5" aria-label="(opens in new tab)" class="iconExternalLink_nPIU"><use href="#theme-svg-external-link"></use></svg></a></li><li class="footer__item"><a href="https://hacs.xyz/" target="_blank" rel="noopener noreferrer" class="footer__link-item">HACS<svg width="13.5" height="13.5" aria-label="(opens in new tab)" class="iconExternalLink_nPIU"><use href="#theme-svg-external-link"></use></svg></a></li></ul></div><div class="theme-layout-footer-column col footer__col"><div class="footer__title">More</div><ul class="footer__items clean-list"><li class="footer__item"><a href="https://github.com/prestomation/ha-home-keeper-media" target="_blank" rel="noopener noreferrer" class="footer__link-item">GitHub<svg width="13.5" height="13.5" aria-label="(opens in new tab)" class="iconExternalLink_nPIU"><use href="#theme-svg-external-link"></use></svg></a></li><li class="footer__item"><a href="https://github.com/prestomation/ha-home-keeper-media/issues" target="_blank" rel="noopener noreferrer" class="footer__link-item">Issues<svg width="13.5" height="13.5" aria-label="(opens in new tab)" class="iconExternalLink_nPIU"><use href="#theme-svg-external-link"></use></svg></a></li></ul></div></div><div class="footer__bottom text--center"><div class="footer__copyright">Home Keeper Media, a community Home Assistant integration. Built with Docusaurus.</div></div></div></footer></div>
 </body>
 </html>
