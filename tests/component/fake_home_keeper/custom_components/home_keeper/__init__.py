@@ -9,10 +9,12 @@ real one.
 from __future__ import annotations
 
 import uuid
+from datetime import datetime
 from typing import Any
 
 from homeassistant.core import HomeAssistant, ServiceCall, SupportsResponse
 from homeassistant.helpers.typing import ConfigType
+from homeassistant.util import dt as dt_util
 
 DOMAIN = "home_keeper"
 DATA = "home_keeper_fake"
@@ -20,6 +22,14 @@ DATA = "home_keeper_fake"
 
 def _tasks(hass: HomeAssistant) -> dict[str, dict[str, Any]]:
     return hass.data.setdefault(DATA, {"tasks": {}, "calls": []})["tasks"]
+
+
+def _due(text: str) -> str:
+    """The form that Home Keeper stores: each time has a zone, and UTC stays UTC."""
+    due = datetime.fromisoformat(text)
+    if due.tzinfo is None:
+        due = due.replace(tzinfo=dt_util.get_default_time_zone())
+    return due.isoformat()
 
 
 def _event_data(task: dict[str, Any], origin: str | None = None) -> dict[str, Any]:
@@ -45,8 +55,8 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
             "id": uuid.uuid4().hex,
             "name": call.data["name"],
             "recurrence_type": call.data.get("recurrence_type"),
-            "due": call.data.get("due"),
-            "next_due": call.data.get("due"),
+            "due": _due(call.data["due"]),
+            "next_due": _due(call.data["due"]),
             "last_completed": None,
             "source": dict(call.data.get("source") or {}),
             "managed_by": call.data.get("managed_by"),
@@ -59,7 +69,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         _record("update_task", call)
         task = _tasks(hass)[call.data["task_id"]]
         if "due" in call.data:
-            task["due"] = task["next_due"] = call.data["due"]
+            task["due"] = task["next_due"] = _due(call.data["due"])
             hass.bus.async_fire("home_keeper_task_updated", _event_data(task))
 
     async def complete_task(call: ServiceCall) -> None:

@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import itertools
+from datetime import timedelta, timezone
+from zoneinfo import ZoneInfo
 
 import pytest
 from core_support import TODAY, context, small
@@ -24,10 +26,11 @@ def lent(due=DUE):
 
 
 ENTRY = "e1"
+ZONE = timezone(timedelta(hours=2))
 
 
-def plan(state, tasks):
-    return loan_tasks.plan(state, tasks, ENTRY)
+def plan(state, tasks, zone=ZONE):
+    return loan_tasks.plan(state, tasks, ENTRY, zone)
 
 
 def task(loan_id="n7", key="t1", due=DUE, done=False, entry=ENTRY):
@@ -82,10 +85,9 @@ NEW_DUE = Step("due", "n7", "t1")
         (linked(lent(), "t0"), [task(due="2026-10-30")], [NEW_DUE]),
         (linked(lent(), due="2026-10-30"), [task()], [Step("link", "n7", "t1")]),
         (linked(lent(due=None)), [task()], [Step("delete", "n7", "t1")]),
-        # Home Keeper has no task at all, such as after a new install.
-        (linked(lent()), [], [Step("forget", "n7"), Step("add", "n7")]),
-        # It has other tasks, so the user deleted this one.
-        (linked(lent()), [OTHER], [Step("refuse", "n7")]),
+        # The task is gone, such as after a new install of Home Keeper.
+        (linked(lent()), [], [Step("add", "n7")]),
+        (linked(lent()), [OTHER], [Step("add", "n7")]),
         (lent(), [OTHER], [Step("add", "n7")]),
         (linked(lent(due=None)), [OTHER], [Step("forget", "n7")]),
         (linked(lent(), None), [OTHER], []),
@@ -136,18 +138,28 @@ def test_a_task_of_another_source_stays(source):
     assert plan(small(context()), [{"id": "t", "source": source}]) == []
 
 
-def test_a_new_home_keeper_gets_each_task():
-    """A plan after only some of the steps must not take the other tasks for deleted."""
-    ctx = context("m")
-    state = tr.add_copy(linked(lent()), "n5", {}, ctx).state
-    state = tr.lend(state, "m1", {"party": "Kim", "due": DUE}, ctx).state
-    state = tr.remember(state, "tasks", "m2", {"task_id": "t2", "due": DUE}).state
-    assert [(step.do, step.loan_id) for step in plan(state, [])] == [
-        ("forget", "n7"),
-        ("forget", "m2"),
-        ("add", "n7"),
-        ("add", "m2"),
-    ]
+@pytest.mark.parametrize(
+    ("zone", "due"),
+    [
+        # The panel of Home Keeper stores the selected time in UTC.
+        ("Europe/Berlin", "2026-11-09T23:00:00+00:00"),
+        ("Pacific/Auckland", "2026-11-09T11:00:00+00:00"),
+        ("America/New_York", "2026-11-11T02:30:00+00:00"),
+        ("UTC", "2026-11-10T00:00:00+00:00"),
+        # A service call gives the local time, or no zone.
+        ("Europe/Berlin", "2026-11-10T00:00:00+01:00"),
+        ("America/New_York", "2026-11-10T00:00:00"),
+        ("America/New_York", "2026-11-10"),
+    ],
+)
+def test_the_due_date_is_the_day_at_home(zone, due):
+    row = task() | {"due": due, "next_due": due}
+    steps = plan(linked(lent()), [row], ZoneInfo(zone))
+    assert steps == [Step("take", "n7", "t1", "2026-11-10")]
+
+
+def test_a_due_date_that_is_no_date_gets_the_one_of_the_loan():
+    assert plan(linked(lent()), [task() | {"due": "soon"}]) == [NEW_DUE]
 
 
 def test_each_loan_gets_its_step():
@@ -199,8 +211,6 @@ class FakeTasks:
                 link = {"task_id": step.task_id, "due": loan["due"]}
             case "link":
                 link = {"task_id": step.task_id, "due": loan["due"]}
-            case "refuse":
-                link = {"task_id": None}
             case "take":
                 state = tr.update_loan(state, step.loan_id, {"due": step.due}).state
                 link = {"task_id": step.task_id, "due": step.due}
@@ -231,6 +241,7 @@ ACTIONS = (
     "due in Home Keeper",
     "done",
     "delete task",
+    "lose task",
 )
 
 
@@ -259,9 +270,13 @@ def test_the_plan_ends_and_gives_1_task(actions):
         elif action == "due in Home Keeper" and row:
             hk.rows[row] = hk.rows[row] | {"due": "2026-12-05T00:00:00+01:00"}
         elif action == "delete task" and row:
-            # No event comes, such as while this integration does not run.
-            was_done = not hk.rows.pop(row)["next_due"]
-            unwanted = unwanted or (not was_done and loan_tasks.wants_task(loan))
+            # ``loan_sync.py`` stores the refusal when the event of Home Keeper comes.
+            is_open = bool(hk.rows.pop(row)["next_due"])
+            if is_open and loan_tasks.wants_task(loan):
+                state = tr.remember(state, "tasks", "n7", {"task_id": None}).state
+                unwanted = True
+        elif action == "lose task":
+            hk.rows.clear()
         adds = len(hk.added)
         state = hk.settle(state)
         loan = state["loans"].get("n7")

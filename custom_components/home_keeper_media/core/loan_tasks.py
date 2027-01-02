@@ -13,6 +13,7 @@ other one.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import datetime, tzinfo
 from typing import Any, Literal
 
 from . import rules
@@ -34,13 +35,10 @@ class Step:
     * ``complete``: complete the task, and forget the link.
     * ``return``: return the loan, because its task is done.
     * ``delete``: delete the task.
-    * ``refuse``: remember that the user does not want the task.
     * ``forget``: forget the link.
     """
 
-    do: Literal[
-        "add", "link", "due", "take", "complete", "return", "delete", "refuse", "forget"
-    ]
+    do: Literal["add", "link", "due", "take", "complete", "return", "delete", "forget"]
     loan_id: str
     task_id: str | None = None
     due: str | None = None
@@ -69,29 +67,35 @@ def _is_done(task: Record) -> bool:
     return not task.get("next_due") and bool(task.get("last_completed"))
 
 
-def _due(task: Record) -> str:
-    return str(task.get("due") or task.get("next_due") or "")[:10]
+def _due(task: Record, zone: tzinfo) -> str:
+    """The due date at home. The panel of Home Keeper stores a time in UTC."""
+    text = str(task.get("due") or task.get("next_due") or "")
+    try:
+        when = datetime.fromisoformat(text)
+    except ValueError:
+        return ""
+    return (when.astimezone(zone) if when.tzinfo else when).date().isoformat()
 
 
 def _is_from(task: Record, entry_id: str) -> bool:
     return (task.get("managed_by") or {}).get("config_entry_id") == entry_id
 
 
-def plan(state: State, tasks: list[Record], entry_id: str) -> list[Step]:
+def plan(state: State, tasks: list[Record], entry_id: str, zone: tzinfo) -> list[Step]:
     """The steps that make the tasks fit the loans. *tasks* is all tasks of Home Keeper.
 
     Only the task in the link can end a loan, because each user can add a task with the
     same source. A task of a loan that is gone is deleted if the config entry *entry_id*
     made it. The other ones can belong to a document that the user restores later.
+    *zone* is the time zone of the home.
 
     After a return, only a task with a link is completed. When the user undoes that in
     Home Keeper, the task thus stays open.
 
-    A linked task that is gone was deleted by the user. But with no task at all, Home
-    Keeper is new, and each loan gets a task again.
+    A linked task that is gone is added again, because Home Keeper can be new. Only the
+    caller sees that the user deletes a task, and it then stores a link without an id.
     """
     steps: list[Step] = []
-    adds: list[Step] = []
     found: dict[str, Record] = {}
     for task in tasks:
         loan_id = loan_of(task)
@@ -113,25 +117,21 @@ def plan(state: State, tasks: list[Record], entry_id: str) -> list[Step]:
             elif link:
                 steps.append(Step("forget", loan_id))
         elif loan_task is None:
-            if link.get("task_id") and wants_task(loan) and tasks:
-                steps.append(Step("refuse", loan_id))
+            if wants_task(loan) and (not link or link["task_id"]):
+                steps.append(Step("add", loan_id))
             elif link.get("task_id"):
                 steps.append(Step("forget", loan_id))
-            if wants_task(loan) and (not link or (link["task_id"] and not tasks)):
-                # After each "forget", because the next plan can see some new tasks.
-                adds.append(Step("add", loan_id))
         elif _is_done(loan_task):
             steps.append(Step("return", loan_id))
         elif not wants_task(loan):
             steps.append(Step("delete", loan_id, loan_task["id"]))
         else:
-            steps += _same_due(loan, link, loan_task)
-    return steps + adds
+            steps += _same_due(loan, link, loan_task["id"], _due(loan_task, zone))
+    return steps
 
 
-def _same_due(loan: Record, link: Record, task: Record) -> list[Step]:
-    """The step that gives the loan and its open task the same due date."""
-    key, due = task["id"], _due(task)
+def _same_due(loan: Record, link: Record, key: str, due: str) -> list[Step]:
+    """The step that gives the loan and its open task *key* the same due date."""
     if due == loan["due"]:
         same = link == {"task_id": key, "due": due}
         return [] if same else [Step("link", loan["id"], key)]

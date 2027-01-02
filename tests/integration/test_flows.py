@@ -68,11 +68,8 @@ def test_a_deleted_task_does_not_come_back(ha: Client, home: dict[str, str]) -> 
     other = ha.media("lend_copy", **data | {"copy_id": second})["loan"]["id"]
     ha.wait_for(lambda: len(_tasks(ha, loan)) == len(_tasks(ha, other)) == 1)
     (task,) = _tasks(ha, loan)
-    # No event of Home Keeper tells of a task that goes while the integration is off.
-    disable = "config_entries/disable"
-    ha.ws(disable, entry_id=MEDIA_ENTRY, disabled_by="user")
     ha.call("home_keeper", "delete_task", task_id=task["id"], force=True)
-    ha.ws(disable, entry_id=MEDIA_ENTRY, disabled_by=None)
+    ha.post(f"/api/config/config_entries/entry/{MEDIA_ENTRY}/reload", {})
     for key in (loan, other):
         ha.media("update_loan", loan_id=key, due="2035-07-01")
     # The other task has the new date, so the link ran for both loans.

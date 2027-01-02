@@ -19,6 +19,7 @@ from homeassistant.config_entries import (
 from homeassistant.core import Event, HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
+from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN, HOME_KEEPER_DOMAIN, ICON, NAME, SIGNAL_CHANGED
 from .core import loan_tasks
@@ -71,6 +72,8 @@ class LoanSync:
         self._store = store
         self._runner = Runner(hass, entry, self._async_pass)
         self._loans: Any = None
+        #: The tasks that the user deleted. The document has it a moment later.
+        self._deleted: set[str] = set()
 
     @callback
     def async_start(self) -> None:
@@ -122,6 +125,7 @@ class LoanSync:
             and loan_tasks.wants_task(loan)
             and link.get("task_id") == event.data.get("task_id")
         ):
+            self._deleted.add(link["task_id"])
             try:
                 await self._async_link(loan["id"], {"task_id": None})
             except (MediaError, HomeAssistantError) as err:
@@ -143,7 +147,10 @@ class LoanSync:
         try:
             reply = await _async_call(self._hass, "list_tasks", {}, reply=True)
             steps = loan_tasks.plan(
-                self._store.state, reply["tasks"], self._entry.entry_id
+                self._store.state,
+                reply["tasks"],
+                self._entry.entry_id,
+                dt_util.get_default_time_zone(),
             )
         except _FAILURES as err:
             steps, failure = [], err
@@ -165,6 +172,7 @@ class LoanSync:
 
     async def _async_do(self, step: loan_tasks.Step) -> None:
         loan = self._store.state["loans"].get(step.loan_id)
+        link = loan_tasks.link_of(self._store.state, step.loan_id)
         task: Record = {"task_id": step.task_id}
         match step.do:
             case "delete":
@@ -172,8 +180,6 @@ class LoanSync:
                 await self._async_link(step.loan_id, None)
             case "forget":
                 await self._async_link(step.loan_id, None)
-            case "refuse":
-                await self._async_link(step.loan_id, {"task_id": None})
             case "link" if loan:
                 await self._async_link(step.loan_id, task | {"due": loan["due"]})
             case "take":
@@ -192,7 +198,7 @@ class LoanSync:
                     self._hass, "update_task", task | {"due": loan["due"]}
                 )
                 await self._async_link(step.loan_id, task | {"due": loan["due"]})
-            case "add" if loan:
+            case "add" if loan and link.get("task_id") not in self._deleted:
                 data = await self._async_task_data(loan)
                 new = await _async_call(self._hass, "add_task", data, reply=True)
                 link = {"task_id": new["task_id"], "due": loan["due"]}
