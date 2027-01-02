@@ -18,7 +18,8 @@ other work of the home.
 - **G1. 1 loan, 1 task.** A restart, a reload or a lost link never gives a second task.
 - **G2. Both ways.** The end of the loan completes the task, and the end of the task returns the
   loan.
-- **G3. The user decides.** A task that the user deletes does not come back.
+- **G3. The user decides.** A task that the user deletes while this integration runs does not
+  come back.
 
 ## Non-goals
 
