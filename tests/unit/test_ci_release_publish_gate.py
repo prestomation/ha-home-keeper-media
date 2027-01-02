@@ -290,7 +290,13 @@ def test_only_the_publish_jobs_can_write_contents() -> None:
         for name, job in jobs.items()
         if job.get("permissions", {}).get("contents") == "write"
     }
-    assert writers == {"publish"}
+    assert writers == {"publish", "deploy-docs"}
+    # The docs workflow builds in a job with no write token too.
+    called = yaml.safe_load((_WORKFLOW.parent / "docs-deploy.yml").read_text("utf-8"))
+    assert jobs["deploy-docs"]["uses"] == "./.github/workflows/docs-deploy.yml"
+    assert called["permissions"] == {"contents": "read"}
+    assert "permissions" not in called["jobs"]["build"]
+    assert not any("run" in step for step in called["jobs"]["deploy"]["steps"])
     # The publish job runs no build step: it attaches what the build job uploaded.
     for step in jobs["publish"]["steps"]:
         assert "npm" not in step.get("run", ""), step

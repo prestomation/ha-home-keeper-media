@@ -9,8 +9,8 @@ Each change that a user can see is in this file. The format is
 ### Added
 
 - **[Media tab](https://prestomation.github.io/ha-home-keeper-media/docs/guide/items).**
-  The panel of Home Keeper has a page for your movies and other media. You search and filter the
-  list, and add, edit or delete an item with its copies.
+  The panel of Home Keeper has a page for your movies and other media. You find an item with
+  the search and the filters, and you change its details and copies.
 - **[Books on shared shelves](https://prestomation.github.io/ha-home-keeper-media/docs/guide/rooms-and-shelves).**
   Each shelf shows how many books are on it, with a link to them in Home Keeper Library.
 - **[Loans and wishlist pages](https://prestomation.github.io/ha-home-keeper-media/docs/guide/loans).**
