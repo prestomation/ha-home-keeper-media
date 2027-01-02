@@ -12,7 +12,7 @@ gives no user, so it cannot change these lists.
 
 from __future__ import annotations
 
-from collections.abc import Coroutine
+import asyncio
 from contextvars import ContextVar
 from typing import Any
 
@@ -39,8 +39,12 @@ from .store import Step
 PARALLEL_UPDATES = 0
 
 #: The context of the service call in this task, until a method takes it. The entity has
-#: only 1 context, which stays after the call, and a second call replaces it.
-_CALL: ContextVar[HAContext | None] = ContextVar(f"{DOMAIN}_todo_call", default=None)
+#: only 1 context, which stays after the call, and a second call replaces it. It is in a
+#: list, so a task that got a copy of this variable sees that it is taken. The task is
+#: the one that made the call, and Home Assistant calls the method in a new one.
+_CALL: ContextVar[list[tuple[HAContext, asyncio.Task[Any] | None]]] = ContextVar(
+    f"{DOMAIN}_todo_call"
+)
 
 
 async def async_setup_entry(
@@ -99,26 +103,29 @@ class UpNextList(PersonEntity, TodoListEntity):
 
     @callback
     def async_set_context(self, context: HAContext) -> None:
-        """Keep the context also for the service call of this task."""
-        super().async_set_context(context)
-        _CALL.set(context)
+        """Keep the context also for the service call of this task.
 
-    async def async_request_call[T](self, coro: Coroutine[Any, Any, T]) -> T:
-        """Run a service call, and forget its context after it."""
-        try:
-            return await super().async_request_call(coro)
-        finally:
-            _CALL.set(None)
+        Home Assistant calls the method in the same step of the event loop. A read calls
+        no method, so the context goes away after that step, and the caller of the read
+        cannot use it before.
+        """
+        super().async_set_context(context)
+        call = [(context, asyncio.current_task())]
+        _CALL.set(call)
+        self.hass.loop.call_soon(call.clear)
 
     async def _async_change(self, step: Step) -> None:
         """Change the document, if the caller is the person or an admin.
 
-        Call it before any other ``await``. A change starts automations, and they get
-        a copy of the variables of this task, so the context must be gone by then.
+        Call it before any other ``await``.
         """
-        context = _CALL.get()
-        _CALL.set(None)
-        if context is None or not await self._async_may_change(context):
+        call = _CALL.get(None)
+        context, caller = call.pop() if call else (None, None)
+        if (
+            context is None
+            or caller is asyncio.current_task()
+            or not await self._async_may_change(context)
+        ):
             raise HomeAssistantError(
                 translation_domain=DOMAIN,
                 translation_key="todo_not_allowed",

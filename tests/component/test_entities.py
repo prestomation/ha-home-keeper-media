@@ -202,15 +202,20 @@ async def test_assist_changes_no_list(hass, people, media, alex) -> None:
     await hass.async_block_till_done()
     await todo(hass, alex, "add_item", item="Night Ferry")
     before = media.store.state
-    for intent_type, item in (
-        (todo_intent.INTENT_LIST_ADD_ITEM, "Dusk"),
-        (todo_intent.INTENT_LIST_COMPLETE_ITEM, "Night Ferry"),
-        (todo_intent.INTENT_LIST_REMOVE_ITEM, "Night Ferry"),
-    ):
+    # An older Home Assistant has fewer intents.
+    known = {
+        value for name, value in vars(todo_intent).items() if name.startswith("INTENT_")
+    }
+    assert known >= {"HassListAddItem", "HassListCompleteItem"}
+    for intent_type in sorted(known):
+        item = "Dusk" if intent_type == "HassListAddItem" else "Night Ferry"
         # The entity has no context, the one of a change, or the one of a read.
         await assist(hass, intent_type, item)
         assert await wanted(hass) == ["Night Ferry"]
         await assist(hass, intent_type, item)
+        await wanted(hass)
+        await asyncio.sleep(0)
+        await hass.async_create_task(assist(hass, intent_type, item))
     assert media.store.state is before
 
 
