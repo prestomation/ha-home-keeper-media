@@ -260,13 +260,220 @@ def test_a_poster_that_did_not_come_is_asked_for_later():
     assert (row(state)["tried"], row(state)["fails"]) == ("", 0)
 
 
-def test_an_item_of_another_kind_keeps_its_link():
-    data = {"kind": "other", "other": {"label": "VHS"}}
-    state = tr.update_item(added().state, "n1", data, context()).state
-    state = checked(content.fill(state, "n1", reading(NEWER), context())).state
-    assert item(state)["kind"] == "other"
-    assert item(state)["kinds"]["other"] == {"label": "VHS"}
-    assert item(state)["kinds"]["movie"]["runtime"] == 105
+# ── Another kind ─────────────────────────────────────────────────────────────
+
+VHS = {"kind": "other", "other": {"label": "VHS"}}
+
+
+def other_kind(state, data=None):
+    """Change the kind, and check that no second change is necessary."""
+    change = checked(tr.update_item(state, "n1", VHS | (data or {}), context()))
+    assert content.plan(change.state, NOW, EN) == content.Plan((), (), ())
+    return change
+
+
+def old_document(state=None):
+    """What 0.1.0b2 to b5 stored after a change of the kind: all of the movie stays."""
+    state = json.loads(json.dumps(state or added().state))
+    state["items"]["n1"]["kind"] = "other"
+    state["items"]["n1"]["kinds"]["other"] = {"label": "VHS"}
+    return document.load(state)
+
+
+def no_content(got):
+    assert (got["kind"], got["refs"], got["year"]) == ("other", {}, None)
+    assert (got["title"], got["description"], got["genres"]) == ("Night Ferry", "", [])
+    assert got["kinds"]["movie"] == models.blank_kind("movie")
+    assert got["kinds"]["other"] == {"label": "VHS"}
+
+
+def test_a_new_kind_removes_the_link_and_its_content():
+    change = other_kind(added().state)
+    assert change.record == item(change.state)
+    no_content(change.record)
+    assert change.state["local"]["lookup"] == {}
+    assert content.poster_files(change.state) == set()
+    ((name, data),) = [(e.name, e.data) for e in change.events]
+    assert (name, data["kind"]) == ("item_updated", "other")
+    want = ["kind", "refs", "year", "description", "genres", "kinds", "poster"]
+    assert sorted(data["changed"]) == sorted(want)
+    # It is the same as to remove the link first.
+    first = content.unlink_item(added().state, "n1").state
+    assert tr.update_item(first, "n1", VHS, context()).state == change.state
+
+
+def test_a_new_kind_keeps_what_the_user_typed():
+    typed = {"description": "Mine", "movie": {"cast": ["Mine"]}}
+    state = added({"refs": {"x": "1"}}).state
+    state = tr.update_item(state, "n1", typed, context())
+    state = content.set_poster(state.state, "n1", OWN).state
+    change = other_kind(state, {"year": 1950})
+    got = item(change.state)
+    assert (got["refs"], got["year"], got["description"]) == ({"x": "1"}, 1950, "Mine")
+    assert got["kinds"]["movie"]["cast"] == ["Mine"]
+    assert (got["kinds"]["movie"]["runtime"], got["genres"]) == (None, [])
+    assert content.poster_of(change.state, got) == (OWN, "own")
+    assert content.poster_files(change.state) == {OWN}
+    assert "poster" not in changed(change)[0]
+    # The change back has no link either.
+    back = tr.update_item(change.state, "n1", {"kind": "movie"}, context()).state
+    assert marks.ref_of(item(back)) is None
+    assert content.plan(back, NOW, EN) == content.Plan((), (), ())
+
+
+def test_a_new_kind_for_an_item_with_no_link():
+    state = tr.add_item(models.empty_state(), {"title": "A", "year": 1950}, context())
+    change = other_kind(state.state)
+    assert changed(change) == [["kind", "kinds"]]
+    assert item(change.state)["year"] == 1950
+    assert "lookup" not in change.state["local"]
+
+
+@pytest.mark.parametrize("refs", [{"tmdb": "7"}, {"tmdb": "7", "x": "1"}])
+def test_a_link_for_another_kind_is_refused(refs):
+    wrong = ("lookup_kind", {"kind": "other"})
+    empty = models.empty_state()
+    data = VHS | {"title": "A", "refs": refs}
+    assert refused(tr.add_item, empty, data, context()) == wrong
+    assert refused(content.add_item, empty, VHS, reading(), context()) == wrong
+    state = other_kind(added().state).state
+    assert refused(tr.update_item, state, "n1", {"refs": refs}, context()) == wrong
+    call = (content.fill, state, "n1", reading(), context())
+    assert refused(*call, link=True) == wrong
+    # A new record in the call that changes the kind.
+    data = VHS | {"refs": {"tmdb": "8"}}
+    assert refused(tr.update_item, added().state, "n1", data, context()) == wrong
+
+
+def test_the_full_item_with_a_new_kind_is_no_error():
+    """A caller can read an item, change the kind and send all of it."""
+    change = other_kind(added().state, {"refs": {"tmdb": "7"}})
+    no_content(item(change.state))
+
+
+def test_a_new_kind_with_a_link_in_the_same_call():
+    state = other_kind(added().state).state
+    data = {"kind": "movie", "refs": {"tmdb": "8"}, "description": "Mine"}
+    state = checked(tr.update_item(state, "n1", data, context())).state
+    assert marks.ref_of(item(state)) == OTHER
+    assert row(state)["filled"] == {"description": ""}
+    assert content.plan(state, NOW, EN).read == ("n1",)
+    got = item(content.fill(state, "n1", reading(NEWER, OTHER), context()).state)
+    assert (got["description"], got["year"]) == ("Mine", 1999)
+
+
+def test_a_late_reply_for_the_old_kind_writes_nothing():
+    start = added().state
+    state = other_kind(start).state
+    change = content.fill(state, "n1", reading(NEWER), context())
+    assert same(change.state, state)
+    assert change.events == ()
+    assert same(content.missed(state, {"n1": REF}, context()).state, state)
+    for link in (True, False):
+        call = (content.refresh, state, start, "n1", reading(), context())
+        assert refused(*call, link=link)[0] == "lookup_changed"
+    # An item with no link gets its first one, and the kind changes during the read.
+    start = content.unlink_item(start, "n1").state
+    state = other_kind(start).state
+    call = (content.refresh, state, start, "n1", reading(), context())
+    assert refused(*call, link=True)[0] == "lookup_kind"
+
+
+@pytest.mark.parametrize("has_row", [True, False])
+def test_an_old_document_loses_the_wrong_link_1_time(has_row):
+    state = old_document()
+    if not has_row:
+        state["local"] = {}
+    assert marks.ref_of(item(state)) is None
+    assert (
+        View(state, None, is_admin=True, today="2026-10-04").item(item(state))["ref"]
+        is None
+    )
+    assert content.plan(state, NOW, EN) == content.Plan(("n1",), (), ())
+    change = checked(content.tidy(state, NOW, EN))
+    assert len(change.events) == 1
+    assert change.record == {"read": []}
+    assert item(change.state)["refs"] == {}
+    if has_row:
+        no_content(item(change.state))
+    again = content.tidy(change.state, NOW, EN)
+    assert (again.events, same(again.state, change.state)) == ((), True)
+
+
+def test_the_wrong_link_of_an_old_document_does_not_come_back():
+    """The kind changes back before the first pass."""
+    change = tr.update_item(old_document(), "n1", {"kind": "movie"}, context())
+    got = item(checked(change).state)
+    assert (got["refs"], got["year"]) == ({}, None)
+    assert got["kinds"]["movie"] == models.blank_kind("movie")
+    assert not change.state["local"]["lookup"]
+
+
+def old_file(**more):
+    """The export of an old version, with the marks and the link of a wrong kind."""
+    data = json.loads(json.dumps(transfer.build_export(old_document())))
+    (exported,) = data["items"]
+    assert (exported["refs"], exported["year"]) == ({"tmdb": "7"}, 1998)
+    assert exported["lookup_marks"]
+    data["items"] = [exported | more]
+    return data
+
+
+def imported_2_times(state, data):
+    """The plan of the import. The second import of the same file changes nothing."""
+    plan = transfer.plan_import(state, data, context("z"))
+    assert plan.problems == []
+    assert document.load(json.loads(json.dumps(plan.state))) == plan.state
+    again = transfer.plan_import(plan.state, data, context("y", now=later(9)))
+    assert (again.state, again.created, again.updated) == (plan.state, {}, {})
+    return plan
+
+
+def test_an_import_drops_a_link_for_another_kind():
+    data = old_file(refs={"tmdb": "7", "x": "1"})
+    plan = imported_2_times(models.empty_state(), data)
+    got = item(plan.state)
+    assert plan.created == {"items": 1}
+    assert (got["title"], got["refs"], got["year"]) == ("Night Ferry", {"x": "1"}, None)
+    assert not plan.state["local"].get("lookup")
+    # The user changed the year after the lookup, so it stays.
+    plan = imported_2_times(models.empty_state(), old_file(year=1950))
+    assert item(plan.state)["year"] == 1950
+
+
+def test_an_import_that_finds_the_item_without_its_wrong_link():
+    here = tr.add_item(
+        models.empty_state(), VHS | {"title": "Night Ferry"}, context("h")
+    )
+    plan = imported_2_times(here.state, old_file())
+    assert list(plan.state["items"]) == ["h1"]
+    assert plan.created == {}
+    assert item(plan.state, "h1")["refs"] == {}
+
+
+@pytest.mark.parametrize("refs", [{}, {"refs": {}}, {"refs": {"tmdb": "7"}}])
+def test_an_import_that_changes_the_kind(refs):
+    """It does the same as the service, and each value of the file is of the user."""
+    data = VHS | {"id": "n1", "title": "Night Ferry", "genres": ["Drama"]} | refs
+    data = {"format": 1, "items": [data | {"movie": {"runtime": 104}}]}
+    plan = imported_2_times(added().state, data)
+    got = item(plan.state)
+    assert plan.updated == {"items": 1}
+    assert (got["refs"], got["genres"], got["year"]) == ({}, ["Drama"], None)
+    assert got["kinds"]["movie"] == models.blank_kind("movie") | {"runtime": 104}
+    assert plan.state["local"]["lookup"] == {}
+    assert content.poster_files(plan.state) == set()
+
+
+def test_an_import_that_makes_a_movie_with_a_link():
+    state = other_kind(added().state).state
+    data = transfer.build_export(added().state)
+    plan = imported_2_times(state, data)
+    assert marks.ref_of(item(plan.state)) == REF
+    assert set(row(plan.state)["filled"]) == {"title", "year"}
+    assert marks.is_ours(item(plan.state), row(plan.state), "year")
+    got = item(content.fill(plan.state, "n1", reading(NEWER), context()).state)
+    assert (got["year"], got["description"]) == (1999, "New text.")
 
 
 # ── Posters ──────────────────────────────────────────────────────────────────
@@ -821,8 +1028,12 @@ def test_an_export_of_an_item_with_no_link_has_no_marks():
 def test_a_poster_that_does_not_come_leaves_the_one_of_the_same_record():
     kept, found = row(added().state), Content(VALUES)
     for ref, file in ((REF, FILE), (OTHER, "")):
-        got = content.reading(ref, found, "en", kept, None)
-        assert got == content.Reading(ref, found, "en", file, poster_due=True)
+        for answer in (content.NoPoster.FAILED, content.NoPoster.NOT_A_PICTURE):
+            got = content.reading(ref, found, "en", kept, answer)
+            assert got == content.Reading(ref, found, "en", file, poster_due=True)
+        # The source has no poster now, so the old one goes and no pass asks again.
+        got = content.reading(ref, found, "en", kept, content.NoPoster.NONE)
+        assert got == content.Reading(ref, found, "en", "", poster_due=False)
         got = content.reading(ref, found, "en", kept, FILE_2)
         assert got == content.Reading(ref, found, "en", FILE_2, poster_due=False)
 

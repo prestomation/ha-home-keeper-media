@@ -84,7 +84,11 @@ You can also enter the creators, the year and the barcode.
 3. Select the new **Kind**.
 4. Select **Save**.
 
-The details of the old kind stay. They show again if you change the kind back.
+What you typed stays. The details of the old kind show again if you change the kind back.
+
+If a movie has a link to TMDB, a new kind removes the link, its details and its poster. The title
+and your own poster stay. To get the details again, change the kind back and
+[link the movie](movie-lookup.md).
 
 ## Put many items on a shelf
 

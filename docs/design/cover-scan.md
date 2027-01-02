@@ -22,7 +22,7 @@ implements:
   - custom_components/home_keeper_media/scan_kit/store.py
   - custom_components/home_keeper_media/scan_kit/view.py
 related: [movie-lookup, store-and-services, core]
-source_hash: 60dc3f041b64
+source_hash: adfdd09c5b0f
 ---
 
 # Scan of covers and spines
@@ -52,6 +52,8 @@ user confirms the result. The screens for this come with the tab. The services a
 
 **The copy.** `scanner.lock.json` has the version and the hash of each file in `scan_kit/`. A unit
 test compares them. `tools/kit.py update` in the repository of the scanner takes a new release in.
+`poster_view.ScanPhotoView` is around the view of the kit. It refuses a photo from a user that Home
+Assistant made for a program.
 
 **Queue.** `scans.Scans` has the `Runner` of the kit. The queue is in the document, in
 `local.scan.queue`, and the settings are in `local.scan.settings`. To confirm a scan is thus 1 save

@@ -103,6 +103,7 @@
   "dialog.edit_shelf": "Renommer l’étagère",
   "dialog.gone": "Le formulaire s’est fermé, car son élément a été supprimé.",
   "dialog.kind_change": "Les informations de l’ancien type restent. Elles réapparaissent si vous remettez ce type.",
+  "dialog.kind_change_linked": "Le lien et toutes les informations venues de la recherche disparaissent. Vos propres modifications restent.",
   "dialog.move": "Déplacer l’exemplaire",
   "dialog.new_item": "Ce titre est nouveau. Le média est aussi ajouté.",
   "dialog.own_copy": "Exemplaire possédé",

@@ -5,10 +5,10 @@ from __future__ import annotations
 import pytest
 from core_support import NOW, check_events, context, small
 
-from custom_components.home_keeper_media.core import models, rules, scan
+from custom_components.home_keeper_media.core import content, models, rules, scan
 from custom_components.home_keeper_media.core import transitions as tr
 from custom_components.home_keeper_media.core.fields import MediaError
-from custom_components.home_keeper_media.core.lookup import recognized
+from custom_components.home_keeper_media.core.lookup import Content, Ref, recognized
 
 LATER = "2026-12-01T00:00:00+00:00"
 HEAT = {
@@ -270,3 +270,20 @@ def test_delete_all_photos(state, ctx):
 
 def test_the_names_in_the_document():
     assert (scan.LOCAL, scan.QUEUE, scan.SETTINGS) == ("scan", "queue", "settings")
+
+
+def test_a_new_kind_does_not_take_the_names_of_a_lookup_along():
+    """They go away with the link. The names that the user typed come along."""
+    values = {"title": "Heat", "movie": {"directors": ["Mann"]}}
+    found = content.Reading(Ref("tmdb", "7"), Content(values), "en")
+    kind = {"kind": "other", "label": "VHS"}
+    empty = models.empty_state()
+    linked = content.add_item(empty, {}, found, context()).state
+    assert use(linked, "n1", kind).record["creators"] == []
+    general = tr.update_item(linked, "n1", {"creators": ["Ada"]}, context()).state
+    assert use(general, "n1", kind).record["creators"] == ["Ada"]
+    same = {"kind": "movie", "year": 1995}
+    assert use(general, "n1", same).record["kinds"]["movie"]["directors"] == ["Mann"]
+    data = {"movie": {"directors": ["Mine"]}}
+    typed = tr.update_item(linked, "n1", data, context()).state
+    assert use(typed, "n1", kind).record["creators"] == ["Mine"]

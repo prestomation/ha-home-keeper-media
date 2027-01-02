@@ -99,6 +99,7 @@
   "dialog.edit_shelf": "Plank hernoemen",
   "dialog.gone": "Het formulier is gesloten, omdat het record is verwijderd.",
   "dialog.kind_change": "De gegevens van de oude soort blijven. Je ziet ze weer als je de soort terugzet.",
+  "dialog.kind_change_linked": "De koppeling en alle gegevens uit de zoekdienst verdwijnen. Je eigen wijzigingen blijven.",
   "dialog.move": "Exemplaar verplaatsen",
   "dialog.new_item": "Deze titel is nieuw. Het item wordt ook toegevoegd.",
   "dialog.own_copy": "Eigen exemplaar",

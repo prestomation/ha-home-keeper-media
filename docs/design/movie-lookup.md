@@ -12,7 +12,7 @@ implements:
   - custom_components/home_keeper_media/posters.py
   - custom_components/home_keeper_media/poster_view.py
 related: [core, store-and-services, architecture]
-source_hash: 60389f64341f
+source_hash: 131ea5656b67
 ---
 
 # Movie lookup
@@ -56,12 +56,12 @@ in the row, so the field belongs to the user also after the user empties it. `co
 | A new item from a result | The values of the caller win, and the content fills the rest. |
 | A refresh | New values for the fields of the lookup, and for the empty fields that no user changed. |
 | A new link | As a refresh, and all empty fields and a removed poster come too. |
-| `unlink_item` | The link, the content and its poster go. The title stays. |
+| `unlink_item`, or a new kind | The link, the content and its poster go. The title stays. |
 | The token is gone, or the content is too old | The content and its poster go. The title, the year and the link stay. |
 
 The title and the year stay in the last case because they name the item in each list and match it in
 an import. The link stays because it is the choice of the user, and a new token then brings all
-back.
+back. An id in `refs` of a source for another kind is no link, and the next pass removes it.
 
 **Box sets.** A search also gives the collections of TMDB, after the movies. 1 collection is 1 item,
 and its description has the list of its movies.
@@ -90,7 +90,7 @@ once with a new token.
 is random. A poster of TMDB stays as it came. An own picture becomes a JPEG of at most 1200 pixels
 with no metadata. An own poster is not content of TMDB, and it wins. After each change, the files
 that the document names no more are deleted. A daily check finds files that are left after a stop,
-and asks for lost ones again.
+and asks for lost ones again. A reply that is not a picture removes no poster.
 
 **Removal.** The folder goes with the entry. If a damaged document stays as `.kept.<time>`, the own
 posters stay in a folder with the same end. The posters of TMDB go, because nothing renews them.

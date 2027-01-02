@@ -99,6 +99,7 @@
   "dialog.edit_shelf": "Regalboden umbenennen",
   "dialog.gone": "Das Formular wurde geschlossen, weil sein Eintrag gelöscht wurde.",
   "dialog.kind_change": "Die Angaben der alten Art bleiben. Du siehst sie wieder, wenn du die Art zurückänderst.",
+  "dialog.kind_change_linked": "Die Verknüpfung und alle Angaben aus der Suche werden entfernt. Deine eigenen Änderungen bleiben.",
   "dialog.move": "Exemplar verschieben",
   "dialog.new_item": "Dieser Titel ist neu. Das Medium wird auch hinzugefügt.",
   "dialog.own_copy": "Eigenes Exemplar",

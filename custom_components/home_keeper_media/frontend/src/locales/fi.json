@@ -99,6 +99,7 @@
   "dialog.edit_shelf": "Nimeä hyllytaso uudelleen",
   "dialog.gone": "Lomake suljettiin, koska sen tietue poistettiin.",
   "dialog.kind_change": "Vanhan lajin tiedot säilyvät. Näet ne taas, jos palautat lajin.",
+  "dialog.kind_change_linked": "Linkki ja kaikki haun tuomat tiedot poistuvat. Omat muutoksesi säilyvät.",
   "dialog.move": "Siirrä kappale",
   "dialog.new_item": "Tämä nimi on uusi. Myös kohde lisätään.",
   "dialog.own_copy": "Oma kappale",

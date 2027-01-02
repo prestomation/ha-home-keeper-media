@@ -103,6 +103,7 @@
   "dialog.edit_shelf": "Rinomina ripiano",
   "dialog.gone": "Il modulo si è chiuso perché il suo record è stato eliminato.",
   "dialog.kind_change": "I dettagli del vecchio tipo restano. Li rivedi se ripristini quel tipo.",
+  "dialog.kind_change_linked": "Il collegamento e tutti i dettagli che vengono dalla ricerca spariscono. Le tue modifiche restano.",
   "dialog.move": "Sposta copia",
   "dialog.new_item": "Questo titolo è nuovo. Viene aggiunto anche l’elemento.",
   "dialog.own_copy": "Copia posseduta",

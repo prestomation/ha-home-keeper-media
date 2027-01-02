@@ -661,6 +661,14 @@ describe('edit an item', () => {
     expect(fake.calls('update_item')).toEqual([{ item_id: 'i-harbor', kind: 'other', creators: [], other: { label: 'Opera film' } }]);
   });
 
+  it('says that a new kind removes the link and the details of the lookup', async () => {
+    await open('/items/i-orbit');
+    await click('edit-item');
+    expect($('[data-k="kind-note"]')).toBeNull();
+    await change($('#dlg [name="kind"]'), 'other');
+    expect(text('[data-k="kind-note"]')).toBe('The link and all details from the lookup go away. Your own changes stay.');
+  });
+
   it('finds, changes, updates and removes the record of the lookup', async () => {
     const fake = await open('/items/i-harbor', { replies: { lookup: { results: [{ ref: { source: 'tmdb', id: '5' }, title: 'A', year: 1, overview: '', poster: null }] } } });
     await click('link');

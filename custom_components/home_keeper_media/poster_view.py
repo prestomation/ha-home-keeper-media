@@ -11,6 +11,7 @@ from __future__ import annotations
 from http import HTTPStatus
 
 from aiohttp import web
+from homeassistant.auth.models import User
 from homeassistant.components.http import KEY_HASS_USER, HomeAssistantView
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError, Unauthorized
@@ -20,6 +21,7 @@ from .const import DOMAIN
 from .core.fields import MediaError
 from .posters import TYPES
 from .runtime import loaded
+from .scan_kit.files import PhotoView
 from .services import async_take_poster, error_of
 from .texts import async_text
 
@@ -31,6 +33,14 @@ _STATUS = {
     "item_not_found": HTTPStatus.NOT_FOUND,
     "poster_too_large": HTTPStatus.REQUEST_ENTITY_TOO_LARGE,
 }
+
+
+def can_send(user: User | None) -> bool:
+    """Whether this user can send a picture: an admin who is a person.
+
+    Home Assistant makes a user for each of its own programs, such as the Supervisor.
+    """
+    return user is not None and not user.system_generated and user.is_admin
 
 
 class PosterView(HomeAssistantView):
@@ -63,8 +73,7 @@ class PosterView(HomeAssistantView):
 
     async def post(self, request: web.Request, name: str) -> web.Response:
         """Store the picture in the body as the own poster of the item *name*."""
-        user = request[KEY_HASS_USER]
-        if not user.is_admin:
+        if not can_send(request.get(KEY_HASS_USER)):
             raise Unauthorized
         try:
             body = await _body(request)
@@ -86,6 +95,16 @@ class PosterView(HomeAssistantView):
         )
         status = _STATUS.get(key, HTTPStatus.BAD_REQUEST)
         return self.json_message(text, status, message_code=key)
+
+
+class ScanPhotoView(PhotoView):
+    """The address of the scan photos, which takes a photo only from a person."""
+
+    async def post(self, request: web.Request, file: str) -> web.Response:
+        """Store the photo, as the view of the kit does."""
+        if not can_send(request.get(KEY_HASS_USER)):
+            return web.Response(status=HTTPStatus.FORBIDDEN)
+        return await super().post(request, file)
 
 
 async def _body(request: web.Request) -> bytes:

@@ -99,6 +99,7 @@
   "dialog.edit_shelf": "Byt namn på hyllplan",
   "dialog.gone": "Formuläret stängdes eftersom dess post togs bort.",
   "dialog.kind_change": "Uppgifterna för den gamla typen finns kvar. Du ser dem igen om du ändrar tillbaka typen.",
+  "dialog.kind_change_linked": "Länken och alla uppgifter från sökningen försvinner. Dina egna ändringar finns kvar.",
   "dialog.move": "Flytta exemplar",
   "dialog.new_item": "Den här titeln är ny. Mediet läggs också till.",
   "dialog.own_copy": "Eget exemplar",

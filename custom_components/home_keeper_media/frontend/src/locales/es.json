@@ -103,6 +103,7 @@
   "dialog.edit_shelf": "Renombrar estante",
   "dialog.gone": "El formulario se ha cerrado porque su registro se ha eliminado.",
   "dialog.kind_change": "Los datos del tipo anterior se mantienen. Vuelven a aparecer si recuperas ese tipo.",
+  "dialog.kind_change_linked": "El enlace y todos los datos de la búsqueda desaparecen. Tus propios cambios se mantienen.",
   "dialog.move": "Mover ejemplar",
   "dialog.new_item": "Este título es nuevo. El elemento también se añade.",
   "dialog.own_copy": "Ejemplar propio",

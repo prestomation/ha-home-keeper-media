@@ -239,12 +239,11 @@ class Lookups:
     async def _async_read(self, ref: Ref, row: Record, poster: bool) -> content.Reading:
         """Read a record with its poster. *row* is what the item has of a lookup.
 
-        If only the poster does not come, the one that is there stays, and a pass asks
-        for it again.
+        ``content.reading`` decides what a poster that does not come means.
         """
         provider = self._providers[ref.source]
         language = provider.language
-        file: str | None = ""
+        file: str | content.NoPoster = content.NoPoster.NONE
         async with self._asking():
             found = await provider.fetch(ref.id)
             if found is None:
@@ -254,13 +253,13 @@ class Lookups:
                 try:
                     data = await provider.picture(found.poster)
                 except MediaError:
-                    file = None
+                    file = content.NoPoster.FAILED
                 else:
                     if data is not None:
                         saved = await self._posters.async_save(
                             ref.source, data, row["poster"]
                         )
-                        file = saved or ""
+                        file = saved or content.NoPoster.NOT_A_PICTURE
         return content.reading(ref, found, language, row, file)
 
     # ── The background work ──────────────────────────────────────────────────

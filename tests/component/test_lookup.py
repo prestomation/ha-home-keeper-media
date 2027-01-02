@@ -344,6 +344,32 @@ async def test_a_poster_that_is_no_picture_is_left_out(hass, keyed, tmdb, call) 
     assert await poster_files(hass) == []
 
 
+@pytest.mark.parametrize("body", [b"<html>Try later</html>", b""])
+async def test_a_reply_that_is_no_picture_keeps_the_good_poster(
+    hass, keyed, tmdb, call, store, work, body
+) -> None:
+    item_id = (await call("add_item", ref=HARBOR))["item"]["id"]
+    (good,) = await poster_files(hass)
+    tmdb.answer = {"/t/p/": (200, body)}
+    item = (await call("refresh_item", item_id=item_id))["item"]
+    await hass.async_block_till_done()
+    assert item["poster"].endswith(good)
+    assert await poster_files(hass) == [good]
+    # The next try comes soon, and not after 150 days.
+    tmdb.answer = {}
+    tmdb.paths()
+    await later(hass, store, 1)
+    await run(hass, work)
+    assert [path for path in tmdb.paths() if "/t/p/" in path]
+    (row,) = store.state["local"]["lookup"].values()
+    assert (row["poster"], row["poster_due"]) == (good, False)
+    # An error 404 says that the source has no poster now.
+    tmdb.answer = {"/t/p/": (404, b"")}
+    assert (await call("refresh_item", item_id=item_id))["item"]["poster"] is None
+    (row,) = store.state["local"]["lookup"].values()
+    assert row["poster_due"] is False
+
+
 async def test_refresh_links_an_item_and_keeps_the_work_of_the_user(
     hass, keyed, tmdb, call
 ) -> None:
@@ -372,6 +398,59 @@ async def test_refresh_an_item_of_another_kind(hass, keyed, tmdb, call) -> None:
     item_id = (await call("add_item", **data))["item"]["id"]
     key = await error(call, "refresh_item", item_id=item_id, ref=HARBOR)
     assert key == "lookup_kind"
+
+
+async def test_a_link_for_another_kind(hass, keyed, tmdb, call, store) -> None:
+    data = {"kind": "other", "other": {"label": "Vinyl"}, "title": "A"}
+    for link in ({"ref": HARBOR}, {"refs": {"tmdb": "900001"}}):
+        assert await error(call, "add_item", **data, **link) == "lookup_kind"
+    assert store.state["items"] == {}
+
+
+async def test_a_new_kind_removes_the_link_and_the_poster(
+    hass, keyed, tmdb, call, store, work
+) -> None:
+    item_id = (await call("add_item", ref=HARBOR))["item"]["id"]
+    assert len(await poster_files(hass)) == 1
+    await hass.async_block_till_done()
+    events = async_capture_events(hass, f"{DOMAIN}_item_updated")
+    data = {"kind": "other", "other": {"label": "Vinyl"}}
+    item = (await call("update_item", item_id=item_id, **data))["item"]
+    await hass.async_block_till_done()
+    assert (item["title"], item["year"], item["ref"], item["poster"]) == (
+        "The Glass Harbor",
+        None,
+        None,
+        None,
+    )
+    assert (item["refs"], item["genres"]) == ({}, [])
+    assert await poster_files(hass) == []
+    assert store.state["local"]["lookup"] == {}
+    tmdb.paths()
+    await later(hass, store, 200)
+    await run(hass, work)
+    assert (len(events), tmdb.paths()) == (1, [])
+
+
+@pytest.mark.parametrize("has_link", [True, False])
+async def test_the_kind_changes_during_a_refresh(
+    hass, keyed, tmdb, call, store, has_link
+) -> None:
+    data = {"ref": HARBOR} if has_link else {"title": "A"}
+    item_id = (await call("add_item", **data))["item"]["id"]
+    tmdb.hold, tmdb.waiting = asyncio.Event(), asyncio.Event()
+    task = hass.async_create_task(
+        error(call, "refresh_item", item_id=item_id, ref=HARBOR)
+    )
+    await tmdb.waiting.wait()
+    await call("update_item", item_id=item_id, kind="other", other={"label": "CD"})
+    before = store.state
+    tmdb.hold.set()
+    tmdb.hold = None
+    assert await task == ("lookup_changed" if has_link else "lookup_kind")
+    await hass.async_block_till_done()
+    assert store.state["items"] == before["items"]
+    assert await poster_files(hass) == []
 
 
 async def test_unlink_an_item(hass, keyed, tmdb, call, store) -> None:

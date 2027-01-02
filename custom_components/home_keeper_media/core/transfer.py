@@ -143,6 +143,8 @@ class _Row:
     values: Record = field(default_factory=dict)
     result: Record = field(default_factory=dict)
     marks: dict[str, str] = field(default_factory=dict)
+    #: The fields of an item that the file has, such as ``movie.runtime``.
+    names: set[str] = field(default_factory=set)
 
 
 def _fill(record: Record, values: Record) -> Record:
@@ -365,6 +367,10 @@ class _Import:
         if old is None and data.get("created_at"):
             values["created_at"] = timestamp(data["created_at"], "created_at")
         base = old or blank_item(self.ctx.now)
+        values, row.marks = marks.without_foreign(
+            kind or base["kind"], values, row.marks
+        )
+        row.names = {*values, *(f"{k}.{n}" for k in kinds for n in kinds[k])}
         row.values = values | {
             "kinds": {
                 name: blank_kind(name) | base["kinds"].get(name, {}) | section
@@ -381,6 +387,14 @@ class _Import:
     def item(self, row: _Row) -> None:
         new = row.result
         old = self.draft.state["items"].get(row.key)
+        linked: Record | None = old
+        if old and old["kind"] != new["kind"]:
+            # As in update_item. The fields of the file are the ones of the user.
+            had = marks.row_of(self.draft.state, row.key)
+            had = had | {"filled": had["filled"] | dict.fromkeys(row.names, "")}
+            new = marks.unlinked(new, had, row.values.get("refs", ()))
+            self.draft.drop_local(marks.LOCAL, row.key)
+            linked = None
         if row.values.get("wishlist"):
             self.wishes.add(row.key)
         if new != old:
@@ -394,7 +408,7 @@ class _Import:
                 self.draft.leave_list(row.key)
         self.store(row, new)
         is_found = row.key in self.found
-        mine = marks.imported(self.draft.state, old, new, row.marks, found=is_found)
+        mine = marks.imported(self.draft.state, linked, new, row.marks, found=is_found)
         if mine:
             self.marks[row.key] = mine
 

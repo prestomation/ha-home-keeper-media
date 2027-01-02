@@ -16,6 +16,7 @@ from unittest.mock import Mock, patch
 import pytest
 from conftest import settle
 from ha_harness import MockConfigEntry
+from homeassistant.auth.const import GROUP_ID_ADMIN
 from homeassistant.components.http.auth import async_sign_path
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.util.file import WriteError
@@ -211,6 +212,23 @@ async def test_who_can_use_the_address(
         assert (await admin.request(method, shown)).status == 405
     signed = async_sign_path(hass, shown, timedelta(minutes=1))
     assert (await nobody.get(signed)).status == 200
+
+
+@pytest.mark.parametrize("path", [POSTER_PATH, SCAN_PHOTO_PATH])
+async def test_a_user_of_a_program_sends_no_picture(
+    hass, home, hass_client, names, folder, path
+) -> None:
+    """Such as the Supervisor, which Home Assistant made and which is an admin."""
+    program = await hass.auth.async_create_system_user(
+        "Program", group_ids=[GROUP_ID_ADMIN]
+    )
+    assert program.is_admin
+    login = await hass.auth.async_create_refresh_token(program)
+    client = await hass_client(hass.auth.async_create_access_token(login))
+    url = path.format(name=home["item"], file="a" * 32 + ".jpg") + "?side=cover"
+    assert (await client.post(url, data=picture())).status in (401, 403)
+    assert (await names(), await names(folder.parent / PHOTO_FOLDER)) == ([], [])
+    assert (await (await hass_client()).post(url, data=picture())).status == 200
 
 
 @pytest.mark.allowed_log("cannot be used", reason="a full disk is a case")

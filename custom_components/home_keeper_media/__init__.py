@@ -28,10 +28,10 @@ from .home_keeper import HomeKeeperLink
 from .library import LibraryLink
 from .loan_sync import LoanSync, async_delete_tasks, async_forget
 from .lookups import Lookups
-from .poster_view import PosterView
+from .poster_view import PosterView, ScanPhotoView
 from .posters import PosterFiles
 from .runtime import MediaConfigEntry, MediaData
-from .scan_kit.files import PhotoFiles, PhotoView
+from .scan_kit.files import PhotoFiles
 from .scans import Scans, read_queue
 from .services import async_register_services
 from .store import MediaStore, async_keep
@@ -58,7 +58,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         return entries[0].runtime_data.scans if entries else None
 
     hass.http.register_view(
-        PhotoView(
+        ScanPhotoView(
             DOMAIN,
             lambda: found.files if (found := scans()) else None,
             lambda user, file: bool((found := scans()) and found.may_read(user, file)),

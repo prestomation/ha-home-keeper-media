@@ -310,6 +310,7 @@ def _with_item_data(item: Record, data: Record) -> Record:
     out["kinds"] = kinds
     if out["kind"] == KIND_OTHER and not rules.label_of(out):
         raise MediaError("field_required", field="other.label")
+    marks.check_new_ids(item["refs"], out)
     return out
 
 
@@ -324,19 +325,33 @@ def add_item(state: State, data: Record, ctx: Context) -> Change:
 
 
 def update_item(state: State, item_id: str, data: Record, ctx: Context) -> Change:
-    """Change an item. A new kind keeps the fields of the old kind in the document."""
+    """Change an item. A new kind keeps the fields of the old kind in the document.
+
+    The link belongs to the old kind. So a new kind also does what
+    :func:`~.content.unlink_item` does, and what the user typed stays.
+    """
     old = get(state, "items", item_id)
-    item, changed = _merge(old, _with_item_data(old, data))
+    typed = item = _with_item_data(old, data)
     draft = Draft(state)
+    gone = []
+    if item["kind"] != old["kind"]:
+        row = marks.touched(state, old, item) or marks.row_of(state, item_id)
+        item = marks.unlinked(item, row, data.get("refs") or ())
+        typed = typed | {"refs": item["refs"]}
+        gone = [marks.POSTER] if marks.sees_poster_go(old, row) else []
+        draft.drop_local(marks.LOCAL, item_id)
+    item, changed = _merge(old, item)
     if changed:
         item["updated_at"] = ctx.now
         if item["read"]:
-            item["read"] = _typed(item["read"], old, item)
+            item["read"] = _typed(item["read"], old, typed)
         draft.put("items", item)
-        if row := marks.touched(state, old, item):
-            rows = state["local"].get(marks.LOCAL, {})
-            draft.section("local")[marks.LOCAL] = rows | {item_id: row}
-        draft.fire("item_updated", id=item_id, kind=item["kind"], changed=changed)
+        if new := marks.touched(draft.state, old, typed):
+            rows = draft.state["local"].get(marks.LOCAL, {})
+            draft.section("local")[marks.LOCAL] = rows | {item_id: new}
+        draft.fire(
+            "item_updated", id=item_id, kind=item["kind"], changed=changed + gone
+        )
     return draft.done(item)
 
 

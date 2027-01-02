@@ -152,7 +152,7 @@ function editItemForm(ctx: ViewCtx, f: Form, item: Item): string {
       f.text('runtime', t('field.runtime'), item.movie?.runtime, numberInput(ctx.lib, 'runtime'), 'small')
     : f.text('creators', t('field.creators'), list(item.creators), commas, 'wide');
   return `<div class="hkm-fields">${kindField(ctx, f, item.kind)}${kind === 'other' ? labelField(ctx, f, item.other?.label) : ''}</div>
-    ${kind === item.kind ? '' : `<p class="hkm-muted small" data-k="kind-note">${tx('dialog.kind_change')}</p>`}
+    ${kind === item.kind ? '' : `<p class="hkm-muted small" data-k="kind-note">${tx(item.ref ? 'dialog.kind_change_linked' : 'dialog.kind_change')}</p>`}
     <div class="hkm-fields">
       ${f.text('title', t('field.title'), item.title, `${max(ctx, 'title')} required`, 'wide')}
       ${special}

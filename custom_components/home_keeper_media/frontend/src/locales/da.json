@@ -99,6 +99,7 @@
   "dialog.edit_shelf": "Omdøb hylde",
   "dialog.gone": "Formularen blev lukket, fordi dens post blev slettet.",
   "dialog.kind_change": "Detaljerne for den gamle type bliver. Du ser dem igen, hvis du skifter typen tilbage.",
+  "dialog.kind_change_linked": "Linket og alle detaljer fra opslaget forsvinder. Dine egne ændringer bliver.",
   "dialog.move": "Flyt eksemplar",
   "dialog.new_item": "Denne titel er ny. Mediet tilføjes også.",
   "dialog.own_copy": "Eget eksemplar",

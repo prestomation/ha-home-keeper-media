@@ -6,7 +6,7 @@ not here: it is in ``local``, and only the layer on top can read it.
 
 from __future__ import annotations
 
-from . import rules, transitions
+from . import marks, rules, transitions
 from .lookup import RecognizedItem, recognized, scanned_label
 from .models import FORMAT_DIGITAL, KIND_OTHER, KINDS, Record, State
 from .transitions import Change, Context, Draft
@@ -98,6 +98,22 @@ def _item_data(kind: str, values: Record, creators: list[str]) -> Record:
     return data
 
 
+def _creators(state: State, item: Record, kind: str) -> list[str]:
+    """The creators that an item takes along to another *kind*.
+
+    The names of a lookup do not come along, because they go away with the link.
+    """
+    field = f"{item['kind']}.{KINDS[item['kind']].creators}"
+    row = marks.row_of(state, item["id"])
+    if (
+        kind != item["kind"]
+        and row["filled"].get(field)
+        and marks.is_ours(item, row, field)
+    ):
+        return list(item["creators"])
+    return rules.creators_of(item)
+
+
 def use_reading(
     state: State,
     item_id: str,
@@ -114,7 +130,7 @@ def use_reading(
     """
     old = transitions.get(state, "items", item_id)
     kind = str(values.get("kind", old["kind"]))
-    data = _item_data(kind, values, rules.creators_of(old))
+    data = _item_data(kind, values, _creators(state, old, kind))
     change = transitions.update_item(state, item_id, data, ctx)
     if change.events:
         before = set((old["read"] or {}).get("by_hand", ()))

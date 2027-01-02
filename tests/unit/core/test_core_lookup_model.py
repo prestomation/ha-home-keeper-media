@@ -225,6 +225,9 @@ class ContentMachine(RuleBasedStateMachine):
         for file in content.unused(self.state, [reading.poster]):
             self.files.pop(file, None)
 
+    def is_movie(self, key: str) -> bool:
+        return self.state["items"][key]["kind"] == "movie"
+
     def forget_the_emptied_fields(self, key: str) -> None:
         """A later link starts new, so it fills each field that is empty."""
         for field in FIELDS:
@@ -299,7 +302,7 @@ class ContentMachine(RuleBasedStateMachine):
         n=ITEMS,
         record=st.none() | RECORDS,
         comes=st.booleans(),
-        meanwhile=st.sampled_from(["nothing", "no poster", "no link"]),
+        meanwhile=st.sampled_from(["nothing", "no poster", "no link", "kind"]),
     )
     def refresh(self, n, record, comes, meanwhile):
         """A refresh. With *record*, the user selects another record.
@@ -319,10 +322,19 @@ class ContentMachine(RuleBasedStateMachine):
             self.remove_the_poster(n)
         elif meanwhile == "no link":
             self.unlink(n)
+        elif meanwhile == "kind":
+            self.change_the_kind(n)
         is_link = bool(record)
         if marks.ref_of(self.state["items"][key]) != link:
             # The user who removed the link was later, so the item has no link.
             with pytest.raises(MediaError, match="lookup_changed"):
+                content.refresh(
+                    self.state, start, key, reading, self.context, link=is_link
+                )
+            self.drop_unused(reading)
+            return
+        if not self.is_movie(key):
+            with pytest.raises(MediaError, match="lookup_kind"):
                 content.refresh(
                     self.state, start, key, reading, self.context, link=is_link
                 )
@@ -352,7 +364,40 @@ class ContentMachine(RuleBasedStateMachine):
         if (key := self.pick(n)) is None:
             return
         data = {"refs": {"tmdb": link} if link else {}}
+        if link and not self.is_movie(key):
+            with pytest.raises(MediaError, match="lookup_kind"):
+                tr.update_item(self.state, key, data, self.context)
+            return
         self.apply(tr.update_item(self.state, key, data, self.context))
+
+    @rule(n=ITEMS)
+    def change_the_kind(self, n):
+        """The link and its content go, and the values of the user stay."""
+        if (key := self.pick(n)) is None:
+            return
+        data = {"kind": "movie"}
+        if self.is_movie(key):
+            data = {"kind": "other", "other": {"label": "user label"}}
+        own = self.state["items"][key]["poster"]
+        change = tr.update_item(self.state, key, data, self.context)
+        assert len(change.events) == 1
+        self.apply(change)
+        assert self.state["items"][key]["poster"] == own
+        self.assert_no_content(key, title_stays=("title",))
+        self.forget_the_link(key, "title")
+
+    @rule(n=ITEMS)
+    def load_a_document_of_an_old_version(self, n):
+        """0.1.0b2 to b5 changed only the kind, and the link stayed."""
+        if (key := self.pick(n)) is None or not self.is_movie(key):
+            return
+        item = self.state["items"][key]
+        kinds = item["kinds"] | {"other": {"label": "user label"}}
+        items = self.state["items"] | {key: item | {"kind": "other", "kinds": kinds}}
+        old = json.dumps(self.state | {"items": items})
+        self.state = document.load(json.loads(old))
+        self.tidy()
+        self.forget_the_link(key, "title")
 
     @rule(n=ITEMS)
     def delete(self, n):
@@ -596,6 +641,14 @@ class ContentMachine(RuleBasedStateMachine):
                 assert value is None or value % 2 == 0, (field, value)
         poster = self.poster(key)
         assert poster is None or poster[1] == "own"
+
+    @invariant()
+    def only_a_movie_has_a_link_and_content(self):
+        for key, item in self.state["items"].items():
+            if item["kind"] != "movie":
+                assert item["refs"] == {}
+                assert key not in self.state["local"].get("lookup", {})
+                self.assert_no_content(key, title_stays=("title",))
 
     @invariant()
     def each_value_of_the_user_stays(self):

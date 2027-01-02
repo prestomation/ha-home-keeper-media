@@ -77,7 +77,10 @@ its details and its poster. Each value that the call gives wins.
 - The results have `ref`, `title`, `year`, `overview`, `poster` and `box_set`. Add a box set as 1
   item.
 - `refresh_item` reads the details again. With `ref`, it links the item to another record.
-- `unlink_item` removes the link and the details that came with it.
+- `unlink_item` removes the link and the details that came with it. A new `kind` in `update_item`
+  does the same.
+- The link is for a movie. For another kind, a call with a link fails with the key `lookup_kind`,
+  and an import leaves the link out.
 - An item has `ref`, `poster` and `poster_source`. `poster_source` is `tmdb`, `own` or null.
 - `poster` is a path that needs a login. For an `<img>`, ask Home Assistant for a signed path.
 - To give an item its own poster, send a JPEG, PNG or WebP file as the body of a `POST` to

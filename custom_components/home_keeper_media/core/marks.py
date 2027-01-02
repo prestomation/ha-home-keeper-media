@@ -25,10 +25,11 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+from collections.abc import Collection, Mapping
 from typing import Any
 
 from .fields import MediaError
-from .lookup import SOURCES, Ref
+from .lookup import SOURCES, Ref, check_ref_kind
 from .models import Record, State, blank_item, blank_kind, blank_lookup
 
 #: The purpose of the rows in ``local``.
@@ -78,11 +79,29 @@ def mark(value: Any) -> str:
 
 
 def ref_of(item: Record) -> Ref | None:
-    """The link of an item to a source that this version knows."""
-    for source in SOURCES:
-        if source in item["refs"]:
-            return Ref(source, item["refs"][source])
+    """The link of an item to a source that this version knows.
+
+    An id of a source for another kind is no link. Ask only this function for the link.
+    """
+    for name, source in SOURCES.items():
+        if name in item["refs"] and source.kind == item["kind"]:
+            return Ref(name, item["refs"][name])
     return None
+
+
+def has_id(item: Record) -> bool:
+    """Whether the item names a record of a source, also of one for another kind."""
+    return any(name in item["refs"] for name in SOURCES)
+
+
+def check_new_ids(old: Mapping[str, str], item: Record) -> None:
+    """Refuse a new id of a source that is for another kind. *old* are the ids before.
+
+    An old id is no error, so a caller can send the full item with a new kind.
+    """
+    for name in SOURCES:
+        if (ref := item["refs"].get(name)) is not None and ref != old.get(name):
+            check_ref_kind(Ref(name, ref), item["kind"])
 
 
 def row_of(state: State, item_id: str) -> Record:
@@ -104,6 +123,43 @@ def wants_poster(row: Record, *, link: bool) -> bool:
     The user can have removed it, and then only a new *link* brings one again.
     """
     return link or row["filled"].get(POSTER) != ""
+
+
+# ── To take the content out ──────────────────────────────────────────────────
+
+
+def emptied(item: Record, row: Record, keep: Collection[str]) -> tuple[Record, Record]:
+    """An item without the content, and its row. The fields in *keep* stay."""
+    marks = {}
+    for name in row["filled"]:
+        if name == POSTER or not is_ours(item, row, name):
+            marks[name] = ""
+        elif name in keep:
+            marks[name] = row["filled"][name]
+        else:
+            item = with_value(item, name, blank(name))
+    empty = {"language": "", "at": "", POSTER: "", "poster_due": False}
+    return item, row | empty | {"filled": marks}
+
+
+def unlinked(item: Record, row: Record, new: Collection[str] = ()) -> Record:
+    """An item without its link and the content that came with it. The title stays.
+
+    *new* has the sources whose id came with this change. Such an id stays, if the
+    source is for the kind of the item.
+    """
+    item, _ = emptied(item, row, ("title",))
+    refs = {
+        name: ref
+        for name, ref in item["refs"].items()
+        if name not in SOURCES or (name in new and SOURCES[name].kind == item["kind"])
+    }
+    return item | {"refs": refs}
+
+
+def sees_poster_go(old: Record, row: Record) -> bool:
+    """Whether the item shows another picture after the poster of the source goes."""
+    return bool(row[POSTER]) and old[POSTER] is None
 
 
 # ── Changes of the user ──────────────────────────────────────────────────────
@@ -131,7 +187,7 @@ def touched(state: State, old: Record, new: Record) -> Record | None:
 
 def to_export(item: Record, row: Record) -> dict[str, str]:
     """The marks for a row of an export."""
-    if ref_of(item) is None:
+    if not has_id(item):
         return {}
     out = {}
     for name, old in row["filled"].items():
@@ -150,6 +206,23 @@ def from_export(data: Record) -> dict[str, str]:
     ):
         raise MediaError("invalid_field", field=EXPORTED)
     return {name: marks[name] for name in (*_FIELDS, POSTER) if name in marks}
+
+
+def without_foreign(
+    kind: str, values: Record, given: dict[str, str]
+) -> tuple[Record, dict[str, str]]:
+    """The general fields and the marks of a row of a file, without a wrong link.
+
+    A file of an older version can have an id of a source for another kind. It goes, and
+    so does each value that came with it. The title stays.
+    """
+    refs = values.get("refs", {})
+    foreign = {name for name in refs if name in SOURCES and SOURCES[name].kind != kind}
+    if not foreign:
+        return values, given
+    gone = {n for n in values if n != "title" and given.get(n) == mark(values[n])}
+    kept = {name: value for name, value in values.items() if name not in gone}
+    return kept | {"refs": {n: r for n, r in refs.items() if n not in foreign}}, {}
 
 
 def imported(

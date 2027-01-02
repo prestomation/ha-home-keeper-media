@@ -99,6 +99,7 @@
   "dialog.edit_shelf": "Rename shelf",
   "dialog.gone": "The form closed, because its record was deleted.",
   "dialog.kind_change": "The details of the old kind stay. They show again if you change the kind back.",
+  "dialog.kind_change_linked": "The link and all details from the lookup go away. Your own changes stay.",
   "dialog.move": "Move copy",
   "dialog.new_item": "This title is new. The item is added too.",
   "dialog.own_copy": "Owned copy",

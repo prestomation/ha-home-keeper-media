@@ -99,6 +99,7 @@
   "dialog.edit_shelf": "Gi hyllen nytt navn",
   "dialog.gone": "Skjemaet ble lukket fordi oppføringen ble slettet.",
   "dialog.kind_change": "Detaljene for den gamle typen blir værende. Du ser dem igjen hvis du bytter typen tilbake.",
+  "dialog.kind_change_linked": "Lenken og alle detaljer fra oppslaget forsvinner. Dine egne endringer blir værende.",
   "dialog.move": "Flytt eksemplar",
   "dialog.new_item": "Denne tittelen er ny. Mediet blir også lagt til.",
   "dialog.own_copy": "Eget eksemplar",

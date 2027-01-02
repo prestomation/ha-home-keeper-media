@@ -103,6 +103,7 @@
   "dialog.edit_shelf": "Canvia el nom del prestatge",
   "dialog.gone": "El formulari s’ha tancat perquè el registre s’ha suprimit.",
   "dialog.kind_change": "Les dades del tipus antic es mantenen. Tornen a sortir si recuperes aquell tipus.",
+  "dialog.kind_change_linked": "L’enllaç i totes les dades de la cerca desapareixen. Els teus canvis es mantenen.",
   "dialog.move": "Mou l’exemplar",
   "dialog.new_item": "Aquest títol és nou. L’element també s’afegeix.",
   "dialog.own_copy": "Exemplar propi",

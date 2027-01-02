@@ -95,6 +95,7 @@
   "dialog.edit_shelf": "重命名书架层",
   "dialog.gone": "表单已关闭，因为其记录已被删除。",
   "dialog.kind_change": "旧类型的信息会保留。改回该类型后会再次显示。",
+  "dialog.kind_change_linked": "关联以及所有来自查询的信息会被移除。你自己的修改会保留。",
   "dialog.move": "移动副本",
   "dialog.new_item": "这是新标题。条目也会被添加。",
   "dialog.own_copy": "自有副本",

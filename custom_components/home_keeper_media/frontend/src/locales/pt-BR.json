@@ -103,6 +103,7 @@
   "dialog.edit_shelf": "Renomear prateleira",
   "dialog.gone": "O formulário foi fechado porque o registro foi excluído.",
   "dialog.kind_change": "Os dados do tipo antigo continuam. Eles aparecem de novo se você voltar ao tipo anterior.",
+  "dialog.kind_change_linked": "O vínculo e todos os dados que vieram da busca serão removidos. As suas próprias alterações continuam.",
   "dialog.move": "Mover exemplar",
   "dialog.new_item": "Este título é novo. O item também é adicionado.",
   "dialog.own_copy": "Exemplar próprio",

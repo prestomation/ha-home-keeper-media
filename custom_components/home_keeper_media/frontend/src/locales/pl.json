@@ -107,6 +107,7 @@
   "dialog.edit_shelf": "Zmień nazwę półki",
   "dialog.gone": "Formularz został zamknięty, ponieważ jego wpis usunięto.",
   "dialog.kind_change": "Dane starego rodzaju zostają. Zobaczysz je znowu po przywróceniu rodzaju.",
+  "dialog.kind_change_linked": "Powiązanie i wszystkie dane z wyszukiwania znikną. Twoje własne zmiany zostaną.",
   "dialog.move": "Przenieś egzemplarz",
   "dialog.new_item": "Ten tytuł jest nowy. Pozycja też zostanie dodana.",
   "dialog.own_copy": "Własny egzemplarz",

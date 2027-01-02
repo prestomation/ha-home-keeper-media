@@ -107,6 +107,7 @@
   "dialog.edit_shelf": "Přejmenovat polici",
   "dialog.gone": "Formulář se zavřel, protože byl jeho záznam smazán.",
   "dialog.kind_change": "Údaje starého druhu zůstanou. Uvidíte je znovu, když druh vrátíte zpět.",
+  "dialog.kind_change_linked": "Odkaz a všechny údaje z vyhledávání zmizí. Vaše vlastní změny zůstanou.",
   "dialog.move": "Přesunout výtisk",
   "dialog.new_item": "Tento název je nový. Přidá se i položka.",
   "dialog.own_copy": "Vlastní výtisk",

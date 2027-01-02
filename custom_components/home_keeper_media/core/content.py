@@ -12,6 +12,7 @@ from __future__ import annotations
 from collections.abc import Collection, Iterable, Mapping
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+from enum import Enum, auto
 from typing import Any
 
 from . import transitions
@@ -23,12 +24,16 @@ from .marks import (
     NAME_FIELDS,
     POSTER,
     blank,
+    emptied,
+    has_id,
     is_ours,
     mark,
     read,
     ref_of,
     row_of,
+    sees_poster_go,
     to_export,
+    unlinked,
     wants_poster,
     with_value,
 )
@@ -59,16 +64,30 @@ class Reading:
     poster_due: bool = False
 
 
-def reading(
-    ref: Ref, content: Content, language: str, row: Record, file: str | None
-) -> Reading:
-    """The content of a record with the saved *file* of its poster.
+class NoPoster(Enum):
+    """Why a read has no file of a poster."""
 
-    None is a poster that did not come. The one that is there then stays, if it is the
-    poster of the same record.
+    #: The item wants none, or the source has none. An error 404 says the same.
+    NONE = auto()
+    #: The source gave no answer.
+    FAILED = auto()
+    #: The source gave an answer that is not a picture.
+    NOT_A_PICTURE = auto()
+
+
+def reading(
+    ref: Ref, content: Content, language: str, row: Record, poster: str | NoPoster
+) -> Reading:
+    """The content of a record with the saved file of its *poster*.
+
+    If the source has a poster that did not come, the one that is there stays, if it is
+    the poster of the same record. A pass then asks again. So an error page with the
+    status 200 deletes no good poster.
     """
-    if file is not None:
-        return Reading(ref, content, language, file)
+    if poster is NoPoster.NONE:
+        return Reading(ref, content, language)
+    if isinstance(poster, str):
+        return Reading(ref, content, language, poster)
     old = row[POSTER] if _is_of(row, ref) else ""
     return Reading(ref, content, language, old, poster_due=True)
 
@@ -179,7 +198,10 @@ def fill(
     """
     old = transitions.get(state, "items", item_id)
     ref = reading.ref
-    if not link and ref_of(old) != ref:
+    if link:
+        # The kind can be another one since the start of the read.
+        check_ref_kind(ref, old["kind"])
+    elif ref_of(old) != ref:
         return Change(state, dict(old), ())
     before = row_of(state, item_id)
     source = SOURCES[ref.source]
@@ -264,32 +286,16 @@ def add_item(state: State, data: Record, reading: Reading, ctx: Context) -> Chan
     return Change(after.state, after.record, added.events)
 
 
-def _emptied(item: Record, row: Record, keep: Collection[str]) -> tuple[Record, Record]:
-    """An item without the content, and its row. The fields in *keep* stay."""
-    marks = {}
-    for name in row["filled"]:
-        if name == POSTER or not is_ours(item, row, name):
-            marks[name] = ""
-        elif name in keep:
-            marks[name] = row["filled"][name]
-        else:
-            item = with_value(item, name, blank(name))
-    empty = {"language": "", "at": "", POSTER: "", "poster_due": False}
-    return item, row | empty | {"filled": marks}
-
-
 def unlink_item(state: State, item_id: str) -> Change:
     """Remove the link of an item, and the content that came with it.
 
-    The title stays. This also cleans up after a caller who changed ``refs``.
+    The title stays. This also cleans up after a caller who changed ``refs``, and it
+    removes an id of a source for another kind, which older versions could store.
     """
     old = transitions.get(state, "items", item_id)
     row = row_of(state, item_id)
-    item, _ = _emptied(old, row, ("title",))
-    refs = {k: v for k, v in old["refs"].items() if k not in SOURCES}
-    item = item | {"refs": refs}
-    gone = row["poster"] and old["poster"] is None
-    return _put(state, old, item, None, *([POSTER] if gone else []))
+    gone = [POSTER] if sees_poster_go(old, row) else []
+    return _put(state, old, unlinked(old, row), None, *gone)
 
 
 def remove_content(state: State, item_ids: Iterable[str]) -> Change:
@@ -302,7 +308,7 @@ def remove_content(state: State, item_ids: Iterable[str]) -> Change:
     count = 0
     for item_id in item_ids:
         old = state["items"][item_id]
-        item, rows[item_id] = _emptied(old, rows[item_id], NAME_FIELDS)
+        item, rows[item_id] = emptied(old, rows[item_id], NAME_FIELDS)
         count += 1
         if item != old:
             draft.put("items", item)
@@ -405,12 +411,11 @@ def plan(state: State, now: str, languages: Mapping[str, str]) -> Plan:
     """
     time = datetime.fromisoformat(now)
     rows = state["local"].get(LOCAL, {})
-    refs = {key: ref_of(item) for key, item in state["items"].items()}
     unlink, remove = [], []
     due: list[tuple[str, str]] = []
-    for key, ref in refs.items():
-        if ref is None:
-            if key in rows:
+    for key, item in state["items"].items():
+        if (ref := ref_of(item)) is None:
+            if key in rows or has_id(item):
                 unlink.append(key)
             continue
         source = SOURCES[ref.source]

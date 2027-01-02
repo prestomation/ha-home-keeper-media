@@ -10,7 +10,7 @@ implements:
   - custom_components/home_keeper_media/core/document.py
   - custom_components/home_keeper_media/core/transfer.py
 related: [architecture, shared-places, store-and-services, cover-scan]
-source_hash: fa6bcb2d2441
+source_hash: 3a6183ca66a2
 ---
 
 # Pure core
@@ -59,6 +59,8 @@ the genres, the tags, the notes and `refs`. `refs` has the id of the item at eac
 has the label that the user typed, such as "Vinyl". `photos` and `read` come from a
 [scan](cover-scan.md). `rules.group_key` gives the group of an item
 in a list, with the label in a loose form, so "vinyl" and "Vinyl" are 1 group.
+A new kind keeps each section, but the link and the content of a lookup go away
+([movie-lookup.md](movie-lookup.md)).
 
 **Copy and loan.** A copy on loan keeps its `shelf_id`. `rules.where_is` looks for an open loan
 first, then for the shelf. A return thus gives the place from before the loan. A digital copy has
