@@ -229,6 +229,13 @@ def is_late(step: Step, state: State, _ctx: Context) -> Change:
     return remember(state, "todo", step.key, (step.link or {}) | {"is_late": True})
 
 
+def can_add(step: Step, state: State) -> bool:
+    """Whether the document still wants the to-do item after :func:`is_late`."""
+    item = state["items"].get(step.key)
+    is_wanted = item is not None and _target(state, item) == step.entity_id
+    return is_wanted and step.key in state["local"].get("todo", {})
+
+
 def done(step: Step, planned: State, state: State, ctx: Context) -> Change:
     """The change of the document after the to-do list has its part of *step*.
 

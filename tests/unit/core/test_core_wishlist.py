@@ -403,6 +403,8 @@ class WishlistMachine(RuleBasedStateMachine):
     def do(self, step, planned):
         if step.adds:
             yield from self.store(partial(wishlist.is_late, step))
+            if not wishlist.can_add(step, self.state):
+                return
             yield from self.call(step.entity_id, partial(self.add, step))
         elif step.do == "drop" and step.uid:
             yield from self.call(step.entity_id, partial(self.remove, step))
@@ -664,3 +666,29 @@ def test_a_late_item_does_not_take_the_to_do_item_of_another_one():
     model.a_call_fails()
     model.settle()
     assert len(model.lists[A]) == 2
+
+
+@pytest.mark.parametrize("steps", range(3, 12))
+def test_an_item_goes_while_its_link_is_saved(steps):
+    """The list gets no to-do item for an item that is gone."""
+    model = WishlistMachine()
+    model.start(title="Dusk")
+    model.take_off(which=1, how=tr.unwish)
+    model.change_wish(which=0, person="sam", buy=True)
+    model.go_on(steps=steps)
+    model.take_off(which=0, how=tr.delete_item)
+    model.settle()
+
+
+def test_an_add_needs_the_wish():
+    state = with_link(wished(), LATE)
+    step = Step("add", "n5", A, link=NEW)
+    assert wishlist.can_add(step, state) is True
+    for changed in (
+        wished(),
+        tr.unwish(state, "n5").state,
+        tr.delete_item(state, "n5").state,
+        tr.wish(state, "n5", "alex", context()).state,
+        tr.set_person(state, "alex", {"wishlist_todo": B}).state,
+    ):
+        assert wishlist.can_add(step, changed) is False

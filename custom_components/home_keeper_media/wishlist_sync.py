@@ -205,6 +205,10 @@ class WishlistSync:
         if step.adds:
             # The to-do item can come after a time-out, a stop or a failed write.
             await self._store.async_apply(partial(wishlist.is_late, step))
+            # The user can change the wishlist during that.
+            await self._store.async_saved()
+            if not wishlist.can_add(step, self._store.state):
+                return
             await self._async_call("add_item", step.entity_id, {"item": step.text})
         elif step.do == "drop" and step.uid:
             await self._async_call("remove_item", step.entity_id, {"item": step.uid})

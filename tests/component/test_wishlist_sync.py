@@ -19,6 +19,7 @@ from homeassistant.components.todo import (
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
+from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 from homeassistant.util.file import WriteError
 
@@ -482,6 +483,25 @@ async def test_an_item_that_leaves_while_the_list_adds_it(
     shop.is_fast.set()
     await settle(hass)
     assert (shop.adds, await rows(hass)) == (1, [])
+
+
+async def test_an_item_that_goes_while_its_link_is_saved(
+    hass, shop, home, alex, call
+) -> None:
+    async def delete_and_save(self, data) -> None:
+        if data["local"].get("todo") and not jobs:
+            job = call("delete_item", item_id=home["item"])
+            jobs.append(hass.loop.create_task(job))
+            await asyncio.sleep(0.02)
+        await save(self, data)
+
+    jobs, save = [], Store.async_save
+    await call("add_to_wishlist", alex, item_id=home["item"], buy=True)
+    with patch.object(Store, "async_save", delete_and_save):
+        await settle(hass)
+        await jobs[0]
+    await settle(hass)
+    assert (shop.adds, await rows(hass)) == (0, [])
 
 
 async def test_a_list_that_refuses_an_item(
