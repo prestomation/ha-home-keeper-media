@@ -160,7 +160,7 @@ def test_a_renewal_that_fails_has_some_tries_before_the_removal():
 
 def test_the_time_of_the_next_batch():
     pace = batch.Pace()
-    assert pace.left(5.0) == 0
+    assert pace.left(0.0) == 0
     number = pace.start(100.0)
     # A batch that never ends, such as with a full disk, leaves the long wait.
     assert pace.left(100.0) == batch.RETRY
