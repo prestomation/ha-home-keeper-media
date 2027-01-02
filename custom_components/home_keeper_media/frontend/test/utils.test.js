@@ -314,6 +314,19 @@ describe('PosterUrls', () => {
     const end = u.RESIGN_MS + (u.SIGN_SECONDS - 60) * 1000;
     expect([urls.get('/a', end - 1), urls.get('/a', end)]).toEqual(['/a#signed', undefined]);
   });
+  it('says when the first address needs a new sign', async () => {
+    const urls = new u.PosterUrls();
+    expect(urls.wait([], 0)).toBeNull();
+    // No address came. The next try is not at once.
+    expect(urls.wait(['/a'], 0)).toBe(u.SIGN_RETRY_MS);
+    await urls.ensure(['/a'], sign(), 1000);
+    await urls.ensure(['/b'], sign(), 5000);
+    expect(urls.wait(['/b'], 6000)).toBe(u.RESIGN_MS - 1000);
+    expect(urls.wait(['/b', '/a'], 6000)).toBe(u.RESIGN_MS - 5000);
+    expect(urls.wait(['/a'], 1000 + u.RESIGN_MS)).toBe(u.SIGN_RETRY_MS);
+    // The wait ends before the address does.
+    expect(urls.get('/a', 1000 + u.RESIGN_MS + u.SIGN_RETRY_MS)).toBe('/a#signed');
+  });
   it('shares a sign that runs, and keeps the old address after an error', async () => {
     const urls = new u.PosterUrls();
     let done;
