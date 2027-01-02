@@ -535,6 +535,7 @@ export class HomeKeeperMediaTab extends HTMLElement {
       case 'notes-cancel':
         this._ui.editNotes = act === 'notes-edit';
         this._render();
+        this._ui.notesBefore = this._root.querySelector<HTMLTextAreaElement>('[data-k="notes-text"]')?.value ?? '';
         this._focus(this._ui.editNotes ? 'notes-text' : 'notes-edit');
         return;
 

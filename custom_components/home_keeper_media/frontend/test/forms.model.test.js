@@ -132,8 +132,9 @@ describe('the commands of a form', () => {
     expect((await sent({ kind: 'copy', itemId: 'i', id: null }, values))[1]).toEqual([['add_copy', { item_id: 'i', ...fields }]]);
     expect((await sent({ kind: 'copy', itemId: 'i', id: 'c' }, values, { ...values, note: 'x' }))[1]).toEqual([['update_copy', { copy_id: 'c', note: 'x' }]]);
     expect((await sent({ kind: 'copy', itemId: 'i', id: 'c' }, values, { ...values, format: 'digital' }))[1]).toEqual([['update_copy', { copy_id: 'c', format: 'digital', shelf_id: null }]]);
-    expect((await sent({ kind: 'move', id: 'c' }, { shelf_id: 's' }))[1]).toEqual([['move_copy', { copy_id: 'c', shelf_id: 's' }]]);
-    expect((await sent({ kind: 'move', id: 'c' }, { shelf_id: '' }))[1]).toEqual([['move_copy', { copy_id: 'c', shelf_id: null }]]);
+    expect((await sent({ kind: 'move', id: 'c' }, { shelf_id: '' }, { shelf_id: 's' }))[1]).toEqual([['move_copy', { copy_id: 'c', shelf_id: 's' }]]);
+    expect((await sent({ kind: 'move', id: 'c' }, { shelf_id: 's' }))[1]).toEqual([]);
+    expect((await sent({ kind: 'move', id: 'c' }, { shelf_id: 's' }, { shelf_id: '' }))[1]).toEqual([['move_copy', { copy_id: 'c', shelf_id: null }]]);
     expect((await sent({ kind: 'set-shelf' }, { shelf_id: 's', 'copy:a': true, 'copy:b': false, 'copy:c': true }))[1]).toEqual([['move_copy', { copy_id: 'a', shelf_id: 's' }], ['move_copy', { copy_id: 'c', shelf_id: 's' }]]);
   });
 

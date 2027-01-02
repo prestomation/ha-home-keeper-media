@@ -12,6 +12,7 @@ export const freshUi = (): UiState => ({
   limit: PAGE,
   notesTab: 'shared',
   editNotes: false,
+  notesBefore: '',
   statusPerson: null,
   import: freshImport(),
   todoLists: [],
@@ -41,6 +42,7 @@ export function enterPage(old: Page, path: string): { page: Page; moved: boolean
     ...old.ui,
     limit: keep ? old.ui.limit : PAGE,
     editNotes: false,
+    notesBefore: '',
     statusPerson: null,
     import: freshImport(),
   };

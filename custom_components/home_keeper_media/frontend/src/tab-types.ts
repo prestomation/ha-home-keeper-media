@@ -19,6 +19,8 @@ export interface UiState {
   limit: number;
   notesTab: 'shared' | 'private';
   editNotes: boolean;
+  /** The notes in the editor when it opened. */
+  notesBefore: string;
   /** The person of the status section. Null is the user. */
   statusPerson: string | null;
   import: ImportState;

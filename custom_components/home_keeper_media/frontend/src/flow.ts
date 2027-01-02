@@ -122,8 +122,10 @@ export class Flow {
     const me = this.lib!.me.person_id;
     const item = this.idx!.item.get(itemId);
     if (!item) return;
+    // With no change of the user, the stored notes stay. Another person can have new ones.
     const saved =
-      tab === 'shared' || !me
+      text === ui.notesBefore ||
+      (tab === 'shared' || !me
         ? await this.run('update_item', { item_id: itemId, notes: text })
         : await this.run('set_status', {
             item_id: itemId,
@@ -131,7 +133,7 @@ export class Flow {
             private_notes: text,
             // A note on a new item is not a wish to see it.
             ...(rowOf(item, me) ? {} : { status: null }),
-          });
+          }));
     // The user can open the editor of other notes during the call.
     if (!saved || ui.notesTab !== tab) return;
     ui.editNotes = false;

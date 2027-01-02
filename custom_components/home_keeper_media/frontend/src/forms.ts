@@ -182,7 +182,8 @@ export async function sendForm(state: DialogState, lib: Lib, call: Call, shelfNa
       return '';
     }
     case 'move':
-      await call('move_copy', { copy_id: d.id, shelf_id: text('shelf_id') || null });
+      // With no new choice, the copy stays where another person put it in the same time.
+      if (changed.length) await call('move_copy', { copy_id: d.id, shelf_id: text('shelf_id') || null });
       return '';
     case 'set-shelf':
       for (const [name, on] of Object.entries(values)) {

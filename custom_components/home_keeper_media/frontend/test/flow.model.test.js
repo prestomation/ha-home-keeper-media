@@ -457,6 +457,16 @@ describe('the editor of notes', () => {
     expect(r.flow.ui.editNotes).toBe(true);
   });
 
+  it('keeps the new notes of another person if the user changed nothing', async () => {
+    const r = start('shared');
+    r.flow.ui.notesBefore = 'N';
+    r.flow.idx.item.get('a').notes = 'New notes of another person';
+    await r.flow.saveNotes('a', 'N');
+    expect(r.calls).toEqual([]);
+    expect(r.flow.ui.editNotes).toBe(false);
+    expect(r.draws).toBeGreaterThan(0);
+  });
+
   it('does nothing for an item that is gone', async () => {
     const r = start('shared');
     await r.flow.saveNotes('gone', 'N');

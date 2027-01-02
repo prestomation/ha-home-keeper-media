@@ -69,7 +69,7 @@ class Go {
 class Work {
   check() { return true; }
   run(model, real) {
-    Object.assign(real.page.ui, { limit: real.page.ui.limit + PAGE, editNotes: true, statusPerson: 'p', notesTab: 'private', import: { ...freshImport(), busy: true } });
+    Object.assign(real.page.ui, { limit: real.page.ui.limit + PAGE, editNotes: true, notesBefore: 'Old', statusPerson: 'p', notesTab: 'private', import: { ...freshImport(), busy: true } });
   }
   toString() { return 'work'; }
 }
@@ -93,7 +93,7 @@ describe('the first page', () => {
     expect(firstPage()).toEqual({
       route: { view: 'items', id: null, query: {} },
       listPath: '/items',
-      ui: { limit: PAGE, notesTab: 'shared', editNotes: false, statusPerson: null, todoLists: [], import: { fileName: '', document: null, reply: null, busy: false, error: '', done: false } },
+      ui: { limit: PAGE, notesTab: 'shared', editNotes: false, notesBefore: '', statusPerson: null, todoLists: [], import: { fileName: '', document: null, reply: null, busy: false, error: '', done: false } },
     });
   });
 });

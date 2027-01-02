@@ -293,6 +293,20 @@ describe('an item', () => {
     expect(fake.calls('set_status')).toEqual([{ item_id: 'i-borrowed', person_id: ALEX, private_notes: 'For me', status: null }]);
   });
 
+  it('sends no notes that the user did not change', async () => {
+    const fake = await open('/items/i-harbor');
+    await click('notes-edit');
+    fake.push();
+    await flush();
+    await click('notes-save');
+    expect(fake.calls('update_item')).toEqual([]);
+    expect(k('notes-text')).toBe(null);
+    await click('notes-edit');
+    k('notes-text').value = 'Changed';
+    await click('notes-save');
+    expect(fake.calls('update_item')).toEqual([{ item_id: 'i-harbor', notes: 'Changed' }]);
+  });
+
   it('keeps the text of the notes if the save fails', async () => {
     await open('/items/i-harbor', { replies: { update_item: new Error('No') } });
     await click('notes-edit');
