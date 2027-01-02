@@ -1,0 +1,232 @@
+"""Fixtures for the component tier: a real Home Assistant in the test process.
+
+``pytest-homeassistant`` gives a real ``hass`` with real registries and config entries,
+and mocks the I/O. It pulls in ``pytest-socket``, so this tier never runs in the same
+pytest call as the Docker tier. Run it with ``bash ci/test-python-component.sh``.
+
+Home Keeper is a fake here (``fake_home_keeper/custom_components/home_keeper``).
+``custom_components`` is a namespace package, so the fake directory on ``sys.path``
+adds ``home_keeper`` next to this integration. ``LIBRARY_SRC`` names a checkout of Home
+Keeper Library. With it, the real library is there too, and ``with_library/`` runs.
+
+3 checks are autouse, so a new test gets them with no extra work:
+
+* **Loop steps.** Asyncio debug mode is on and every event-loop step of the test body is
+  timed. A step over :data:`LOOP_STEP_BUDGET` fails the test. A test that must do a long
+  step says why with ``@pytest.mark.loop_steps_opt_out(reason=...)``.
+* **Logs.** A WARNING or ERROR from this integration or from Home Assistant's template
+  helper fails the test. A test that provokes one on purpose names it with
+  ``@pytest.mark.allowed_log(pattern, reason=...)``.
+* **Blocking calls.** A test in which this integration blocks the loop fails.
+
+``test_opt_outs.py`` lists every test that opts out.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import logging
+import os
+import re
+import sys
+import time
+from collections.abc import AsyncIterator, Iterator
+from datetime import timedelta
+from pathlib import Path
+from typing import Any
+
+import pytest
+from blockbuster import BlockBuster, blockbuster_ctx
+
+ROOT = Path(__file__).resolve().parents[2]
+LIBRARY_SRC = os.environ.get("LIBRARY_SRC", "")
+_PATHS = [ROOT, Path(__file__).parent / "fake_home_keeper"]
+if LIBRARY_SRC:
+    _PATHS.append(Path(LIBRARY_SRC).resolve())
+for _path in _PATHS:
+    if str(_path) not in sys.path:
+        sys.path.insert(0, str(_path))
+
+# Import the namespace package now. Home Assistant imports ``custom_components`` when it
+# starts, with the test config directory of the harness first on ``sys.path``, and that
+# directory has a regular ``custom_components`` package that would hide the others.
+from ha_harness import MockConfigEntry, async_fire_time_changed  # noqa: E402
+from homeassistant.util import dt as dt_util  # noqa: E402
+
+import custom_components  # noqa: E402, F401
+from custom_components.home_keeper_media.const import DOMAIN  # noqa: E402
+from custom_components.home_keeper_media.home_keeper import RECHECK_DELAY  # noqa: E402
+
+collect_ignore = [] if LIBRARY_SRC else ["with_library"]
+
+#: The longest event-loop step a component test may take, with asyncio debug on.
+#: A shared CI runner is several times slower than a workstation and varies.
+LOOP_STEP_BUDGET = 0.25
+
+#: The loggers whose WARNING and ERROR records fail a test.
+CHECKED_LOGGERS = (
+    "custom_components.home_keeper_media",
+    "homeassistant.helpers.template",
+)
+
+
+class LoopSteps:
+    """Times every event-loop step (each ``Handle._run``) while it is on."""
+
+    def __init__(self) -> None:
+        self.on = False
+        self._clear()
+
+    def _clear(self) -> None:
+        self.longest = 0.0
+        self.where = ""
+        self.samples: list[float] = []
+
+    async def start_over(self) -> None:
+        """End the current step, then forget every step so far.
+
+        A step is timed when it ends. So the work before this call is in the same step
+        as the work after it, unless the step ends here. There is no other way to clear
+        the times, so a test cannot count its own preparation.
+        """
+        await asyncio.sleep(0)
+        self._clear()
+
+    @staticmethod
+    def describe(handle: asyncio.Handle) -> str:
+        owner = getattr(handle._callback, "__self__", None)
+        if isinstance(owner, asyncio.Task):
+            coro = owner.get_coro()
+            return getattr(coro, "__qualname__", repr(coro))
+        callback = handle._callback
+        return str(getattr(callback, "__qualname__", repr(callback)))[:200]
+
+    def install(self) -> Iterator[None]:
+        original = asyncio.events.Handle._run
+        steps = self
+
+        def timed(handle: asyncio.Handle) -> None:
+            if not steps.on:
+                return original(handle)
+            start = time.perf_counter()
+            try:
+                return original(handle)
+            finally:
+                spent = time.perf_counter() - start
+                steps.samples.append(spent)
+                if spent > steps.longest:
+                    steps.longest = spent
+                    steps.where = steps.describe(handle)
+
+        asyncio.events.Handle._run = timed  # type: ignore[method-assign]
+        try:
+            yield
+        finally:
+            asyncio.events.Handle._run = original  # type: ignore[method-assign]
+
+
+@pytest.fixture(autouse=True)
+async def loop_steps(request: pytest.FixtureRequest) -> AsyncIterator[LoopSteps]:
+    """Fail a test whose body holds the event loop longer than the budget."""
+    steps = LoopSteps()
+    loop = asyncio.get_running_loop()
+    debug, slow = loop.get_debug(), loop.slow_callback_duration
+    loop.set_debug(True)
+    loop.slow_callback_duration = 0.05
+    gen = steps.install()
+    next(gen)
+    steps.on = True
+    try:
+        yield steps
+    finally:
+        steps.on = False
+        next(gen, None)
+        loop.set_debug(debug)
+        loop.slow_callback_duration = slow
+    if request.node.get_closest_marker("loop_steps_opt_out") is not None:
+        return
+    assert steps.longest <= LOOP_STEP_BUDGET, (
+        f"1 event-loop step took {steps.longest * 1000:.0f} ms in {steps.where} "
+        f"(budget {LOOP_STEP_BUDGET * 1000:.0f} ms)"
+    )
+
+
+@pytest.fixture(autouse=True)
+def checked_logs(
+    request: pytest.FixtureRequest, caplog: pytest.LogCaptureFixture
+) -> Iterator[None]:
+    """Fail a test that logs a WARNING or ERROR from a checked logger."""
+    caplog.set_level(logging.WARNING)
+    yield
+    allowed = [
+        re.compile(marker.args[0])
+        for marker in request.node.iter_markers("allowed_log")
+    ]
+    bad = [
+        f"{record.name} {record.levelname}: {record.getMessage()}"
+        for record in caplog.get_records("call") + caplog.get_records("setup")
+        if record.levelno >= logging.WARNING
+        and record.name.startswith(CHECKED_LOGGERS)
+        and not any(pattern.search(record.getMessage()) for pattern in allowed)
+    ]
+    assert bad == [], "Home Keeper Media logged a warning or an error:\n" + "\n".join(
+        bad
+    )
+
+
+@pytest.fixture(autouse=True)
+def blockbuster() -> Iterator[BlockBuster]:
+    """Fail a test when this integration blocks the event loop.
+
+    Blockbuster raises ``BlockingError`` when a blocking call (file and socket I/O,
+    sleep, and others) runs on the event loop thread. It looks only at calls with a
+    frame of this integration in the stack, because Home Assistant and its harness do
+    blocking work of their own.
+    """
+    with blockbuster_ctx("custom_components.home_keeper_media") as bb:
+        # The harness logs to a stream handler on the loop thread. A running Home
+        # Assistant logs through a queue, so this write is a test artifact.
+        bb.functions["io.TextIOWrapper.write"].can_block_in(
+            "logging/__init__.py", "emit"
+        )
+        yield bb
+
+
+@pytest.fixture
+def hass_config_dir(hass_tmp_config_dir: str) -> str:
+    """A temporary config directory, so a test writes nothing into the repository."""
+    return hass_tmp_config_dir
+
+
+@pytest.fixture(autouse=True)
+def auto_enable_custom_integrations(enable_custom_integrations: Any) -> Any:
+    """Load the custom integrations in each test."""
+    return enable_custom_integrations
+
+
+@pytest.fixture
+async def hk_entry(hass) -> MockConfigEntry:
+    """A loaded config entry of the fake Home Keeper."""
+    entry = MockConfigEntry(domain="home_keeper", title="Home Keeper")
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    return entry
+
+
+@pytest.fixture
+async def media_entry(hass) -> MockConfigEntry:
+    """A loaded config entry of Home Keeper Media. Ask for ``hk_entry`` first."""
+    entry = MockConfigEntry(domain=DOMAIN, title="Home Keeper Media", data={})
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    return entry
+
+
+async def recheck(hass) -> None:
+    """Let the check run that waits after a change of a Home Keeper entry."""
+    async_fire_time_changed(
+        hass, dt_util.utcnow() + timedelta(seconds=RECHECK_DELAY + 1)
+    )
+    await hass.async_block_till_done(wait_background_tasks=True)

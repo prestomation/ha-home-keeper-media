@@ -1,0 +1,18 @@
+# The Home Assistant of the Docker tiers. ci/ha.sh runs it on a copy of this directory.
+homeassistant:
+  name: Test Home
+  unit_system: metric
+  time_zone: America/New_York
+  latitude: 40.7128
+  longitude: -74.0060
+  elevation: 10
+
+api:
+config:
+frontend:
+# A real install always has it, and the noise tier reads its logbook.
+recorder:
+logbook:
+
+logger:
+  default: info

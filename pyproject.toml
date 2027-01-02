@@ -1,0 +1,163 @@
+[project]
+name = "home_keeper_media"
+version = "0.0.0"
+requires-python = ">=3.13"
+
+[tool.pytest.ini_options]
+testpaths = ["tests/unit"]
+asyncio_mode = "auto"
+# Home Assistant makes `httpx` an alias of httpx2, and that must run before the first
+# import of httpx. The pytest plugin of respx imports httpx, so it stays off.
+addopts = "-p no:respx"
+# The shared helpers of each tier: asserts.py and surface_scan.py in tests/unit.
+pythonpath = ["tests/unit"]
+filterwarnings = ["ignore:Unknown config option. asyncio_mode"]
+markers = [
+    "loop_steps_opt_out(reason): a component test that may take a long loop step",
+    "allowed_log(pattern, reason): a component test that logs a warning on purpose",
+]
+
+[tool.coverage.run]
+branch = true
+source = ["custom_components/home_keeper_media"]
+relative_files = true
+# tests/component/test_blocking_calls.py compiles code with this name. There is no file.
+omit = ["*/probe.py"]
+
+[tool.coverage.report]
+show_missing = true
+
+# Mutation testing (ci/test-mutation-python.sh). Coverage says that a line ran. Mutation
+# testing says that a test fails when that line is wrong.
+[tool.mutmut]
+source_paths = ["custom_components/home_keeper_media"]
+# mutmut runs the unit tier in a `mutants/` copy with only the source and the tests. Each
+# file that a unit test reads must be here. ci/mutation_copy_check.py checks the list on
+# a PR that changes no mutable code. A bare file needs its directory earlier in the list.
+also_copy = [
+    "ci",
+    ".github/workflows",
+    "CHANGELOG.md",
+    "README.md",
+    "hacs.json",
+    "pyproject.toml",
+    "tests/unit",
+    "tests/noise",
+    "tests/integration/ha_config",
+]
+# The pure core. The rest of the integration imports Home Assistant, and only the slower
+# tiers run it. A new core module goes in this list (tests/unit/test_mutation_surface.py).
+only_mutate = [
+    "custom_components/home_keeper_media/core/document.py",
+    "custom_components/home_keeper_media/core/fields.py",
+    "custom_components/home_keeper_media/core/lookup.py",
+    "custom_components/home_keeper_media/core/models.py",
+    "custom_components/home_keeper_media/core/places.py",
+    "custom_components/home_keeper_media/core/rules.py",
+    "custom_components/home_keeper_media/core/transfer.py",
+    "custom_components/home_keeper_media/core/transitions.py",
+]
+pytest_add_cli_args = ["-p", "no:pytest_homeassistant"]
+pytest_add_cli_args_test_selection = ["tests/unit"]
+
+[tool.mutation-gate]
+# The minimum mutation score in percent. ci/mutation_report.py also compares it with
+# stryker.conf.json when that file is there.
+break = 80
+
+# ci/docs.py: the docs CLI and the docs gate (lint.yml, `docs-audit`). A doc's kind
+# comes from the first glob here that matches its path; `strip` is cut from the path
+# to make the doc id. A kind with no cap (the user guide) gets only the link check.
+[tool.docs-audit]
+line_width = 100
+max_exceptions = 2
+duplicate_min_words = 12
+# Every file here must be in at least one design doc's `implements`.
+coverage = ["custom_components/home_keeper_media/**/*.py"]
+uncovered = []
+link_scan = ["**/*.md"]
+link_skip = ["CHANGELOG.md", "**/node_modules/**"]
+# Where a backticked file or `module.func` reference may live.
+code_dirs = [
+    "custom_components/home_keeper_media",
+    "custom_components/home_keeper_media/core",
+    "ci",
+    "tests",
+    "docs",
+]
+code_ref_ignore = []
+# Files whose text is searched for a `docs/...md` path that must exist.
+# Test fixtures name docs that do not exist on purpose.
+doc_ref_skip = [
+    "tests/unit/test_docs_cli.py",
+    # Wrong `Docs:` paths, on purpose.
+    "tests/unit/test_release_docs.py",
+]
+doc_ref_suffixes = [
+    ".py", ".ts", ".js", ".mjs", ".md", ".yml", ".yaml", ".toml", ".sh", ".ini", ".json",
+]
+budgets = [{ files = ["CLAUDE.md", "AGENTS.md"], max_lines = 250 }]
+kinds = [
+    { glob = "docs/design/*.md", kind = "design", strip = "docs/design/" },
+    { glob = "docs/guide/**/*.md", kind = "guide", strip = "docs/" },
+    { glob = "docs/*.md", kind = "reference", strip = "docs/" },
+    { glob = ".amazonq/rules/*.md", kind = "rules", strip = ".amazonq/" },
+    { glob = "AGENTS.md", kind = "process" },
+    { glob = "CLAUDE.md", kind = "process" },
+    { glob = "RELEASE.md", kind = "process" },
+    { glob = "IDEAS.md", kind = "backlog" },
+]
+
+[tool.docs-audit.caps]
+design = 150
+reference = 300
+rules = 200
+process = 200
+backlog = 300
+
+# Text that tells history instead of the current design. Prose only; code spans and
+# fences are not checked.
+[tool.docs-audit.history]
+all = [
+    '(?i)\bthis PR\b',
+    '\bPR #\d+',
+    '(?i)\boriginally\b',
+    '(?i)\bpreviously\b',
+    '(?i)\bwe first\b',
+    '(?i)\bused to be\b',
+    '(?i)\bhistorically\b',
+    '\bPhase \d',
+    'Status:',
+    '(?i)\bwritten (in )?(january|february|march|april|may|june|july|august|september|october|november|december) \d{4}',
+]
+design = ['(?<![\w/&-])#\d{2,}\b']
+
+# CI (lint.yml) runs `mypy custom_components/home_keeper_media` with Home Assistant
+# installed, so the types of Home Assistant resolve.
+[tool.mypy]
+# The Python floor of Home Assistant. mypy cannot parse the source of Home Assistant for
+# an older version, and then reports nothing about this code. Keep it in step with the
+# mypy job in lint.yml.
+python_version = "3.14"
+# Home Assistant types its schema arguments with probatio, which it aliases to
+# `voluptuous` at run time. The stubs in `typings/` do the same for mypy.
+mypy_path = "typings"
+strict = true
+
+[tool.ruff]
+target-version = "py313"
+line-length = 88
+
+[tool.ruff.lint]
+# pyflakes, pycodestyle, import order, pyupgrade, bugbear, comprehensions, simplify and
+# the rules of ruff. ASYNC finds a plain blocking call in an `async def`. Blockbuster and
+# the log gate are the real guards for that.
+select = ["E", "F", "W", "I", "UP", "B", "C4", "SIM", "RUF", "ASYNC"]
+
+[tool.ruff.lint.isort]
+known-third-party = ["homeassistant", "pytest_homeassistant"]
+known-first-party = ["custom_components"]
+
+[tool.ruff.lint.per-file-ignores]
+# These files hold real Home Assistant log lines, which are long.
+"tests/unit/test_check_ha_log.py" = ["E501"]

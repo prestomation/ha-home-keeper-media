@@ -1,0 +1,130 @@
+name: Lint
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main, 'release/**']
+
+# A new push to a PR stops the run of the old commit. Each other run has its own group,
+# so it is never cancelled.
+concurrency:
+  group: lint-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  ruff:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - name: Install ruff
+        # The same pin as the local tools.
+        run: pip install "$(grep -E '^ruff==' requirements-test.txt)"
+      - name: Ruff lint
+        run: ruff check custom_components tests ci
+      - name: Ruff format check
+        run: ruff format --check custom_components tests ci
+
+  mypy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      # Must be at or above Home Assistant's own Python floor (>=3.14.2 since HA
+      # 2026.3), otherwise pip backtracks to the last HA that supported this
+      # version instead of failing, and the gate silently checks a stale API.
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+      # requirements-typing.txt is the one list of what a mypy lane installs, and
+      # says why each entry is there. The nightly lane in ha-beta.yml reads the same
+      # file, because a list copied into a workflow no PR runs drifts unnoticed.
+      - name: Install mypy + Home Assistant + integration requirements
+        run: pip install -r requirements-typing.txt
+      - name: Report and verify the Home Assistant version being checked
+        run: python ci/check-ha-version.py
+      - name: Mypy (strict typing)
+        run: mypy custom_components/home_keeper_media
+
+  vale:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v7
+      # errata-ai renamed this org to vale-cli; SHA-pinned to v3.0.0.
+      - uses: vale-cli/vale-action@c8d0903ea2284a85b26b152d5527817dab41f796 # v3.0.1
+        with:
+          # The only vale pin. ci/setup-ci-deps.sh reads it for the local install.
+          version: "3.33.2"
+          fail_on_error: true
+          # v3.0.0 changed fail_on_error to fail only on `error`-severity
+          # findings (previously any severity). fail_level: any restores the
+          # old, stricter behavior this gate relies on.
+          fail_level: any
+          reporter: github-pr-review
+          filter_mode: added
+
+  docs-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # The drift report names the commits since a doc last changed, and
+          # --base compares each design doc's goals with the base branch. The filter
+          # leaves out the old file contents.
+          fetch-depth: 0
+          filter: blob:none
+      # git gets a filtered file when a command reads it. ci/docs.py reads a file that
+      # it cannot get as a new doc, so get the files here, where an error fails the job.
+      - name: Get the docs of the base branch
+        env:
+          BASE: origin/${{ github.base_ref || 'main' }}
+        run: git diff --shortstat "$BASE" HEAD -- '*.md'
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - run: pip install PyYAML
+      - name: Check the docs (drift, coverage, length, history, links)
+        run: python3 ci/docs.py check --base origin/${{ github.base_ref || 'main' }}
+
+  changelog-release-gap:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # ci/check-changelog-release-gap.py needs the base branch's history and
+          # every release tag to tell an already-shipped section from one still
+          # being iterated. The filter leaves out the old file contents.
+          fetch-depth: 0
+          fetch-tags: true
+          filter: blob:none
+      # The check passes when it cannot read the old CHANGELOG. Get it here, where an
+      # error fails the job.
+      - name: Get the CHANGELOG of the merge base
+        env:
+          BASE: origin/${{ github.base_ref || 'main' }}
+        run: git diff --shortstat "$BASE...HEAD" -- CHANGELOG.md
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - name: Guard against editing an already-released CHANGELOG section
+        env:
+          BASE: origin/${{ github.base_ref || 'main' }}
+        run: python3 ci/check-changelog-release-gap.py --base "$BASE"
+      # Each bullet of the top section that fixes an issue names its guide pages in
+      # a `Docs:` line, or says `Docs: none`. A missing line is an error, never
+      # `none`.
+      - name: Check the Docs lines of the CHANGELOG
+        run: python3 ci/release-issues.py --check-docs

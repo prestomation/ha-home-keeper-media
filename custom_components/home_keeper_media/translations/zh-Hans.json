@@ -1,0 +1,24 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Home Keeper Media",
+        "description": "将 Home Keeper Media 添加到您的家中。"
+      }
+    },
+    "abort": {
+      "home_keeper_missing": "Home Keeper Media 需要 Home Keeper。请安装 Home Keeper，重启 Home Assistant，然后再次添加 Home Keeper Media。安装步骤：{url}",
+      "home_keeper_not_set_up": "请先添加 Home Keeper 集成。"
+    }
+  },
+  "issues": {
+    "home_keeper_missing": {
+      "title": "未安装 Home Keeper",
+      "description": "Home Keeper Media 需要 Home Keeper。请安装 Home Keeper 并重启 Home Assistant。安装步骤：{url}"
+    },
+    "home_keeper_not_set_up": {
+      "title": "未设置 Home Keeper",
+      "description": "Home Keeper Media 需要已加载的 Home Keeper 集成。请添加或启用 Home Keeper 集成。"
+    }
+  }
+}

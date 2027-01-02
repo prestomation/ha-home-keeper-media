@@ -1,0 +1,132 @@
+name: Integration Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main, 'release/**']
+  schedule:
+    # Each Monday: the same tests beside the newest Home Keeper main.
+    - cron: "23 5 * * 1"
+  workflow_dispatch:
+
+# A new push to a PR stops the run of the old commit. Each other run has its own group,
+# so it is never cancelled.
+concurrency:
+  group: integration-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  integration:
+    # A real Home Assistant container with the real Home Keeper. The tests are in
+    # tests/integration.
+    name: ${{ matrix.ha == 'stable' && 'integration' || format('integration (HA {0})', matrix.ha) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        ha: [stable, oldest]
+    steps:
+      - uses: actions/checkout@v7
+      - name: Choose the Home Assistant version
+        env:
+          HA: ${{ matrix.ha }}
+        run: |
+          if [ "$HA" = "oldest" ]; then
+            . ci/oldest-ha.env
+            HA="$OLDEST_HA"
+          fi
+          echo "HA_TAG=$HA" >> "$GITHUB_ENV"
+      # A scheduled run uses the newest Home Keeper main. Each other run uses the release
+      # in ci/companions.env.
+      - name: Get the newest Home Keeper
+        if: github.event_name == 'schedule'
+        run: |
+          SRC="$(bash ci/fetch-companion.sh home-keeper main)"
+          echo "HOME_KEEPER_SRC=$SRC" >> "$GITHUB_ENV"
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+      - name: Install the test dependencies
+        run: pip install -r requirements-test.txt
+      - name: Start Home Assistant
+        run: bash ci/ha.sh up
+      - name: Run the integration tests
+        run: bash ci/test-python-integration.sh
+      # The log gate: no warning or error from our code, no blocking call, no known bad
+      # pattern. It runs last, and also after a failed test. Exceptions are in
+      # ci/ha_log_allowlist.txt.
+      - name: Save the Home Assistant log
+        if: always()
+        run: bash ci/ha.sh logs > ha.log
+      - name: Upload the Home Assistant log
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ha-log-${{ matrix.ha }}
+          path: ha.log
+          if-no-files-found: warn
+      - name: Check the Home Assistant log
+        if: always()
+        run: python ci/check_ha_log.py --domain home_keeper_media --lane integration ha.log
+      - name: Stop Home Assistant
+        if: always()
+        run: bash ci/ha.sh down
+
+  noise:
+    # How many logbook rows, events, store writes, reloads and repair issue changes each
+    # action makes, against tests/noise/baseline.json.
+    name: Noise budget
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      HA_PROJECT: hkm-noise
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+      - name: Install the test dependencies
+        run: pip install -r requirements-test.txt
+      # KEEP_UP=1 leaves the container up, so the next step can read its log.
+      - name: Run the noise-budget scenarios
+        env:
+          KEEP_UP: "1"
+        run: bash ci/test-noise.sh
+      - name: Save the Home Assistant log
+        if: always()
+        run: bash ci/ha.sh logs > ha.log
+      - name: Upload the Home Assistant log
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ha-log-noise
+          path: ha.log
+          if-no-files-found: warn
+      - name: Check the Home Assistant log
+        if: always()
+        run: python ci/check_ha_log.py --domain home_keeper_media --lane noise ha.log
+      - name: Stop Home Assistant
+        if: always()
+        run: bash ci/ha.sh down
+
+  upgrade:
+    # The oldest supported Home Assistant, then stable, on 1 config directory.
+    name: Upgrade oldest -> stable
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+      - name: Install the test dependencies
+        run: pip install -r requirements-test.txt
+      - name: Run the upgrade test
+        run: bash ci/test-upgrade.sh
+      - name: Check the Home Assistant log of the new version
+        run: python ci/check_ha_log.py --domain home_keeper_media --lane upgrade ha.log

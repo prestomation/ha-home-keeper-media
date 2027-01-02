@@ -1,0 +1,5 @@
+# What each mypy lane installs. lint.yml (the gate on each PR), ha-beta.yml (the nightly
+# run on a pre-release Home Assistant) and ci/setup-ci-deps.sh read this file. Name a
+# new dependency here, never in 1 workflow.
+mypy==2.5.0
+homeassistant

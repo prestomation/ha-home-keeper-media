@@ -1,0 +1,82 @@
+{
+  "_readme": [
+    "Budgets for tests/noise. Read .amazonq/rules/testing.md, section Noise budget.",
+    "budget: the maximum for each counter. pinned: counters that change only by hand.",
+    "known: a bug in the code now. target is the right number and now is what the bug makes.",
+    "Update with HKM_NOISE_UPDATE=1 bash ci/test-noise.sh. It leaves pinned and known counters alone."
+  ],
+  "scenarios": {
+    "cold_start": {
+      "budget": {
+        "logbook_rows": 0,
+        "unavailable_flips": 0,
+        "events": 0,
+        "storage_writes": 0,
+        "entry_reloads": 0,
+        "issue_changes": 0
+      },
+      "pinned": [
+        "logbook_rows",
+        "unavailable_flips",
+        "events",
+        "storage_writes",
+        "entry_reloads",
+        "issue_changes"
+      ]
+    },
+    "idle": {
+      "budget": {
+        "logbook_rows": 0,
+        "unavailable_flips": 0,
+        "events": 0,
+        "storage_writes": 0,
+        "entry_reloads": 0,
+        "issue_changes": 0
+      },
+      "pinned": [
+        "logbook_rows",
+        "unavailable_flips",
+        "events",
+        "storage_writes",
+        "entry_reloads",
+        "issue_changes"
+      ]
+    },
+    "home_keeper_reload": {
+      "budget": {
+        "logbook_rows": 0,
+        "unavailable_flips": 0,
+        "events": 0,
+        "storage_writes": 0,
+        "entry_reloads": 0,
+        "issue_changes": 0
+      },
+      "pinned": [
+        "logbook_rows",
+        "unavailable_flips",
+        "events",
+        "storage_writes",
+        "entry_reloads",
+        "issue_changes"
+      ]
+    },
+    "restart": {
+      "budget": {
+        "logbook_rows": 0,
+        "unavailable_flips": 0,
+        "events": 0,
+        "storage_writes": 0,
+        "entry_reloads": 0,
+        "issue_changes": 0
+      },
+      "pinned": [
+        "logbook_rows",
+        "unavailable_flips",
+        "events",
+        "storage_writes",
+        "entry_reloads",
+        "issue_changes"
+      ]
+    }
+  }
+}
