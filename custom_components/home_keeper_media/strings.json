@@ -22,7 +22,7 @@
     },
     "todo_list_missing": {
       "title": "A to-do list is gone",
-      "description": "Home Keeper Media puts things to buy on this to-do list: {lists}. Home Assistant does not have it now. Add the list again, or select another one with the action `home_keeper_media.set_person_settings`."
+      "description": "Home Keeper Media puts things to buy on a to-do list that is not in Home Assistant now: {lists}. Add the list again, or select another one with the action `home_keeper_media.set_person_settings`."
     }
   },
   "entity": {
