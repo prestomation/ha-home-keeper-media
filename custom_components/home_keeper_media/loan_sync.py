@@ -134,9 +134,10 @@ class LoanSync:
             _LOGGER.debug("Cannot save that the task is gone: %r", err)
 
     async def _async_save_refusals(self) -> None:
-        for loan_id in sorted(self._deleted.refused):
-            await self._store.async_apply(partial(loan_tasks.refuse, loan_id))
-            self._deleted.refused.discard(loan_id)
+        deleted = self._deleted
+        for loan_id in sorted(deleted.refused):
+            await self._store.async_apply(partial(deleted.refuse, loan_id))
+            deleted.refused.discard(loan_id)
 
     async def _async_link(self, loan_id: str, row: Record | None) -> None:
         await self._store.async_apply(

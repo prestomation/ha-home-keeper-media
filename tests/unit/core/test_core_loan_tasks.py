@@ -326,7 +326,11 @@ def test_the_deletion_of_the_caller_is_no_refusal():
 
 def test_only_a_loan_that_wants_a_task_gets_a_refusal():
     def refuse(state):
-        return loan_tasks.refuse("n7", state, context())
+        return deleted.refuse("n7", state, context())
+
+    deleted = Deleted()
+    assert refuse(linked(lent())).state == linked(lent())
+    deleted.refused.add("n7")
 
     assert loan_tasks.link_of(refuse(linked(lent())).state, "n7") == REFUSED
     for state in (linked(lent(due=None)), returned(lent()), small(context())):
@@ -427,7 +431,7 @@ class LoanMachine(RuleBasedStateMachine):
 
     def one_pass(self):
         for loan_id in sorted(self.deleted.refused):
-            refuse = partial(loan_tasks.refuse, loan_id)
+            refuse = partial(self.deleted.refuse, loan_id)
             yield from self.store(lambda s, do=refuse: do(s, self.ctx))
             self.deleted.refused.discard(loan_id)
         rows = yield from self.call(lambda: [dict(r) for r in self.tasks.values()])
@@ -487,7 +491,7 @@ class LoanMachine(RuleBasedStateMachine):
     def save(self):
         if self.saves:
             for loan_id in self.deleted.refused:
-                self.state = loan_tasks.refuse(loan_id, self.state, self.ctx).state
+                self.state = self.deleted.refuse(loan_id, self.state, self.ctx).state
             self.deleted.refused.clear()
         self.saves = False
 
@@ -792,5 +796,17 @@ def test_a_reload_after_the_link_to_the_next_task():
     model.go_on(steps=7)
     model.an_event_comes()
     model.unload()
+    model.settle()
+    assert len(model.tasks) == 1
+
+
+def test_a_refusal_does_not_come_2_times():
+    """The loan opens again while the pass waits to save the refusal."""
+    model = LoanMachine()
+    model.delete_open_task(which=1)
+    model.go_on(steps=1)
+    model.delete_loan(which=0)
+    model.return_loan(which=0)
+    model.open_again(which=0)
     model.settle()
     assert len(model.tasks) == 1

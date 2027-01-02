@@ -5,7 +5,7 @@ implements:
   - custom_components/home_keeper_media/core/loan_tasks.py
   - custom_components/home_keeper_media/loan_sync.py
 related: [store-and-services, architecture]
-source_hash: 7f7704e65efa
+source_hash: fdcbe6cb3bf6
 ---
 
 # Loan tasks

@@ -177,14 +177,6 @@ def store_link(state: State, loan_id: str, row: Record | None) -> Change:
     return remember(state, "tasks", loan_id, row)
 
 
-def refuse(loan_id: str, state: State, _ctx: Context) -> Change:
-    """Store that the user deleted the task of this loan."""
-    loan = state["loans"].get(loan_id)
-    if loan is None or not rules.wants_task(loan):
-        return Change(state, {}, ())
-    return remember(state, "tasks", loan_id, {"task_id": None})
-
-
 class Deleted:
     """The tasks that went away, for as long as Home Assistant runs.
 
@@ -219,6 +211,13 @@ class Deleted:
         is_new = _is_from(event, entry_id) and task_id not in self._done
         if is_new or link_of(state, loan_id).get("task_id") == task_id:
             self.refused.add(loan_id)
+
+    def refuse(self, loan_id: str, state: State, _ctx: Context) -> Change:
+        """Store the refusal of a loan, if no other change did it since."""
+        loan = state["loans"].get(loan_id)
+        if loan_id in self.refused and loan and rules.wants_task(loan):
+            return remember(state, "tasks", loan_id, {"task_id": None})
+        return Change(state, {}, ())
 
     def link(self, loan_id: str, task_id: str | None, due: str | None) -> Record:
         """The link to a task after a call, or the refusal if the task is gone."""

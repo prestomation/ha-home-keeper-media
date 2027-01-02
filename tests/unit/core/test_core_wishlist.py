@@ -334,7 +334,10 @@ class WishlistMachine(RuleBasedStateMachine):
         #: because it still loads, or ``slow`` with a new to-do item after the time-out.
         self.mode = {A: "on", B: "on"}
         self.coming: list = []
+        #: The time of the first read of a late list, if each later read was late too.
         self.late_since = {}
+        #: Whether a list changed since the start of the last pass.
+        self.is_asked = False
         #: The items to buy, and the ones with a to-do item that the user changed.
         self.to_buy: set[str] = set()
         self.in_doubt: set[str] = set()
@@ -360,7 +363,9 @@ class WishlistMachine(RuleBasedStateMachine):
 
     def read(self, entity_id):
         if self.mode[entity_id] == "late":
+            self.late_since.setdefault(entity_id, self.now)
             return []
+        self.late_since.pop(entity_id, None)
         return [dict(r) for r in self.lists[entity_id]]
 
     def add(self, step):
@@ -387,6 +392,7 @@ class WishlistMachine(RuleBasedStateMachine):
                 try:
                     lists[name] = yield from self.call(name, partial(self.read, name))
                 except CallError:
+                    self.late_since.pop(name, None)
                     lists[name] = None
             planned = self.state
             steps = wishlist.plan(planned, lists)
@@ -417,6 +423,7 @@ class WishlistMachine(RuleBasedStateMachine):
     def next_step(self, error=None):
         try:
             if self.run is None:
+                self.is_asked = False
                 self.leaving = set()
                 self.run = self.one_pass()
                 next(self.run)
@@ -426,6 +433,10 @@ class WishlistMachine(RuleBasedStateMachine):
                 next(self.run)
         except (StopIteration, CallError):
             self.run = None
+
+    def end_pass(self):
+        while self.run is not None:
+            self.next_step()
 
     @rule(steps=st.integers(1, 12))
     def go_on(self, steps):
@@ -517,20 +528,25 @@ class WishlistMachine(RuleBasedStateMachine):
     @rule(entity_id=LISTS, mode=st.sampled_from(["on", "away", "late", "slow"]))
     def change_list(self, entity_id, mode):
         self.mode[entity_id] = mode
-        self.late_since = {
-            name: self.late_since.get(name, self.now)
-            for name, now in self.mode.items()
-            if now == "late"
-        }
+        self.is_asked = True
 
     @rule(seconds=st.sampled_from([60, SWEEP - 1, SWEEP]))
     def wait(self, seconds):
-        """A pass needs less time, and so does a new to-do item."""
-        while self.run is not None:
+        """A pass needs less time, and so does a new to-do item.
+
+        A list that changes also asks for a pass, and that one comes in this time.
+        """
+        self.end_pass()
+        if self.is_asked:
             self.next_step()
+            self.end_pass()
         self.the_new_items_come()
         self.now += seconds
-        late = [name for name, t in self.late_since.items() if self.now - t >= SWEEP]
+        late = [
+            name
+            for name, since in self.late_since.items()
+            if self.mode[name] == "late" and self.now - since >= SWEEP
+        ]
         if late:
             # Nobody can tell this from a list that lost its items.
             self.lost |= {r["uid"] for r in self.links() if r["entity_id"] in late}
@@ -556,8 +572,7 @@ class WishlistMachine(RuleBasedStateMachine):
         for _ in range(4):
             self.run_passes()
             self.next_step()
-            while self.run is not None:
-                self.next_step()
+            self.end_pass()
             self.now += SWEEP
         assert wishlist.plan(self.state, self.lists) == []
         local = self.state["local"]
@@ -692,3 +707,18 @@ def test_an_add_needs_the_wish():
         tr.set_person(state, "alex", {"wishlist_todo": B}).state,
     ):
         assert wishlist.can_add(step, changed) is False
+
+
+def test_a_list_that_is_empty_2_times_for_a_moment():
+    """A pass sees the to-do items between, so nothing is gone."""
+    model = WishlistMachine()
+    model.start(title="Dusk")
+    model.change_list(entity_id=A, mode="late")
+    model.go_on(steps=2)
+    model.wait(seconds=SWEEP - 1)
+    model.change_list(entity_id=A, mode="on")
+    model.wait(seconds=60)
+    model.change_list(entity_id=A, mode="late")
+    model.go_on(steps=2)
+    model.settle()
+    assert len(model.lists[A]) == 1
