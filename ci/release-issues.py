@@ -51,8 +51,9 @@ _REPO = Path(__file__).resolve().parents[1]
 _DEFAULT_CHANGELOG = _REPO / "CHANGELOG.md"
 
 # The root of the live docs site, which shows the last stable release. For a beta,
-# release.yml gives the address of the files at the tag of the beta. release.yml passes the root of the repository that runs it, so a fork or a copy of
-# this script in another repository gets its own site.
+# release.yml gives the address of the files at the tag of the beta. release.yml passes
+# the root of the repository that runs it, so a fork or a copy of this script in another
+# repository gets its own site.
 SITE_ROOT = "https://prestomation.github.io/ha-home-keeper-media/"
 
 # Closing keywords only. ``Related to #N`` and bare ``(#N)`` are deliberately absent,

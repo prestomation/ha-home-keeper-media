@@ -10,7 +10,7 @@ implements:
   - custom_components/home_keeper_media/texts.py
   - custom_components/home_keeper_media/core/projections.py
 related: [core, architecture, shared-places]
-source_hash: ea6bedc065a0
+source_hash: fffeb7fcda31
 ---
 
 # Store and services
@@ -77,8 +77,9 @@ makes an index of the copies and the loans 1 time. The list runs in the executor
 
 **Websocket.** `get_state` gives the whole view in 1 reply. `subscribe` sends only the word
 `changed`, so an event never has data that the user must not read. It also sends the word at
-midnight, because the days to a due date then change. `get_state` has the kinds, statuses and
-text limits too, so a client needs no copy of them.
+midnight, because the days to a due date then change, and when the Media tab comes or goes.
+`get_state` has the kinds, the statuses, and the limits of the texts and the numbers too, so a
+client needs no copy of them. Its `tab` says if a link to the Media tab works.
 
 **Import.** The plan of an import runs in the executor, and other changes wait for it. `dry_run`
 gives the same counts and problems, and changes nothing. The list `problems` in the reply also names

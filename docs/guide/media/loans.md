@@ -19,7 +19,8 @@ lent. A copy can have 1 open loan.
 ## Add a borrowed item
 
 1. Select **Add borrowed item**.
-2. Enter the **Title**. A new title also adds the item.
+2. Enter the **Title**. A new title also adds the item. If an item has this title, select the
+   right one in **Which item**, or **A new item with this title**.
 3. Select the **Person** who borrowed it.
 4. Enter the **Lender**.
 5. Enter a **Due** date if you want a task.

@@ -9,7 +9,8 @@ is on the wishlist 1 time.
 
 1. Open **Wishlist**.
 2. Select **Add to wishlist**.
-3. Enter the **Title**. A new title also adds the item.
+3. Enter the **Title**. A new title also adds the item. If an item has this title, select the
+   right one in **Which item**, or **A new item with this title**.
 4. Select the **Person**.
 5. Select **Buy** if you want the item on the to-do list of that person.
 6. Select **Add**.
@@ -49,8 +50,8 @@ list is gone, **Settings → Repairs** shows an issue.
 2. Select the **Format** and the **Shelf** of your copy.
 3. Select **Save**.
 
-The first copy of an item takes it off the wishlist. If the item had a copy before, select
-**Remove** to take it off.
+The item goes off the wishlist. **Add copy** on the page of an item takes it off only if it is the
+first copy of the item.
 
 ## Phone
 

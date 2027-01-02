@@ -12,7 +12,7 @@ implements:
   - custom_components/home_keeper_media/core/schedule.py
   - custom_components/home_keeper_media/alone.py
 related: [core, shared-places, store-and-services, tab-and-card, movie-lookup]
-source_hash: e300ed56b184
+source_hash: 6a200c5b0b0c
 ---
 
 # Architecture
@@ -61,7 +61,8 @@ Home Keeper gives it a place in the panel.
 integration also without them. `home_keeper.async_check` gives the reason why Home Keeper is not
 ready. The config flow stops with that reason. `HomeKeeperLink` shows it as a repair issue. With no
 reason, it adds the Media tab and a companion row in Home Keeper. That row has the switch of the
-tab.
+tab. `HomeKeeperLink.shows_tab` is true while the tab is there and the switch is on. A change of it
+sends `SIGNAL_TAB`, and the open screens read it in `get_state`.
 
 **An old Home Keeper.** The check looks for the module `panel_tabs` of Home Keeper, and not for a
 version number. So it is also right for a beta.

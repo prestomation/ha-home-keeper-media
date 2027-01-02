@@ -10,7 +10,7 @@ implements:
   - custom_components/home_keeper_media/core/document.py
   - custom_components/home_keeper_media/core/transfer.py
 related: [architecture, shared-places, store-and-services]
-source_hash: 732d8df6d65c
+source_hash: 42295c2fba67
 ---
 
 # Pure core
@@ -70,7 +70,8 @@ open loan.
 `transitions.Change`: a new document, the record and the events. The new document shares each
 untouched section with the old one. An error comes before any change, so a refused call leaves the
 document as it was. `transitions.Context` gives the time, the date and the ids. `Change.then` joins
-2 transitions to 1 change, such as a new item with its copy.
+2 transitions to 1 change, such as a new item with its copy. The first copy of an item takes it off
+the wishlist. With `off_wishlist`, `add_copy` does this for each copy, in the same change.
 
 **Lists.** `rules.copies_by_item` and `rules.open_loans` read a section 1 time. A caller that shows
 many items gives this index to `rules.where_is`.
@@ -88,6 +89,9 @@ A row with a new id can also match an item by its title, its kind, its year and 
 place by its name. The import uses this match only if 1 row and 1 free record fit. A record that
 another row finds by its id is not free. In each other case the row is a new record. After such a
 match, the import only fills the empty fields of the record, its `refs` and its statuses.
+
+`models.RANGES` has the lowest and the highest value of each number, and `projections.limits` gives
+them to the screens.
 
 The checks of a copy and of a loan are the ones of the services. The first copy of an item takes it
 off the wishlist, unless the file has the wishlist of that item.

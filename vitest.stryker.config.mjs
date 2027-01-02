@@ -12,6 +12,8 @@ import baseConfig from './vitest.config.mjs';
 // - `*-dom.test.js` mounts the whole tab or card. It runs a large part of
 //   `utils.ts` for each mutant, which makes a run take hours, and the unit tests
 //   are the stricter measure of the pure module.
+//   For this reason `tab.ts`, `card.ts` and the modules that make HTML are not in
+//   `mutate`. What they decide is in a pure module, such as `flow.ts`.
 // - `tests/frontend/` tests the scripts of the docs site, which no mutant changes.
 //
 // The `frontend` job of `test.yml` runs them all on every PR.

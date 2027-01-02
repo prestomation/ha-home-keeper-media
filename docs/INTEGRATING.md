@@ -29,7 +29,9 @@ The storage file and the websocket commands can change with each version. The ta
 | Reads | `list_items`, `get_item`, `list_places`, `list_loans`, `list_people` |
 
 A service that changes a record gives the record back if the call asks for a response. A delete
-gives `{"deleted": "<id>"}`. **Developer tools → Actions** in Home Assistant shows each field.
+gives `{"deleted": "<id>"}`. The first copy of an item takes it off the wishlist. With
+`off_wishlist: true`, `add_copy` also does this for an item that had a copy. **Developer tools →
+Actions** in Home Assistant shows each field.
 
 ### Add an item with its copy
 

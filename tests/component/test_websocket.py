@@ -52,8 +52,7 @@ async def test_get_state(hass, home, ask) -> None:
     lists = {"items", "loans", "places", "people"}
     more = {"me", "lookup", "today", "choices", "limits", "tab"}
     assert set(result) == lists | more
-    # This home has no Home Keeper.
-    assert result["tab"] is False
+    assert result["tab"] is True
     assert result["today"] == dt_util.now().date().isoformat()
     assert result["people"][0]["done_this_year"] == 0
     assert result["choices"]["kinds"]["movie"][0] == "dvd"

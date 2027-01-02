@@ -11,6 +11,7 @@ implements:
   - custom_components/home_keeper_media/frontend/src/card.ts
   - custom_components/home_keeper_media/frontend/src/dialog.ts
   - custom_components/home_keeper_media/frontend/src/dom.ts
+  - custom_components/home_keeper_media/frontend/src/flow.ts
   - custom_components/home_keeper_media/frontend/src/forms.ts
   - custom_components/home_keeper_media/frontend/src/global.d.ts
   - custom_components/home_keeper_media/frontend/src/i18n.ts
@@ -32,7 +33,7 @@ implements:
   - custom_components/home_keeper_media/frontend/src/types.ts
   - custom_components/home_keeper_media/frontend/src/utils.ts
 related: [architecture, store-and-services, shared-places, confirm-dialog]
-source_hash: 1da982f5bdaf
+source_hash: 9f885c8c25aa
 ---
 
 # Tab and card
@@ -68,6 +69,7 @@ frontend. Never both, because the element can then be missing on a dashboard.
 
 | Module | Rule |
 |---|---|
+| `flow.ts` | What a reply changes if it comes late, and what a second click does |
 | `live.ts` | When to subscribe, to read and to try again. The tab and the card share it. |
 | `page.ts` | What a move to another page keeps and closes |
 | `dialog.ts` | The steps of a dialog, and which late reply still counts |
@@ -76,10 +78,10 @@ frontend. Never both, because the element can then be missing on a dashboard.
 | `utils.ts` | The addresses, the filters, the order, the counts and the card |
 
 **State.** `api.ts` has each websocket command. `get_state` also has the day in the home, the kinds,
-the formats, the limits of the texts and the days to each due date. So a rule of the core has no
-copy here. 1 read runs at a time, and a change in that time gives 1 more read. A connection that
-comes back gives a new read too. `utils.normalizeState` makes flat lists of the reply, and
-`utils.buildIndex` the lookups of a render.
+the formats, the limits of the texts and the numbers, and the days to each due date. So a rule of
+the core has no copy here. 1 read runs at a time, and a change in that time gives 1 more read. A
+connection that comes back gives a new read too. `utils.normalizeState` makes flat lists of the
+reply, and `utils.buildIndex` the lookups of a render.
 
 **Pages of the tab.** The panel gives the element `hass`, `narrow`, `route` and `host`. The setter
 of `route` is the only place that changes the page. `utils.parseRoute` reads the path, and
@@ -98,13 +100,17 @@ The filters are `q`, `kind`, `status`, `format`, `shelf`, `owned`, `sort` and `v
 path shows the list.
 
 **Render.** A page is a function that gives HTML. `dom.renderKeepFocus` puts it on the page and
-keeps the focus, the caret and the typed text. 1 listener for each type of event reads the `data-`
-attributes of a control. The dialogs of `tab-dialogs.ts` are a separate layer, so a change of the
-data clears no form. Only the changed fields of a form go out, so 2 users can edit 1 item. If
-another user deletes the record, its form closes with a message.
+keeps the focus, the caret and the typed text. The dialogs of `tab-dialogs.ts` are a separate layer,
+so a change of the data clears no form. The layers behind the top one are `inert`, so the keyboard
+stays in it. The inputs for a file are outside the page, so a render keeps the open file chooser.
+
+**Forms.** Only the changed fields go out, so 2 users can edit 1 record. A number that is not clear,
+such as `1,234`, stops the form with a text at its field. If an item has the typed title, the user
+selects it or a new one. If a selected record goes away, the choice is empty and says why. If
+another user deletes the record of a form, the form closes with a message.
 
 **Books on a shelf.** A shelf can have `library_books`. Then the drawing of the shelf and the page
-of the shelf show a link such as "12 books" to the library. With 0 books there is no line.
+of the shelf show a link such as "12 books" to the library.
 
 **Movie lookup.** If a key is set, the dialog for a new movie has a search. An admin selects a
 result, or types the movie by hand. Without it, the dialog tells an admin where the key goes. The
@@ -113,12 +119,13 @@ notice that the terms of TMDB require. They are in the lookup, in the settings, 
 with a linked item.
 
 **Posters.** The view of a poster needs a login, and an image cannot send one. `utils.PosterUrls`
-gets a signed address for 1 hour, and a new one after 45 minutes. An item with no poster gets a
-colored tile with its title.
+gets a signed address for 1 hour, and a new one after 45 minutes. `markup.PosterSigner` has the
+timer for it, because a dashboard on a wall can stay for days with no render. An item with no poster
+gets a colored tile with its title.
 
-**The card.** It shows the person of the user. An admin can select another person. Its parts are
-the search, the started items, the items to watch, the goal of the year and the activity of the
-household. Each part can be off. Without the panel of Home Keeper the card works and has no links.
+**The card.** It shows the person of the user. An admin can select another person. Its parts are the
+search, the started items, the items to watch, the goal of the year and the activity of the
+household. Each can be off. Without the Media tab the card has no links.
 
 **Camera scanner.** The page `/scan` is free for it. Its module is `tab-scan.ts`, and its button is
 the first one in `listActions` of `tab-items.ts`.

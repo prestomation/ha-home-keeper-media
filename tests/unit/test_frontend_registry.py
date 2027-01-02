@@ -10,7 +10,13 @@ import json
 import re
 from pathlib import Path
 
-from custom_components.home_keeper_media.core.projections import choices, limits
+from custom_components.home_keeper_media import api_surface
+from custom_components.home_keeper_media.core import tmdb, transfer
+from custom_components.home_keeper_media.core.projections import (
+    POSTERS_URL,
+    choices,
+    limits,
+)
 
 ROOT = Path(__file__).parents[2] / "custom_components" / "home_keeper_media"
 SRC = ROOT / "frontend" / "src"
@@ -55,9 +61,26 @@ def test_types_and_labels() -> None:
         assert set(_union(name)) == set(backend)
         for value in backend:
             assert labels[f"{name.lower()}.{value}"]
-    limit = re.search(r"type Limits = Record<([^,]+),", TYPES)
-    assert limit
-    assert set(_words(limit[1])) == set(limits())
+
+
+def test_limits() -> None:
+    """The frontend has the name of each limit: a length of a text, or a range."""
+    names = {}
+    for name in ("TextLimits", "Ranges"):
+        match = re.search(rf"type {name} = Record<([^,]+),", TYPES)
+        assert match
+        names[name] = set(_words(match[1]))
+    lengths = {name for name, value in limits().items() if isinstance(value, int)}
+    assert names == {"TextLimits": lengths, "Ranges": set(limits()) - lengths}
+
+
+def test_sections_of_an_import() -> None:
+    """The result of an import has a row, with its label, for each section."""
+    labels = json.loads(_text(SRC / "locales" / "en.json"))
+    sections = _words(_const(_text(SRC / "tab-import.ts"), "SECTIONS"))
+    assert sorted(sections) == sorted(transfer._ORDER)
+    for name in sections:
+        assert labels[f"import.section_{name}"]
 
 
 def test_names_and_addresses() -> None:
@@ -74,6 +97,27 @@ def test_names_and_addresses() -> None:
     shelf = re.search(r"items: \[([^\]]*)\]", UTILS)
     assert shelf
     assert "shelf" in _words(shelf[1])
+
+
+def test_address_of_a_poster() -> None:
+    """The tab, the state and the view use the same address."""
+    address = _words(_const(CONST, "DOMAIN"))[0]
+    assert "const POSTER_URL = `/api/${DOMAIN}/posters`" in _text(SRC / "api.ts")
+    assert f"/api/{address}/posters/" == POSTERS_URL
+    assert api_surface.POSTER_PATH == POSTERS_URL + "{name}"
+
+
+def test_id_of_a_collection() -> None:
+    """The link to TMDB reads the id that the lookup gives for a set of movies."""
+    source = _text(SRC / "tmdb.ts")
+    match = re.search(r"const set = /(.+)/\.exec\(ref\.id\)", source)
+    assert match
+    for ref, number in (("collection-77", "77"), ("77", None)):
+        backend = tmdb._ID.fullmatch(ref)
+        assert backend
+        assert bool(backend[1]) == (number is not None)
+        found = re.fullmatch(match[1], ref)
+        assert (found and found[1]) == number
 
 
 def test_bundles() -> None:

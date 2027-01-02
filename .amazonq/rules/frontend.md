@@ -64,7 +64,12 @@ summary: Rules for the Media tab and the card, such as addresses, escaping, ques
 - A name that must be in both languages goes in `tests/unit/test_frontend_registry.py`.
 - **A rule of a page goes in a module with no page**, such as `page.ts` or `forms.ts`. `tab.ts` and
   `card.ts` only connect these modules to the page.
-- Each such module is in `mutate` of `stryker.conf.json`.
+- **What a late reply or a second click does goes in `flow.ts`**, and its model test gets the new
+  step.
+- Each such module is in `mutate` of `stryker.conf.json`. `tab.ts`, `card.ts` and the modules that
+  make HTML are not, because each of their tests draws a full page and a run then takes hours. The
+  DOM tests cover them.
+- A text that `readNumber` cannot read never goes out as an empty field.
 
 ## The camera scanner
 
