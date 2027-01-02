@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import '../src/tab-index.ts';
 import { posterUrls } from '../src/markup.ts';
 import { fakeHass, flush } from './fake-hass.js';
-import { ALEX, SAM, state, userState, NOTICE } from './fixture.js';
+import { ALEX, JO, SAM, state, userState, NOTICE } from './fixture.js';
 
 // The whole tab in jsdom. `host.navigate` changes the route, as the panel does.
 
@@ -693,7 +693,7 @@ describe('wishlist', () => {
     await click('got-i-wish');
     expect(text('#hkm-dlg-title')).toBe('Got it');
     await submit();
-    expect(fake.calls('add_copy')[0]).toMatchObject({ item_id: 'i-wish', format: 'dvd' });
+    expect(fake.calls('add_copy')[0]).toMatchObject({ item_id: 'i-wish', format: 'dvd', off_wishlist: true });
     await click('wr-i-wish');
     await click('confirm-ok');
     expect(fake.calls('remove_from_wishlist')).toEqual([{ item_id: 'i-wish' }]);
@@ -891,5 +891,293 @@ describe('a user who is not an admin', () => {
     await open('/items/i-harbor', { state: s });
     expect(text()).toContain('No person is linked to this user.');
     expect(k('nt-private')).toBeNull();
+  });
+});
+
+// Each test below is 1 break that no test found before.
+
+const picked = (key, file) => {
+  Object.defineProperty(k(key), 'files', { value: [file], configurable: true });
+  k(key).dispatchEvent(new Event('change', { bubbles: true }));
+  return flush(12);
+};
+const press = (el, key, more = {}) => {
+  const ev = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...more });
+  el.dispatchEvent(ev);
+  return ev;
+};
+const later = () => {
+  let done;
+  const promise = new Promise((next) => { done = next; });
+  return [promise, done];
+};
+
+describe('a number that the tab cannot read', () => {
+  it('keeps the price, and says so at the field', async () => {
+    const fake = await open('/items/i-harbor');
+    await click('ec-c-harbor');
+    for (const price of ['1,234.50', '$15', '12 EUR', '1.234,50']) {
+      type('price', price);
+      await submit();
+      expect($('#dlg [data-field="price"]').classList.contains('bad')).toBe(true);
+      expect(text('#dlg [data-field="price"] [role="alert"]')).not.toBe('');
+      expect([$('#dlg [name="price"]').value, tab.shadowRoot.activeElement.name]).toEqual([price, 'price']);
+    }
+    expect(fake.calls('update_copy')).toEqual([]);
+    type('price', '1234,50');
+    await submit();
+    expect(fake.calls('update_copy')).toEqual([{ copy_id: 'c-harbor', price: 1234.5 }]);
+  });
+
+  it('does not change a goal', async () => {
+    const fake = await open('/settings');
+    const goal = k(`pg-${ALEX}`);
+    expect([goal.min, goal.max]).toEqual(['1', '10000']);
+    for (const value of ['0', '10001', '1.5']) await change(goal, value);
+    expect(fake.calls('set_person_settings')).toEqual([]);
+  });
+
+  it('does not start a search with it', async () => {
+    const fake = await open();
+    await click('add-item');
+    type('query', 'x');
+    type('query_year', '12');
+    await click('lookup');
+    expect(fake.calls('lookup')).toEqual([]);
+  });
+});
+
+describe('2 items with the same title', () => {
+  const twins = () => {
+    const s = state();
+    s.items.push({ ...structuredClone(s.items[4]), id: 'i-remake', year: 2024 });
+    return s;
+  };
+
+  it.each(['/wishlist', '/loans'])('needs the choice of the user on %s', async (path) => {
+    const fake = await open(path, { state: twins() });
+    await click(path === '/loans' ? 'borrow' : 'wish-add');
+    expect($('#dlg [name="item_id"]')).toBeNull();
+    type('title', 'winter signal');
+    if (path === '/loans') type('party', 'Kim');
+    const rows = [...$('#dlg [name="item_id"]').options];
+    expect(rows.map((o) => o.value)).toEqual(['', 'i-borrowed', 'i-remake', 'new']);
+    expect(rows[2].textContent).toMatch(/Winter Signal · .*2024 · Movie/);
+    expect([$('#dlg [name="item_id"]').value, k('d-fresh').hidden]).toEqual(['', true]);
+    await submit();
+    expect([fake.calls('add_item'), fake.calls('borrow_item'), fake.calls('add_to_wishlist')]).toEqual([[], [], []]);
+    await change($('#dlg [name="item_id"]'), 'i-remake');
+    await submit();
+    expect(fake.calls('add_item')).toEqual([]);
+    expect([...fake.calls('borrow_item'), ...fake.calls('add_to_wishlist')].map((row) => row.item_id)).toEqual(['i-remake']);
+  });
+
+  it('can add one more, and forgets the choice for another title', async () => {
+    const fake = await open('/wishlist', { state: twins() });
+    await click('wish-add');
+    type('title', 'Winter Signal');
+    await change($('#dlg [name="item_id"]'), 'new');
+    expect(k('d-fresh').hidden).toBe(false);
+    type('title', 'Paper Comet');
+    expect([$('#dlg [name="item_id"]').value, k('d-fresh').hidden]).toEqual(['i-wish', true]);
+    type('title', 'Winter Signal');
+    expect($('#dlg [name="item_id"]').value).toBe('');
+    await change($('#dlg [name="item_id"]'), 'new');
+    await submit();
+    expect(fake.calls('add_item')).toEqual([{ title: 'Winter Signal', kind: 'movie' }]);
+  });
+});
+
+describe('a choice in a dialog', () => {
+  it('drops the movie of the lookup if the kind changes', async () => {
+    const found = { ref: { source: 'tmdb', id: '5' }, title: 'Dune', year: 2021, overview: '', poster: null };
+    const fake = await open('/items', { replies: { lookup: { results: [found] } } });
+    await click('add-item');
+    type('query', 'dune');
+    await click('lookup');
+    await click('pick-tmdb:5');
+    await change($('#dlg [name="kind"]'), 'other');
+    type('title', 'Vinyl');
+    type('label', 'Record');
+    await submit();
+    expect(fake.calls('add_item')[0]).toMatchObject({ kind: 'other', title: 'Vinyl' });
+    expect(fake.calls('add_item')[0].ref).toBeUndefined();
+  });
+
+  it('is empty, with the reason, if its copy is gone', async () => {
+    let fake;
+    const lend_copy = async () => {
+      fake.state.items.flatMap((row) => row.copies).find((row) => row.id === 'c-orbit').loan_id = 'l-x';
+      fake.push();
+      await flush(3);
+      return new Error('On loan');
+    };
+    fake = await open('/loans', { replies: { lend_copy } });
+    await click('lend');
+    type('copy_id', 'c-orbit');
+    type('party', 'Kim');
+    await submit();
+    await flush();
+    expect([$('#dlg [name="copy_id"]').value, options('copy_id')]).toEqual(['', ['', 'c-game']]);
+    expect(text('#dlg [data-field="copy_id"]')).toContain('The earlier choice is not available now.');
+    await submit();
+    expect(fake.calls('lend_copy')).toHaveLength(1);
+  });
+});
+
+describe('the open file chooser', () => {
+  const png = new File(['x'], 'a.png', { type: 'image/png' });
+
+  it('keeps its input in a render, and its item on another page', async () => {
+    const fetchWithAuth = vi.fn(async () => new Response('{}'));
+    const fake = await open('/items/i-orbit', { fetchWithAuth });
+    const input = k('poster-file');
+    const clicked = vi.spyOn(input, 'click').mockImplementation(() => {});
+    await click('pick-poster');
+    expect(clicked).toHaveBeenCalledTimes(1);
+    fake.push();
+    await flush();
+    tab.route = { path: '/items/i-harbor' };
+    expect(k('poster-file')).toBe(input);
+    await picked('poster-file', png);
+    expect(fetchWithAuth.mock.calls.map(([url]) => url)).toEqual(['/api/home_keeper_media/posters/i-orbit']);
+  });
+
+  it('keeps the input of the import, and reads no file on another page', async () => {
+    const fake = await open('/import', { replies: { import_data: { counts: {}, problems: [] } } });
+    const input = k('import-file');
+    fake.push();
+    await flush();
+    expect(k('import-file')).toBe(input);
+    tab.route = { path: '/items' };
+    await picked('import-file', new File(['{}'], 'a.json'));
+    expect(fake.calls('import_data')).toEqual([]);
+  });
+});
+
+describe('the keyboard', () => {
+  it('stays in the dialog', async () => {
+    await open('/items/i-harbor');
+    expect($('#main').inert || $('#main').hasAttribute('inert')).toBe(false);
+    k('edit-item').focus();
+    await click('edit-item');
+    expect($('#main').hasAttribute('inert')).toBe(true);
+    type('title', 'Changed');
+    // A click of a program behind the dialog does not replace it.
+    await click('add-copy');
+    expect($('#dlg [name="title"]').value).toBe('Changed');
+    $('.hkm-scrim').click();
+    expect($('#dlg').hasAttribute('inert')).toBe(true);
+    await click('confirm-cancel');
+    expect([$('#dlg').hasAttribute('inert'), $('#main').hasAttribute('inert')]).toEqual([false, true]);
+    await click('d-cancel');
+    expect([$('#main').hasAttribute('inert'), tab.shadowRoot.activeElement]).toEqual([false, k('edit-item')]);
+    await click('delete-item');
+    expect($('#main').hasAttribute('inert')).toBe(true);
+    await click('confirm-cancel');
+    expect($('#main').hasAttribute('inert')).toBe(false);
+  });
+
+  it('goes from the last control of the dialog to the first one', async () => {
+    await open('/items/i-harbor');
+    await click('edit-item');
+    const all = [...$('.hkm-dialog').querySelectorAll('button, input, select, textarea, summary')].filter((el) => !el.closest('[hidden]') && !el.disabled);
+    const [first, last] = [all[0], all.at(-1)];
+    last.focus();
+    expect([press(last, 'Tab').defaultPrevented, tab.shadowRoot.activeElement]).toEqual([true, first]);
+    expect([press(first, 'Tab', { shiftKey: true }).defaultPrevented, tab.shadowRoot.activeElement]).toEqual([true, last]);
+    expect(press(first, 'Tab').defaultPrevented).toBe(false);
+  });
+
+  it('starts in the import, and the list behind it is off', async () => {
+    await open('/import');
+    expect(tab.shadowRoot.activeElement).toBe(k('import-pick'));
+    expect(k('add-item').closest('[inert]')).not.toBeNull();
+    expect(k('import-pick').closest('[inert]')).toBeNull();
+  });
+});
+
+describe('a command', () => {
+  it('clears the status of the selected person, not of the user', async () => {
+    const fake = await open('/items/i-harbor');
+    await change($('[data-chg="status-person"]'), SAM);
+    await click('clear-status');
+    await click('confirm-ok');
+    expect(fake.calls('clear_status')).toEqual([{ item_id: 'i-harbor', person_id: SAM }]);
+  });
+
+  it('changes Buy for the person of the wish', async () => {
+    const s = state();
+    s.items.find((row) => row.id === 'i-wish').wishlist.person_id = JO;
+    const fake = await open('/wishlist', { state: s });
+    await change(k('buy-i-wish'), false);
+    expect(fake.calls('add_to_wishlist')[0].person_id).toBe(JO);
+  });
+
+  it('shows the stored value again after an error', async () => {
+    await open('/wishlist', { replies: { add_to_wishlist: new Error('No') } });
+    expect(k('buy-i-wish').checked).toBe(true);
+    await change(k('buy-i-wish'), false);
+    expect(k('buy-i-wish').checked).toBe(true);
+    expect(host.showToast).toHaveBeenCalledWith('No');
+  });
+
+  it('that deletes an item leaves another page alone', async () => {
+    const [reply, done] = later();
+    await open('/items/i-harbor', { replies: { delete_item: () => reply } });
+    await click('delete-item');
+    await click('confirm-ok');
+    tab.route = { path: '/items/i-orbit' };
+    done({});
+    await flush();
+    expect(paths()).toEqual([]);
+  });
+
+  it('runs 1 time for 2 clicks, for a form and for an import', async () => {
+    const fake = await open('/items', { replies: { add_item: () => new Promise(() => {}) } });
+    await click('add-item');
+    type('title', 'X');
+    await submit();
+    await submit();
+    expect(fake.calls('add_item')).toHaveLength(1);
+  });
+
+  it('with a late reply closes no other form', async () => {
+    const [reply, done] = later();
+    await open('/items/i-harbor', { replies: { update_item: () => reply } });
+    await click('edit-item');
+    type('title', 'X');
+    await submit();
+    await click('d-cancel');
+    await click('add-copy');
+    done({});
+    await flush();
+    expect($('#dlg [name="price"]')).not.toBeNull();
+  });
+});
+
+describe('the addresses of the posters', () => {
+  it('are new before they end, also with no other render', async () => {
+    vi.useFakeTimers({ now: new Date(2026, 4, 6, 12), toFake: ['Date', 'setTimeout', 'clearTimeout'] });
+    const run = async (ms) => vi.advanceTimersByTimeAsync(ms);
+    const fake = fakeHass();
+    let n = 0;
+    const send = fake.send.getMockImplementation();
+    fake.send.mockImplementation(async (msg) => (msg.type === 'auth/sign_path' ? { path: `${msg.path}?authSig=${(n += 1)}` } : send(msg)));
+    tab = document.createElement('home-keeper-media-tab');
+    tab.host = { apiVersion: 1, navigate: vi.fn(), showToast: vi.fn() };
+    tab.route = { path: '/items/i-orbit' };
+    document.body.append(tab);
+    tab.hass = fake.hass;
+    await run(100);
+    const src = () => $('[data-poster]')?.outerHTML.match(/authSig=(\d+)/)?.[1];
+    const first = src();
+    expect(first).toBeDefined();
+    await run(3_540_000);
+    expect(Number(src())).toBeGreaterThan(Number(first));
+    tab.remove();
+    const before = n;
+    await run(7_200_000);
+    expect(n).toBe(before);
   });
 });

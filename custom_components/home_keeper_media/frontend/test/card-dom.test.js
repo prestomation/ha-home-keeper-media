@@ -76,6 +76,27 @@ describe('the card', () => {
     expect(card.shadowRoot.querySelectorAll('.c a:not(.hkm-tmdb a)')).toHaveLength(0);
   });
 
+  it('stops each timer when it leaves the page', async () => {
+    vi.useFakeTimers({ now: new Date(2026, 4, 6, 12), toFake: ['Date', 'setTimeout', 'clearTimeout'] });
+    const fake = fakeHass();
+    card = document.createElement(TAG);
+    card.setConfig({ type: `custom:${TAG}` });
+    document.body.append(card);
+    card.hass = fake.hass;
+    await vi.advanceTimersByTimeAsync(100);
+    const signs = () => fake.send.mock.calls.filter(([msg]) => msg.type === 'auth/sign_path').length;
+    const first = signs();
+    await vi.advanceTimersByTimeAsync(3_540_000);
+    expect(signs()).toBeGreaterThan(first);
+    k('q').value = 'glass';
+    k('q').dispatchEvent(new Event('input', { bubbles: true }));
+    card.remove();
+    const before = [signs(), $('.c').innerHTML];
+    await vi.advanceTimersByTimeAsync(7_200_000);
+    expect([signs(), $('.c').innerHTML]).toEqual(before);
+    expect(fake.subs.size).toBe(0);
+  });
+
   it('finishes an item', async () => {
     const fake = await open();
     await click('done-i-orbit');

@@ -49,7 +49,7 @@ export class Flow {
   idx: Index | null = null;
   private _dialogId = 0;
   /** The last command that has no reply yet. */
-  private _last = '';
+  private _last: { key: string } | null = null;
 
   constructor(private readonly _port: FlowPort) {}
 
@@ -90,8 +90,9 @@ export class Flow {
   async run(command: string, fields: Fields, okText = ''): Promise<boolean> {
     // The same command as the last one is a second click.
     const key = JSON.stringify([command, fields]);
-    if (key === this._last) return false;
-    this._last = key;
+    if (key === this._last?.key) return false;
+    const mine = { key };
+    this._last = mine;
     try {
       await this._port.call(command, fields);
     } catch (err) {
@@ -100,7 +101,7 @@ export class Flow {
       this._port.drawPage();
       return false;
     } finally {
-      if (this._last === key) this._last = '';
+      if (this._last === mine) this._last = null;
     }
     if (okText) this._port.toast(okText);
     this._port.refresh();

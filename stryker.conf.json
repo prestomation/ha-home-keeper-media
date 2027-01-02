@@ -29,6 +29,7 @@
   "mutate": [
     "custom_components/home_keeper_media/frontend/src/access.ts",
     "custom_components/home_keeper_media/frontend/src/dialog.ts",
+    "custom_components/home_keeper_media/frontend/src/flow.ts",
     "custom_components/home_keeper_media/frontend/src/forms.ts",
     "custom_components/home_keeper_media/frontend/src/live.ts",
     "custom_components/home_keeper_media/frontend/src/page.ts",
