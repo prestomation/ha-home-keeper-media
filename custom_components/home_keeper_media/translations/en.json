@@ -175,6 +175,9 @@
     "status_not_found": {
       "message": "The person has no status for this item."
     },
+    "library_slow": {
+      "message": "Home Keeper Library did not answer in time. The change can still come. Look at the rooms and shelves before you try again."
+    },
     "places_shared": {
       "message": "Home Keeper Library keeps the rooms and shelves. Try again after it starts."
     },

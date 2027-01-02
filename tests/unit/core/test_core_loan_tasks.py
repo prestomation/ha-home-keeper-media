@@ -8,7 +8,7 @@ from datetime import timedelta, timezone
 from zoneinfo import ZoneInfo
 
 import pytest
-from core_support import TODAY, context, small
+from core_support import TODAY, context, examples, small
 from hypothesis import settings
 from hypothesis import strategies as st
 from hypothesis.stateful import RuleBasedStateMachine, rule
@@ -112,6 +112,9 @@ NEW_DUE = Step("due", "n7", "t1")
         (linked(lent()), [task(), task(key="t2", done=True)], []),
         (lent(), [task(done=True)], [Step("add", "n7")]),
         (linked(lent(), None), [task(done=True)], []),
+        # A call added the task while the user deleted the one before.
+        (linked(lent(), None), [task()], [Step("delete", "n7", "t1")]),
+        (linked(lent(), None), [task(entry="e0")], []),
         # The loan is open again, and the task is from the time before.
         (linked(lent(), due=None), [task(done=True)], [Step("add", "n7")]),
         (linked(lent(due=None), due=None), [task(done=True)], [Step("forget", "n7")]),
@@ -275,10 +278,42 @@ def test_a_link_to_a_loan_that_is_gone():
 )
 def test_who_deleted_a_task(state, task_id, refused, by_user):
     deleted = Deleted()
+    deleted.listed()
     assert deleted.is_refusal(state, "n7", task_id) is refused
     assert deleted.is_by_user({"task_id": task_id}) is by_user
     link = {"task_id": None} if by_user else {"task_id": task_id, "due": DUE}
     assert deleted.link(task_id, DUE) == link
+
+
+def test_a_deletion_while_the_link_has_the_task_from_before():
+    """A call added another task, and the link to it is not there."""
+    state, deleted = linked(lent(), "t0"), Deleted()
+    assert deleted.is_refusal(state, "n7", "t1") is True
+    deleted.add_starts("n7")
+    deleted.add_ends("n7")
+    assert deleted.is_refusal(state, "n7", "t1") is True
+    deleted.listed()
+    assert deleted.is_refusal(state, "n7", "t1") is False
+    deleted.add_starts("n7")
+    assert deleted.is_refusal(state, "n7", "t1") is True
+    deleted.add_ends("n7")
+    assert deleted.is_refusal(state, "n7", "t1") is False
+
+
+def test_the_deletion_of_the_caller_is_no_refusal():
+    deleted = Deleted()
+    deleted.own = "t1"
+    assert deleted.is_refusal(linked(lent()), "n7", "t1") is False
+    assert deleted.is_by_user({"task_id": "t1"}) is False
+    assert deleted.is_refusal(linked(lent(), "t2"), "n7", "t2") is True
+
+
+def test_a_refusal_stays_until_the_loan_ends():
+    refused = linked(lent(), None)
+    for row in (None, {"task_id": "t2", "due": DUE}):
+        assert loan_tasks.store_link(refused, "n7", row).state is refused
+    new = loan_tasks.store_link(returned(refused), "n7", None).state
+    assert new["local"]["tasks"] == {}
 
 
 class CallError(Exception):
@@ -351,6 +386,8 @@ class LoanMachine(RuleBasedStateMachine):
 
     def store(self, step):
         yield
+        # The store does the changes in their order, so a refusal from before is first.
+        self.save()
         self.state = step(self.state).state
 
     def link(self, loan_id, row):
@@ -358,6 +395,7 @@ class LoanMachine(RuleBasedStateMachine):
 
     def one_pass(self):
         rows = yield from self.call(lambda: [dict(r) for r in self.tasks.values()])
+        self.deleted.listed()
         planned = self.state
         for step in plan(planned, [OTHER, *rows]):
             try:
@@ -388,8 +426,14 @@ class LoanMachine(RuleBasedStateMachine):
                 if deleted.is_by_user(loan_tasks.link_of(planned, loan_id)):
                     yield from self.link(loan_id, {"task_id": None})
                     return
+                yield
+                self.save()
+                if not loan_tasks.is_due(step, planned, self.state):
+                    return
+                deleted.add_starts(loan_id)
                 new = yield from self.call(lambda: self.add_task(loan_id, due))
                 yield from self.link(loan_id, deleted.link(new, due))
+                deleted.add_ends(loan_id)
             case _:
                 yield from self.store(
                     lambda s: loan_tasks.apply(step, planned, deleted, s, self.ctx)
@@ -563,4 +607,49 @@ class LoanMachine(RuleBasedStateMachine):
 
 DONE = {"next_due": None, "last_completed": "2026-10-20T10:00:00+00:00"}
 TestLoans = LoanMachine.TestCase
-TestLoans.settings = settings(stateful_step_count=30, max_examples=400)
+TestLoans.settings = settings(stateful_step_count=30, max_examples=examples(400))
+
+
+# ── Sequences that the model found ───────────────────────────────────────────
+
+
+def test_a_refusal_while_a_pass_adds_the_task():
+    """The call fails after the task is there, and the next pass plans an add."""
+    model = LoanMachine()
+    model.delete_loan(which=0)
+    model.go_on(steps=1)
+    model.lend(which=0, due="2026-11-01")
+    model.go_on(steps=6)
+    model.a_call_fails()
+    model.delete_open_task(which=1)
+    model.go_on(steps=3)
+    model.settle()
+
+
+@pytest.mark.parametrize("fails", [False, True])
+def test_a_due_date_comes_back_while_the_task_goes(fails):
+    """The event of this deletion is no refusal, also if the call then fails."""
+    model = LoanMachine()
+    model.go_on(steps=1)
+    model.set_due(which=0, due=None)
+    model.go_on(steps=2)
+    model.set_due(which=0, due="2026-11-01")
+    model.go_on(steps=1)
+    if fails:
+        model.a_call_fails()
+    model.settle()
+    model.complete_task(which=1)
+    model.settle()
+
+
+def test_a_refusal_of_a_task_that_has_no_link():
+    """The call fails after the task is there. The link has the task from before."""
+    model = LoanMachine()
+    model.set_due(which=0, due=None)
+    model.delete_open_task(which=0)
+    model.complete_task(which=0)
+    model.set_due(which=0, due="2026-11-01")
+    model.go_on(steps=5)
+    model.a_call_fails()
+    model.delete_open_task(which=0)
+    model.settle()

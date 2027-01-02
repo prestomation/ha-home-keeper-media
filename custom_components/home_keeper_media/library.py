@@ -23,13 +23,14 @@ from homeassistant.config_entries import (
     ConfigEntryState,
 )
 from homeassistant.core import Context, Event, HomeAssistant, callback
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.dispatcher import (
     async_dispatcher_connect,
     async_dispatcher_send,
 )
 from homeassistant.loader import IntegrationNotFound, async_get_integration
 
-from .const import LIBRARY_DOMAIN, SIGNAL_BOOKS, SIGNAL_CHANGED
+from .const import DOMAIN, LIBRARY_DOMAIN, SIGNAL_BOOKS, SIGNAL_CHANGED
 from .core import places
 from .core.fields import MediaError
 from .core.models import PLACE_SECTIONS
@@ -254,15 +255,16 @@ class LibraryLink:
 
         Call it only while :attr:`status` is ``shared``. An error of the library goes to
         the caller as it is. The call has the user of the caller, so the library checks
-        the user too.
+        the user too. A call that needs too long can still change the place.
         """
-        reply = await self._hass.services.async_call(
-            LIBRARY_DOMAIN,
-            service,
-            data,
-            blocking=True,
-            return_response=True,
-            context=context,
-        )
+        try:
+            reply = await async_call(
+                self._hass, LIBRARY_DOMAIN, service, data, reply=True, context=context
+            )
+        except TimeoutError as err:
+            self._runner.async_request()
+            raise HomeAssistantError(
+                translation_domain=DOMAIN, translation_key="library_slow"
+            ) from err
         await self._runner.async_run()
         return reply

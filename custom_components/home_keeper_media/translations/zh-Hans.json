@@ -175,6 +175,9 @@
     "status_not_found": {
       "message": "该人员没有此条目的状态。"
     },
+    "library_slow": {
+      "message": "Home Keeper Library 未及时响应。更改仍可能生效。请先查看房间和书架层，然后再重试。"
+    },
     "places_shared": {
       "message": "房间和书架层由 Home Keeper Library 管理。请在它启动后重试。"
     },

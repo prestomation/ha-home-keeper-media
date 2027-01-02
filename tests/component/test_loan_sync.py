@@ -558,3 +558,98 @@ async def test_the_number_of_writes_of_a_loan(hass, media, home, call) -> None:
     assert len(writes) == 6
     (task,) = tasks(hass).values()
     assert task["last_completed"]
+
+
+async def test_a_loan_that_changes_after_the_plan(
+    hass, media, loan, home, call
+) -> None:
+    """A pass plans the deletion of 2 tasks. Then the second loan needs its task."""
+    data = {"party": "Kim", "due": "2030-05-01"}
+    copy_id = await second_copy(call, home)
+    other = (await call("lend_copy", copy_id=copy_id, **data))["loan"]
+    await settle(hass)
+    _, second = tasks(hass)
+
+    async def set_due(_call) -> None:
+        if media.store.state["loans"][other["id"]]["due"] is None:
+            await call("update_loan", loan_id=other["id"], due="2030-08-01")
+
+    service(hass, "delete_task", before=set_due)
+    for row in (loan, other):
+        await call("update_loan", loan_id=row["id"], due=None)
+    await settle(hass)
+    assert {key: day(task) for key, task in tasks(hass).items()} == {
+        second: "2030-08-01"
+    }
+
+
+@pytest.mark.allowed_log(WARNING, reason="a Home Keeper that fails is the case")
+async def test_a_refusal_that_waits_for_the_disk(hass, media, home, call) -> None:
+    """The user deletes a task that has no link, and the next pass plans an add."""
+
+    async def fail(_call, _reply) -> None:
+        raise HomeAssistantError("the answer is lost")
+
+    async def wait_and_save(self, data) -> None:
+        await gate.wait()
+        await save(self, data)
+
+    save, gate = Store.async_save, asyncio.Event()
+    service(hass, "add_task", after=fail)
+    data = {"party": "Robin", "due": "2030-05-01"}
+    await call("lend_copy", copy_id=home["copy"], **data)
+    await settle(hass, 1)
+    (task_id,) = tasks(hass)
+    with patch.object(Store, "async_save", wait_and_save):
+        await hk(hass, "delete_task", task_id=task_id)
+        run = hass.async_create_background_task(media_pass(hass), "pass")
+        await asyncio.sleep(0.05)
+        gate.set()
+        await run
+    await settle(hass)
+    assert tasks(hass) == {}
+    assert calls(hass).count("add_task") == 1
+
+
+async def media_pass(hass) -> None:
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=2))
+    await hass.async_block_till_done(wait_background_tasks=False)
+
+
+@pytest.mark.allowed_log(WARNING, reason="a Home Keeper that fails is the case")
+async def test_the_own_deletion_of_a_task_is_no_refusal(
+    hass, media, loan, call
+) -> None:
+    """The loan gets a due date at that moment, and the answer is lost."""
+
+    async def set_due(_call) -> None:
+        if media.store.state["loans"][loan["id"]]["due"] is None:
+            await call("update_loan", loan_id=loan["id"], due="2030-08-01")
+
+    async def fail(_call, _reply) -> None:
+        raise HomeAssistantError("the answer is lost")
+
+    service(hass, "delete_task", before=set_due, after=fail)
+    await call("update_loan", loan_id=loan["id"], due=None)
+    await settle(hass)
+    (task,) = tasks(hass).values()
+    assert day(task) == "2030-08-01"
+
+
+@pytest.mark.allowed_log(WARNING, reason="a Home Keeper that fails is the case")
+async def test_the_user_deletes_a_task_that_has_no_link(
+    hass, media, loan, call
+) -> None:
+    """Home Keeper is new, so the link has the task from before."""
+    tasks(hass).clear()
+
+    async def fail(_call, _reply) -> None:
+        raise HomeAssistantError("the answer is lost")
+
+    service(hass, "add_task", after=fail)
+    await call("update_loan", loan_id=loan["id"], note="x")
+    await settle(hass, 1)
+    (task_id,) = tasks(hass)
+    await hk(hass, "delete_task", task_id=task_id)
+    await settle(hass)
+    assert tasks(hass) == {}

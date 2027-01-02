@@ -175,6 +175,9 @@
     "status_not_found": {
       "message": "De persoon heeft geen status voor dit item."
     },
+    "library_slow": {
+      "message": "Home Keeper Library heeft niet op tijd geantwoord. De wijziging kan nog komen. Bekijk de kamers en planken voordat je het opnieuw probeert."
+    },
     "places_shared": {
       "message": "Home Keeper Library beheert de kamers en planken. Probeer het opnieuw nadat het is gestart."
     },

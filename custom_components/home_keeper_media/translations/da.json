@@ -175,6 +175,9 @@
     "status_not_found": {
       "message": "Personen har ingen status for dette medie."
     },
+    "library_slow": {
+      "message": "Home Keeper Library svarede ikke i tide. Ændringen kan stadig komme. Se på rummene og hylderne, før du prøver igen."
+    },
     "places_shared": {
       "message": "Home Keeper Library styrer rummene og hylderne. Prøv igen, når det er startet."
     },

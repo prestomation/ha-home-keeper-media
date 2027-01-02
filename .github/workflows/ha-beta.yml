@@ -2,7 +2,7 @@ name: HA beta (early warning)
 
 # The beta of Home Assistant is public about 4 weeks before the release. This workflow
 # runs the Docker tiers and mypy against it each night, so a breaking change shows before
-# it reaches a user. It gates no PR.
+# it reaches a user. It also runs the model tests with random inputs. It gates no PR.
 on:
   schedule:
     # After the usual time of a beta release.
@@ -59,6 +59,33 @@ jobs:
       - name: Run the upgrade test
         run: bash ci/test-upgrade.sh
 
+  models:
+    name: Model tests with random inputs
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+      - name: Install the test dependencies
+        run: pip install -r requirements-test.txt
+      # A pull request uses the same inputs in each run, so only this job finds a new
+      # sequence.
+      - name: Run the model tests
+        run: bash ci/test-models.sh
+      - uses: actions/setup-node@v7
+        if: ${{ !cancelled() }}
+        with:
+          node-version: "22"
+      # An empty seed gives new inputs. Without it, the script uses the seed of a pull request.
+      - name: Run the model tests of the tab and the card
+        if: ${{ !cancelled() }}
+        env:
+          HKM_FC_SEED: ""
+          HKM_FC_RUNS: "20"
+        run: bash ci/test-frontend.sh model property
+
   typing:
     name: mypy against pre-release HA
     runs-on: ubuntu-latest
@@ -89,7 +116,7 @@ jobs:
 
   report:
     name: File a regression issue
-    needs: [integration, upgrade, typing]
+    needs: [integration, upgrade, models, typing]
     # A job that hits its `timeout-minutes` ends as `cancelled`, not `failure`, so
     # `failure()` alone let a timed-out nightly go quiet. `!cancelled()` stays true
     # when only a job timed out, and is false when someone cancels the whole run by
@@ -113,7 +140,8 @@ jobs:
             const body = `Nightly Home Assistant \`beta\` run failed: ${runUrl}\n\n` +
               `Home Keeper Media may be broken on the next Home Assistant release. ` +
               `Check which job failed or timed out: \`upgrade\` points at a device/entity registry ` +
-              `migration change, and \`typing\` at a deprecated or changed API.`;
+              `migration change, and \`typing\` at a deprecated or changed API. \`models\` does ` +
+              `not depend on Home Assistant: its log has the sequence and the seed.`;
 
             // Make sure the label exists before searching or applying it.
             try {
@@ -145,13 +173,13 @@ jobs:
 
   close:
     name: Close the regression issue
-    needs: [integration, upgrade, typing]
+    needs: [integration, upgrade, models, typing]
     # Only a scheduled run in which every test job passed closes the issue. A
     # dispatch can test another tag, so it does not close it.
     if: >
       github.event_name == 'schedule' && !cancelled() &&
       needs.integration.result == 'success' && needs.upgrade.result == 'success' &&
-      needs.typing.result == 'success'
+      needs.typing.result == 'success' && needs.models.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -184,20 +212,3 @@ jobs:
               });
               core.notice(`Closed issue #${issue.number}`);
             }
-
-  frontend-models:
-    name: Frontend models with new inputs
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 22
-      # The gate of a PR uses the same inputs each time. This job uses new ones, and more of
-      # them. A failure prints its seed and the sequence.
-      - name: Run the model tests and the property tests
-        env:
-          HKM_FC_SEED: ""
-          HKM_FC_RUNS: "20"
-        run: bash ci/test-frontend.sh model property

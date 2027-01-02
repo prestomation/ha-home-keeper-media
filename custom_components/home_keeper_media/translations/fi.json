@@ -175,6 +175,9 @@
     "status_not_found": {
       "message": "Henkilöllä ei ole tilaa tälle kohteelle."
     },
+    "library_slow": {
+      "message": "Home Keeper Library ei vastannut ajoissa. Muutos voi vielä tulla. Katso huoneet ja hyllytasot, ennen kuin yrität uudelleen."
+    },
     "places_shared": {
       "message": "Home Keeper Library hoitaa huoneet ja hyllytasot. Yritä uudelleen, kun se on käynnistynyt."
     },

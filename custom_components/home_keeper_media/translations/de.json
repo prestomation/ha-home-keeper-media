@@ -175,6 +175,9 @@
     "status_not_found": {
       "message": "Die Person hat keinen Status für dieses Medium."
     },
+    "library_slow": {
+      "message": "Home Keeper Library hat nicht rechtzeitig geantwortet. Die Änderung kann noch ankommen. Sieh dir die Räume und Regalböden an, bevor du es noch einmal versuchst."
+    },
     "places_shared": {
       "message": "Home Keeper Library verwaltet die Räume und Regalböden. Versuche es noch einmal, sobald Home Keeper Library gestartet ist."
     },

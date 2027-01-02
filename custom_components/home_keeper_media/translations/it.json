@@ -175,6 +175,9 @@
     "status_not_found": {
       "message": "La persona non ha uno stato per questo elemento."
     },
+    "library_slow": {
+      "message": "Home Keeper Library non ha risposto in tempo. La modifica può ancora arrivare. Guarda le stanze e i ripiani prima di riprovare."
+    },
     "places_shared": {
       "message": "Home Keeper Library gestisce le stanze e i ripiani. Riprova dopo il suo avvio."
     },

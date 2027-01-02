@@ -175,6 +175,9 @@
     "status_not_found": {
       "message": "A pessoa não tem um status para este item."
     },
+    "library_slow": {
+      "message": "O Home Keeper Library não respondeu a tempo. A mudança ainda pode chegar. Veja os cômodos e as prateleiras antes de tentar de novo."
+    },
     "places_shared": {
       "message": "O Home Keeper Library cuida dos cômodos e das prateleiras. Tente de novo depois que ele iniciar."
     },

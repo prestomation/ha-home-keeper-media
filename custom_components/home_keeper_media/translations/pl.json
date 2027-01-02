@@ -175,6 +175,9 @@
     "status_not_found": {
       "message": "Osoba nie ma statusu dla tej pozycji."
     },
+    "library_slow": {
+      "message": "Home Keeper Library nie odpowiedział na czas. Zmiana może jeszcze nadejść. Sprawdź pokoje i półki, zanim spróbujesz ponownie."
+    },
     "places_shared": {
       "message": "Home Keeper Library zarządza pokojami i półkami. Spróbuj ponownie po jego uruchomieniu."
     },

@@ -51,13 +51,13 @@ Run the cheapest tier first.
 ## Property tests
 
 - Write a property test when the claim is about a whole domain. Write an ordinary test for 1 case.
-- `HKM_HYPOTHESIS_PROFILE` selects `dev` (default), `ci` (the same inputs in each run) or `mutmut`.
-  The scripts set it.
+- `HKM_HYPOTHESIS_PROFILE` selects `dev` (default), `ci` (the same inputs in each run),
+  `nightly` or `mutmut`. Run `bash ci/test-models.sh` after a change of a model: `ci` cannot find a
+  new sequence. Pin each sequence that it finds as a test of its own. The scripts set the profile.
 - The tests with `fast-check` have `HKM_FC_SEED` and `HKM_FC_RUNS`
-  (`frontend/test/fast-check-setup.js`). The scripts use 1 seed. A nightly job in `ha-beta.yml` uses
-  new inputs. Before you push a new model, run it with new inputs many times:
+  (`frontend/test/fast-check-setup.js`). The scripts use 1 seed. The nightly job `models` uses new
+  inputs. Before you push a new model, run it with new inputs many times:
   `HKM_FC_RUNS=20 npx vitest run model property`.
-- For each failure with new inputs, add the sequence as a test of its own.
 - If a property fails for an input that cannot occur, limit its generator. Never weaken the
   assertion.
 

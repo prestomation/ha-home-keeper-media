@@ -67,10 +67,6 @@ def link_of(state: State, loan_id: Any) -> Record:
     return link
 
 
-def _is_refused(link: Record) -> bool:
-    return link.get("task_id", "") is None
-
-
 def _is_done(task: Record) -> bool:
     return not task.get("next_due") and bool(task.get("last_completed"))
 
@@ -100,6 +96,9 @@ def plan(state: State, tasks: list[Record], entry_id: str, zone: tzinfo) -> list
     After a return, only a task with a link is completed. When the user undoes that in
     Home Keeper, the task thus stays open.
 
+    A call that runs while the user deletes a task can still add another one. So a task
+    of this entry goes away if the user refused one for the loan.
+
     A linked task that is gone is added again, because Home Keeper can be new. Only the
     caller sees that the user deletes a task, and it then stores a link without an id.
     """
@@ -126,7 +125,7 @@ def plan(state: State, tasks: list[Record], entry_id: str, zone: tzinfo) -> list
             elif link:
                 steps.append(Step("forget", loan_id))
         elif loan_task is None:
-            if _is_refused(link):
+            if rules.is_refused(link):
                 continue
             if rules.wants_task(loan):
                 steps.append(Step("add", loan_id))
@@ -134,6 +133,9 @@ def plan(state: State, tasks: list[Record], entry_id: str, zone: tzinfo) -> list
                 steps.append(Step("forget", loan_id))
         elif _is_done(loan_task):
             steps.append(Step("return", loan_id))
+        elif rules.is_refused(link):
+            if _is_from(loan_task, entry_id):
+                steps.append(Step("delete", loan_id, loan_task["id"]))
         elif not rules.wants_task(loan):
             steps.append(Step("delete", loan_id, loan_task["id"]))
         else:
@@ -163,8 +165,14 @@ def is_due(step: Step, planned: State, state: State) -> bool:
 
 
 def store_link(state: State, loan_id: str, row: Record | None) -> Change:
-    """Store the link of a loan. The user can delete the loan during a call."""
-    if loan_id not in state["loans"]:
+    """Store the link of a loan after a call.
+
+    The user can delete the loan or its task during the call. A refusal stays until the
+    loan ends.
+    """
+    loan = state["loans"].get(loan_id)
+    is_refused = rules.is_refused(link_of(state, loan_id))
+    if loan is None or (rules.is_open(loan) and is_refused):
         return Change(state, {}, ())
     return remember(state, "tasks", loan_id, row)
 
@@ -173,21 +181,42 @@ class Deleted:
     """The tasks that the user deleted since the start.
 
     The document gets a refusal a moment later. A call of Home Keeper can also give the
-    id of a task that the user deleted in the meantime. The caller itself deletes only a
-    task that its loan does not want, and then forgets the link.
+    id of a task that the user deleted in the meantime.
     """
 
     def __init__(self) -> None:
         self._by_user: set[str] = set()
+        #: The task that the caller itself deletes now. The user can give the loan a due
+        #: date at that moment, and the call can fail after the task is gone.
+        self.own: str | None = None
+        #: The loans with a call that adds a task, until the link or the next list is
+        #: there. None before the first list, because a call from before a restart can
+        #: have added a task too.
+        self._adding: set[str] | None = None
+
+    def listed(self) -> None:
+        """Note that the caller has a new list of all tasks."""
+        self._adding = set()
+
+    def add_starts(self, loan_id: str) -> None:
+        """Note that the next call adds a task for this loan."""
+        if self._adding is not None:
+            self._adding.add(loan_id)
+
+    def add_ends(self, loan_id: str) -> None:
+        """Note that the loan has the link to its new task."""
+        if self._adding is not None:
+            self._adding.discard(loan_id)
 
     def is_refusal(self, state: State, loan_id: Any, task_id: Any) -> bool:
         """Note a deleted task. Whether the user wants no task for this loan."""
         loan, link = state["loans"].get(loan_id), link_of(state, loan_id)
-        if loan is None or not rules.wants_task(loan):
+        if task_id == self.own or loan is None or not rules.wants_task(loan):
             return False
         self._by_user.add(task_id)
-        # Without an id in the link, the call that adds the task runs now.
-        return bool(link.get("task_id", task_id) == task_id)
+        # The link can still have the task from before. Without an id, it is a new link.
+        is_new = self._adding is None or loan_id in self._adding
+        return is_new or bool(link.get("task_id", task_id) == task_id)
 
     def is_by_user(self, link: Record) -> bool:
         """Whether the user deleted the task of this link."""
