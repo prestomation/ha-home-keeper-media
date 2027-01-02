@@ -21,7 +21,8 @@ from homeassistant.helpers.event import async_track_time_change
 
 from . import people
 from .api_surface import SERVICES, Call
-from .const import DOMAIN, SIGNAL_BOOKS, SIGNAL_CHANGED
+from .const import DOMAIN, SIGNAL_BOOKS, SIGNAL_CHANGED, SIGNAL_LOOKUP
+from .core.lookup import SOURCES
 from .core.projections import View, choices, limits
 from .runtime import loaded
 from .services import FIELDS, async_run, people_rows, todo_lists
@@ -90,7 +91,7 @@ async def ws_get_state(
     connection: websocket_api.ActiveConnection,
     msg: dict[str, Any],
 ) -> None:
-    """Send the items, the loans, the places and the people."""
+    """Send the items, the loans, the places, the people and the title search."""
     try:
         media = loaded(hass)
     except HomeAssistantError as err:
@@ -110,6 +111,17 @@ async def ws_get_state(
     reply |= {"people": rows, "me": me, "today": day}
     reply |= {"choices": choices(), "limits": limits()}
     reply["places"]["status"] = media.library.status
+    reply["lookup"] = {
+        "ready": media.lookups.ready,
+        "attribution": {
+            source.name: {
+                "name": source.label,
+                "notice": source.notice,
+                "url": source.url,
+            }
+            for source in SOURCES.values()
+        },
+    }
     connection.send_result(msg["id"], reply)
 
 
@@ -120,7 +132,7 @@ def ws_subscribe(
     connection: websocket_api.ActiveConnection,
     msg: dict[str, Any],
 ) -> None:
-    """Tell the client to read again after a change of the document or of the books.
+    """Tell the client to read again after a change of what ``get_state`` gives.
 
     The client gets the message at midnight too, because ``days_left`` then changes.
     """
@@ -134,6 +146,7 @@ def ws_subscribe(
         async_dispatcher_connect(hass, SIGNAL_CHANGED, changed),
         async_dispatcher_connect(hass, SIGNAL_BOOKS, changed),
         async_track_time_change(hass, changed, hour=0, minute=0, second=0),
+        async_dispatcher_connect(hass, SIGNAL_LOOKUP, changed),
     )
 
     @callback

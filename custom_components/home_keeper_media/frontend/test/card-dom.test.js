@@ -1,9 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import '../src/card-index.ts';
 import { sectionsOn } from '../src/card.ts';
-import { ATTRIBUTION } from '../src/tmdb.ts';
 import { fakeHass, flush } from './fake-hass.js';
-import { ALEX, JO, SAM, state, userState } from './fixture.js';
+import { ALEX, JO, SAM, state, userState, NOTICE } from './fixture.js';
 
 const TAG = 'home-keeper-media-card';
 let card;
@@ -48,7 +47,7 @@ describe('the card', () => {
   it('shows the parts for the person of the user', async () => {
     await open();
     expect($('h2').textContent).toBe('Media: Alex');
-    for (const part of ['3 items', 'Orbit of Élan', 'Want · 2', 'Finished in 2026: 1 of 10', 'Sam: started The Glass Harbor', '5 stars', '3 days ago', ATTRIBUTION]) expect(text()).toContain(part);
+    for (const part of ['3 items', 'Orbit of Élan', 'Want · 2', 'Finished in 2026: 1 of 10', 'Sam: started The Glass Harbor', '5 stars', '3 days ago', NOTICE]) expect(text()).toContain(part);
     expect(text()).not.toContain('Jo');
   });
 

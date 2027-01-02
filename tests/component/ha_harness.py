@@ -14,6 +14,7 @@ try:
         mock_integration,
         mock_platform,
     )
+    from pytest_homeassistant.test_util.aiohttp import AiohttpClientMockResponse
 except ModuleNotFoundError:
     from pytest_homeassistant_custom_component.common import (
         MockConfigEntry,
@@ -24,8 +25,12 @@ except ModuleNotFoundError:
         mock_integration,
         mock_platform,
     )
+    from pytest_homeassistant_custom_component.test_util.aiohttp import (
+        AiohttpClientMockResponse,
+    )
 
 __all__ = [
+    "AiohttpClientMockResponse",
     "MockConfigEntry",
     "MockModule",
     "async_capture_events",

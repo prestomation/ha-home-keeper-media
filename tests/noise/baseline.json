@@ -201,6 +201,96 @@
         "entry_reloads": 1,
         "issue_changes": 0
       }
+    },
+    "add_item_from_the_title_search": {
+      "budget": {
+        "logbook_rows": 0,
+        "unavailable_flips": 0,
+        "events": 2,
+        "storage_writes": 1,
+        "entry_reloads": 0,
+        "issue_changes": 0
+      },
+      "pinned": [
+        "logbook_rows",
+        "unavailable_flips",
+        "events",
+        "storage_writes",
+        "entry_reloads",
+        "issue_changes"
+      ]
+    },
+    "refresh_an_item": {
+      "budget": {
+        "logbook_rows": 0,
+        "unavailable_flips": 0,
+        "events": 0,
+        "storage_writes": 1,
+        "entry_reloads": 0,
+        "issue_changes": 0
+      },
+      "pinned": [
+        "logbook_rows",
+        "unavailable_flips",
+        "events",
+        "storage_writes",
+        "entry_reloads",
+        "issue_changes"
+      ]
+    },
+    "lookup_reads": {
+      "budget": {
+        "logbook_rows": 0,
+        "unavailable_flips": 0,
+        "events": 0,
+        "storage_writes": 0,
+        "entry_reloads": 0,
+        "issue_changes": 0
+      },
+      "pinned": [
+        "logbook_rows",
+        "unavailable_flips",
+        "events",
+        "storage_writes",
+        "entry_reloads",
+        "issue_changes"
+      ]
+    },
+    "unlink_an_item": {
+      "budget": {
+        "logbook_rows": 0,
+        "unavailable_flips": 0,
+        "events": 1,
+        "storage_writes": 1,
+        "entry_reloads": 0,
+        "issue_changes": 0
+      },
+      "pinned": [
+        "logbook_rows",
+        "unavailable_flips",
+        "events",
+        "storage_writes",
+        "entry_reloads",
+        "issue_changes"
+      ]
+    },
+    "unlink_an_item_again": {
+      "budget": {
+        "logbook_rows": 0,
+        "unavailable_flips": 0,
+        "events": 0,
+        "storage_writes": 0,
+        "entry_reloads": 0,
+        "issue_changes": 0
+      },
+      "pinned": [
+        "logbook_rows",
+        "unavailable_flips",
+        "events",
+        "storage_writes",
+        "entry_reloads",
+        "issue_changes"
+      ]
     }
   }
 }

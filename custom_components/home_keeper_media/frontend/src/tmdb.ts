@@ -1,17 +1,10 @@
 // The notice and the logo that the terms of TMDB require. Each view with content of TMDB
-// shows them, and the settings show them at all times.
+// shows them, and the settings show them at all times. The backend sends the notice.
 
-import type { Ref } from './types';
+import type { Lib, Ref } from './types';
 import { escapeHTML } from './utils';
 
-/**
- * The notice, word for word. It is in English in each language, so it is not in the
- * translations.
- */
-export const ATTRIBUTION =
-  'This product uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB.';
-
-export const TMDB_URL = 'https://www.themoviedb.org/';
+const TMDB_URL = 'https://www.themoviedb.org/';
 
 /** The TMDB logo, as TMDB gives it. The terms do not permit a change. */
 export const TMDB_LOGO_SVG =
@@ -19,14 +12,17 @@ export const TMDB_LOGO_SVG =
 
 const LOGO_URI = `data:image/svg+xml,${encodeURIComponent(TMDB_LOGO_SVG)}`;
 
-/** The page of a movie on TMDB. */
+/** The page of a movie or of a box set on TMDB. */
 export function tmdbPage(ref: Ref): string {
-  return `${TMDB_URL}movie/${encodeURIComponent(ref.id)}`;
+  const set = /^collection-(.+)$/.exec(ref.id);
+  return `${TMDB_URL}${set ? 'collection' : 'movie'}/${encodeURIComponent(set ? set[1] : ref.id)}`;
 }
 
-/** The logo with a link to TMDB, and the notice. */
-export function tmdbNotice(): string {
-  return `<div class="hkm-tmdb"><a href="${TMDB_URL}" target="_blank" rel="noopener noreferrer"><img src="${escapeHTML(LOGO_URI)}" alt="TMDB" /></a><span lang="en">${escapeHTML(ATTRIBUTION)}</span></div>`;
+/** The logo with a link to TMDB, and the notice word for word. It is English in each language. */
+export function tmdbNotice({ sources }: Pick<Lib, 'sources'>): string {
+  const { notice } = sources.tmdb ?? {};
+  if (!notice) return '';
+  return `<div class="hkm-tmdb"><a href="${TMDB_URL}" target="_blank" rel="noopener noreferrer"><img src="${escapeHTML(LOGO_URI)}" alt="TMDB" /></a><span lang="en">${escapeHTML(notice)}</span></div>`;
 }
 
 /** The styles of the notice, for the tab and the card. */

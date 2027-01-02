@@ -21,10 +21,20 @@ STORAGE_VERSION = 1
 # The key in the data of the config entry that says that there is a document.
 CONF_DOCUMENT = "has_document"
 
+# The key in the data of the config entry with the read access token of TMDB. Only the
+# steps of the config flow write it.
+CONF_TMDB_TOKEN = "tmdb_token"
+TMDB_TOKEN_URL = "https://www.themoviedb.org/settings/api"
+
+# The folder of the posters, in the folder of the storage files.
+POSTER_FOLDER = f"{DOMAIN}_posters"
+
 # The dispatcher signal after each change of the document, with the `Change`.
 SIGNAL_CHANGED = f"{DOMAIN}_changed"
 # The signal after a change of the number of books on a shelf. It has no data.
 SIGNAL_BOOKS = f"{DOMAIN}_library_books"
+# The signal when the title search starts or stops to work. It has no data.
+SIGNAL_LOOKUP = f"{DOMAIN}_lookup"
 
 # The integration that this integration requires.
 HOME_KEEPER_DOMAIN = "home_keeper"

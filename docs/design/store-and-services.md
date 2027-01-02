@@ -10,7 +10,7 @@ implements:
   - custom_components/home_keeper_media/texts.py
   - custom_components/home_keeper_media/core/projections.py
 related: [core, architecture, shared-places]
-source_hash: ce13ec944618
+source_hash: a44cdda5d890
 ---
 
 # Store and services
@@ -54,9 +54,9 @@ Home Assistant moves a file away when it is not JSON, so that case ends here too
 is no storage file gives `document_damaged`.
 
 **Unload and removal.** The unload closes the store: it waits for the change that runs, and a later
-one fails with `not_loaded`. The removal of the config entry deletes the file and the loan tasks. A
-file that cannot be read gets the end `.kept.<time>` in its name, and the log has its path. The loan
-tasks then stay for a later restore.
+one fails with `not_loaded`. The removal of the config entry deletes the file, the posters and the
+loan tasks. A file that cannot be read gets the end `.kept.<time>` in its name, and the log has its
+path. The loan tasks then stay for a later restore.
 
 **Services.** `api_surface.SERVICES` is the table. `services.py` has the fields and the handler for
 each name, and `websocket_api.py` makes the twin from the same row. `services.async_run` does each
@@ -72,8 +72,8 @@ and Home Assistant trusts it. A call for a person without `person_id` is for the
 caller. An admin can clear the status and change the settings of a person who is gone.
 
 **Replies.** `projections.View` has the document, the viewer and the date. Each reply goes through
-it, also the reply of a change. The view makes an index of the copies and the loans 1 time. The list
-runs in the executor.
+it, also the reply of a change. The reply of `lookup` has only public data of the source. The view
+makes an index of the copies and the loans 1 time. The list runs in the executor.
 
 **Websocket.** `get_state` gives the whole view in 1 reply. `subscribe` sends only the word
 `changed`, so an event never has data that the user must not read. It also sends the word at

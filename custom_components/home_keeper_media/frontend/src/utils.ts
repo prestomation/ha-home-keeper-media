@@ -111,6 +111,7 @@ export function normalizeState(raw: RawState): Lib {
     people: normalizePeople(raw.people),
     me: raw.me,
     lookupReady: raw.lookup?.ready === true,
+    sources: raw.lookup?.attribution ?? {},
     today: raw.today,
     choices: raw.choices,
     limits: raw.limits,

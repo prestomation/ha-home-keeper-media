@@ -18,12 +18,16 @@ dashboard card, services, sensors and to-do lists:
 ![The items in the Media tab of Home Keeper](docs/images/items-desktop.png)
 
 - Movies, and other media where you type what it is, such as "Vinyl" or "Board game".
+- A title search for movies on TMDB, with your own token. It fills in the details and the poster.
 - Rooms, bookcases and shelves, and the place of each copy.
 - Loans, with a task in Home Keeper for each due date.
 - The status and the wishlist of each person.
 
 Video games and music come later, each with its own
 search.
+
+This product uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by
+TMDB.
 
 The rooms and shelves are shared with
 [Home Keeper Library](https://github.com/prestomation/ha-home-keeper-library) when both are

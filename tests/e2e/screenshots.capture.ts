@@ -7,16 +7,17 @@
  * Each image comes at the width of a desktop and, with `-mobile` in its name, of a phone.
  * The capture changes no data. Each page here also has a test under tests/.
  */
-import { adminState, dateInDays, expect, itemByTitle, openCard, openTab, shelfIds, test } from './tests/helpers';
+import { adminState, dateInDays, expect, itemByTitle, openCard, openTab, shelfIds, showTmdbPictures, test } from './tests/helpers';
 import { docShot } from './shots';
 import { PHONE } from './viewports';
 
 const DESKTOP_SHOT = { width: 1280, height: 900 };
-const MOVIE = 'The Glass Harbor';
+const MOVIE = 'Night Ferry';
 
 for (const phone of [false, true]) {
   test(`images at the width of a ${phone ? 'phone' : 'desktop'}`, async ({ page }) => {
     await page.setViewportSize(phone ? PHONE : DESKTOP_SHOT);
+    await showTmdbPictures(page);
     const state = await adminState();
     const movie = await itemByTitle(MOVIE);
 
@@ -63,6 +64,11 @@ for (const phone of [false, true]) {
     await dialog.locator('[name="label"]').fill('Board game');
     await dialog.locator('[name="title"]').fill('Harbor Masters');
     await docShot(page, phone ? 'add-item-mobile' : 'add-item-desktop');
+    await dialog.locator('[name="kind"]').selectOption('movie');
+    await dialog.locator('[name="query"]').fill('orbit');
+    await dialog.locator('[data-k="lookup"]').click();
+    await expect(dialog.locator('.hkm-result')).toHaveCount(3);
+    await docShot(page, phone ? 'lookup-mobile' : 'lookup-desktop');
     await openTab(page, `/items/${(await itemByTitle('Winter Bread')).id}`);
     await tab.locator('[data-k^="lend-"]').click();
     await dialog.locator('[name="party"]').fill('Robin');

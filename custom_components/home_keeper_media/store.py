@@ -11,10 +11,9 @@ automation that starts again. So the file, the document and the events always ag
 
 from __future__ import annotations
 
-import asyncio
 import os
 import uuid
-from collections.abc import Callable, Collection, Coroutine
+from collections.abc import Callable, Collection
 from typing import Any
 
 from homeassistant.core import Context as HAContext
@@ -24,6 +23,7 @@ from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.storage import STORAGE_DIR, Store
 from homeassistant.util import dt as dt_util
 
+from .alone import Alone
 from .const import DOMAIN, SIGNAL_CHANGED, STORAGE_KEY, STORAGE_VERSION
 from .core import document, transfer
 from .core.fields import MediaError
@@ -71,8 +71,7 @@ class MediaStore:
             hass, STORAGE_VERSION, STORAGE_KEY, serialize_in_event_loop=False
         )
         # 1 change at a time, so each change starts from the result of the one before.
-        self._lock = asyncio.Lock()
-        self._closed = False
+        self._alone = Alone(hass, f"{DOMAIN} change")
         self.state: State = empty_state()
         self.titles = Titles()
 
@@ -98,18 +97,19 @@ class MediaStore:
 
     async def async_close(self) -> None:
         """Wait for the change that runs, and refuse each later one."""
-        self._closed = True
-        async with self._lock:
-            pass
+        await self._alone.async_close()
 
     async def async_remove(self) -> None:
         """Delete the file."""
         await self._file.async_remove()
 
-    async def async_keep(self) -> str | None:
-        """Give the file another name, and return its path. None if there is no file."""
+    async def async_keep(self, end: str) -> str | None:
+        """Put *end* after the name of the file, and return its path.
+
+        None if there is no file.
+        """
         path: str = self._file.path
-        kept = f"{path}.kept.{dt_util.utcnow():%Y%m%dT%H%M%S}"
+        kept = f"{path}{end}"
         try:
             await self._hass.async_add_executor_job(os.rename, path, kept)
         except FileNotFoundError:
@@ -117,35 +117,24 @@ class MediaStore:
         return kept
 
     async def async_apply(
-        self, step: Step, *, context: HAContext | None = None
+        self, step: Step, *, context: HAContext | None = None, in_executor: bool = False
     ) -> Change:
-        """Do 1 change. Raise ``MediaError`` if the core refuses it."""
+        """Do 1 change. Raise ``MediaError`` if the core refuses it.
+
+        *in_executor* is for a step that reads or changes each item.
+        """
 
         async def run() -> Change:
-            change = step(self.state, _context())
+            if in_executor:
+                change = await self._hass.async_add_executor_job(
+                    step, self.state, _context()
+                )
+            else:
+                change = step(self.state, _context())
             await self._async_commit(change, context)
             return change
 
-        return await self._async_alone(run)
-
-    async def _async_alone[T](self, job: Callable[[], Coroutine[Any, Any, T]]) -> T:
-        """Run *job* after the other changes, and to its end."""
-
-        async def run() -> T | MediaError | HomeAssistantError:
-            try:
-                async with self._lock:
-                    if self._closed:
-                        raise MediaError("not_loaded")
-                    return await job()
-            except (MediaError, HomeAssistantError) as err:
-                # An error that the task raises is in the log if the caller is gone.
-                return err
-
-        task = self._hass.async_create_task(run(), f"{DOMAIN} change")
-        result = await asyncio.shield(task)
-        if isinstance(result, MediaError | HomeAssistantError):
-            raise result
-        return result
+        return await self._alone.async_run(run)
 
     async def async_import(
         self,
@@ -176,7 +165,7 @@ class MediaStore:
                 await self._async_commit(change, context)
             return plan
 
-        return await self._async_alone(run)
+        return await self._alone.async_run(run)
 
     async def _async_commit(self, change: Change, context: HAContext | None) -> None:
         # A change copies only the sections that it writes.

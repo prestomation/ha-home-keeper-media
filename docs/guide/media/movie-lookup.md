@@ -1,5 +1,7 @@
 # Movie lookup
 
+![The title search with 3 results](../../images/lookup-desktop.png)
+
 ## Get an API key
 
 ## Search for a movie
@@ -11,3 +13,7 @@
 ## Remove the link
 
 ## Attribution
+
+## Phone
+
+![Movie lookup on a phone](../../images/lookup-mobile.png)

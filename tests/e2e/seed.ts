@@ -6,6 +6,8 @@
  * integration, it adds that integration again. The places come from the library, and the
  * media go in through `import_data`, so each run also tests the import.
  */
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { HA_URL, haWs, type HaWs } from './ha-ws';
 
 type Row = Record<string, any>;
@@ -112,6 +114,14 @@ const WISHES: Array<[string, string, boolean]> = [['Orbit Zero', ALEX, true], ['
 
 const slug = (title: string): string => title.toLowerCase().replace(/[^a-z0-9]+/g, '-');
 
+/** The movies with a poster in the fake TMDB (tests/fake_tmdb), with their id there. */
+const LINKS: Record<string, string> = {
+  'Night Ferry': '900002', 'Orbit Nine': '900003', 'The Tin Sparrow': '900005', 'Paper Moons': '900006', 'The Salt Road': '900007',
+  Lanterns: '900008', 'The Moss King Trilogy': 'collection-910001', 'Kite Season': '900012', 'The Quiet Engine': '900018', 'Orbit Zero': '900020',
+};
+/** The token that the fake TMDB takes. */
+export const TMDB_TOKEN = /TOKEN = "([^"]+)"/.exec(readFileSync(resolve(__dirname, '../fake_tmdb/server.py'), 'utf8'))![1];
+
 /** The export document of the media, with the rooms and the shelves of *state*. */
 function mediaDocument(state: Row): Row {
   const shelves = shelfIds(state);
@@ -128,7 +138,7 @@ function mediaDocument(state: Row): Row {
     shelves: cases.flatMap((row) => row.shelves.map(({ id, name }: Row) => ({ id, name, bookcase_id: row.id }))),
     items: [
       ...MOVIES.map(([title, year, runtime, directors, cast, genres, tags, description], n) => ({
-        ...common(title, n), kind: 'movie', year, genres, tags, description,
+        ...common(title, n), kind: 'movie', refs: LINKS[title] ? { tmdb: LINKS[title] } : {}, year, genres, tags, description,
         notes: title === 'The Glass Harbor' ? 'Movie club pick, **next month**. Sam has the booklet.' : '',
         movie: { original_title: title === 'The Old Signal' ? 'Starý signál' : '', runtime, directors, cast },
       })),
@@ -204,18 +214,30 @@ export async function until<T>(what: string, read: () => Promise<T | undefined>,
   throw new Error(`${what}: ${last}`);
 }
 
+/** 1 step of a config flow. */
+async function flow(token: string, path: string, body: Row): Promise<Row> {
+  const r = await fetch(`${HA_URL}/api/config/config_entries/flow${path}`, {
+    method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+  });
+  return (await r.json()) as Row;
+}
+
+/** Give the token of TMDB, or take it away with null. */
+export async function setTmdbToken(token: string, ws: HaWs, value: string | null): Promise<void> {
+  const [{ entry_id }] = await ws.call<Row[]>({ type: 'config_entries/get', domain: 'home_keeper_media' });
+  let step = await flow(token, '', { handler: 'home_keeper_media', entry_id });
+  const steps: Row[] = value ? [{ tmdb_token: value }] : [{ next_step_id: 'remove_token' }, {}];
+  if (value && step.type === 'menu') steps.unshift({ next_step_id: step.menu_options.find((name: string) => name !== 'remove_token') });
+  for (const body of steps) step = await flow(token, `/${step.flow_id}`, body);
+  if (step.type !== 'abort' || !String(step.reason).startsWith('token_')) throw new Error(`the token: ${JSON.stringify(step)}`);
+}
+
 /** Add the config entry of *domain* with its flow, if it is not there. */
 export async function ensureEntry(token: string, ws: HaWs, domain: string): Promise<void> {
   const entries = await ws.call<Row[]>({ type: 'config_entries/get', domain });
   if (entries.length) return;
-  const post = async (path: string, body: Row): Promise<Row> => {
-    const r = await fetch(`${HA_URL}/api/config/config_entries/flow${path}`, {
-      method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify(body),
-    });
-    return (await r.json()) as Row;
-  };
-  let step = await post('', { handler: domain });
-  if (step.type === 'form') step = await post(`/${step.flow_id}`, domain === 'home_keeper_library' ? { currency: 'EUR' } : {});
+  let step = await flow(token, '', { handler: domain });
+  if (step.type === 'form') step = await flow(token, `/${step.flow_id}`, domain === 'home_keeper_library' ? { currency: 'EUR' } : {});
   if (step.type !== 'create_entry') throw new Error(`${domain}: ${JSON.stringify(step)}`);
 }
 
@@ -231,10 +253,15 @@ export async function seed(token: string): Promise<void> {
       if (got.places.status !== 'shared' || counted < books) throw new Error(`${got.places.status}, ${counted} books`);
       return got;
     });
+    if (!state.lookup.ready) await setTmdbToken(token, ws, TMDB_TOKEN);
     if (!state.items.length) {
       const reply = await ws.call<Row>({ type: 'home_keeper_media/import_data', document: mediaDocument(state) });
       if (!reply.ok || reply.problems.length) throw new Error(`the import of the seed: ${JSON.stringify(reply.problems)}`);
     }
+    await until('the posters', async () => {
+      const { items } = await ws.call<Row>({ type: 'home_keeper_media/get_state' });
+      return items.filter((item: Row) => item.ref && !item.poster).length ? undefined : true;
+    });
   } finally {
     ws.close();
   }

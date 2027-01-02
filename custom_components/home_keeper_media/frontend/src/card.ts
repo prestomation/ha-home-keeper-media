@@ -229,7 +229,7 @@ export class HomeKeeperMediaCard extends HTMLElement {
         .join('');
       parts.push(section(t('item.household'), rows || muted('card.no_activity')));
     }
-    if (parts.length && lib.items.some((item) => item.ref)) parts.push(tmdbNotice());
+    if (parts.length && lib.items.some((item) => item.ref)) parts.push(tmdbNotice(lib));
     return parts.join('');
   }
 

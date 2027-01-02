@@ -32,7 +32,7 @@ implements:
   - custom_components/home_keeper_media/frontend/src/types.ts
   - custom_components/home_keeper_media/frontend/src/utils.ts
 related: [architecture, store-and-services, shared-places, confirm-dialog]
-source_hash: 5d5a3d823f44
+source_hash: 1498227d1486
 ---
 
 # Tab and card

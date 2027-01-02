@@ -140,7 +140,7 @@ export function renderSettings(ctx: ViewCtx): string {
     <h2>${tx('settings.about')}</h2>
     <p>${tx('common.version', { version: PANEL_VERSION })}</p>
     ${ctx.can.edit && !ctx.lib.lookupReady ? lookupHint() : ''}
-    ${tmdbNotice()}
+    ${tmdbNotice(ctx.lib)}
   </section>`;
 }
 

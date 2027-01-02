@@ -48,6 +48,15 @@ def test_the_access_of_each_other_command() -> None:
     }
 
 
+def test_the_access_of_each_http_method() -> None:
+    rows = _rows("SECURITY.md", "HTTP address")
+    found = {(_names(row[0])[0], _names(row[1])[0]): row[2] for row in rows}
+    assert set(found) == {(c.method, c.path) for c in api_surface.HTTP_CALLS}
+    for call in api_surface.HTTP_CALLS:
+        access = found[call.method, call.path]
+        assert access.startswith("Admin") is call.admin_only
+
+
 def test_the_groups_of_services() -> None:
     names = [n for row in _rows("INTEGRATING.md", "Services") for n in _names(row[1])]
     places = {

@@ -1,4 +1,6 @@
 import { test as base, expect, type BrowserContext, type ConsoleMessage, type Locator, type Page } from '@playwright/test';
+import { existsSync } from 'node:fs';
+import { basename, resolve } from 'node:path';
 import { HA_URL, media, withWs } from '../ha-ws';
 
 export { dateInDays, shelfIds } from '../seed';
@@ -104,6 +106,14 @@ export const entryOf = (domain: string): Promise<Row> =>
 export async function setDisabled(domain: string, off: boolean): Promise<void> {
   const { entry_id } = await entryOf(domain);
   await withWs('admin', (ws) => ws.call({ type: 'config_entries/disable', entry_id, disabled_by: off ? 'user' : null }));
+}
+
+/** Give the pictures of the fake TMDB for the addresses of the real one, which no test reads. */
+export async function showTmdbPictures(page: Page): Promise<void> {
+  await page.route('https://image.tmdb.org/**', (route) => {
+    const file = resolve(__dirname, '../../fake_tmdb/posters', basename(new URL(route.request().url()).pathname));
+    return route.fulfill({ path: existsSync(file) ? file : resolve(file, '../plain.jpg') });
+  });
 }
 
 export { HA_URL };

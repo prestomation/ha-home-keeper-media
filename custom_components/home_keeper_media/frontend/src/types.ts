@@ -8,6 +8,13 @@ export type Status = 'want' | 'started' | 'done' | 'dropped';
 export type Format = 'dvd' | 'bluray' | '4k_bluray' | 'digital' | 'other';
 export type Condition = 'new' | 'fine' | 'good' | 'fair' | 'poor';
 
+/** A source of a lookup. Its terms require the notice. */
+export interface Source {
+  name: string;
+  notice: string;
+  url: string;
+}
+
 /** The record of an item in the service of a lookup. */
 export interface Ref {
   source: string;
@@ -161,7 +168,7 @@ export interface RawState {
   };
   people: RawPerson[];
   me: Me;
-  lookup?: { ready: boolean };
+  lookup?: { ready: boolean; attribution: Record<string, Source> };
   /** The day in the home, as YYYY-MM-DD. */
   today: string;
   choices: Choices;
@@ -193,6 +200,8 @@ export interface Lib {
   me: Me;
   /** True if an admin gave the key of the lookup. */
   lookupReady: boolean;
+  /** The sources of the lookup by name, such as `tmdb`. */
+  sources: Record<string, Source>;
   today: string;
   choices: Choices;
   limits: Limits;

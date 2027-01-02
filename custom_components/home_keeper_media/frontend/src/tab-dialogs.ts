@@ -78,15 +78,15 @@ function resultCard(result: LookupResult, action: string): string {
   const picture = src
     ? `<img src="${escapeHTML(src)}" alt="" loading="lazy" referrerpolicy="no-referrer" />`
     : '<span class="hkm-result-blank" aria-hidden="true"></span>';
-  const set = result.box_set ? ` · ${tx('lookup.box_set')}` : '';
-  return `<div class="hkm-result">${picture}<span class="hkm-row-main"><span class="hkm-row-title">${escapeHTML(result.title)}</span><span class="hkm-row-sub">${escapeHTML(result.year)}${set}</span><span class="hkm-row-loc hkm-clamp">${escapeHTML(result.overview)}</span></span>${action}</div>`;
+  const about = [result.year, result.box_set ? t('lookup.box_set') : ''].filter(Boolean).join(' · ');
+  return `<div class="hkm-result">${picture}<span class="hkm-row-main"><span class="hkm-row-title">${escapeHTML(result.title)}</span><span class="hkm-row-sub">${escapeHTML(about)}</span><span class="hkm-row-loc hkm-clamp">${escapeHTML(result.overview)}</span></span>${action}</div>`;
 }
 
 /** The search in the lookup, with its results or the picked one. */
 function lookupBox(ctx: ViewCtx, state: DialogState, f: Form, query = '', year: unknown = ''): string {
   if (!ctx.lib.lookupReady) return lookupHint();
   if (state.picked) {
-    return `<div class="hkm-lookup" data-k="lookup-picked">${resultCard(state.picked, button(t('action.change'), 'lookup-unpick', 'text', 'lookup-unpick'))}${tmdbNotice()}</div>`;
+    return `<div class="hkm-lookup" data-k="lookup-picked">${resultCard(state.picked, button(t('action.change'), 'lookup-unpick', 'text', 'lookup-unpick'))}${tmdbNotice(ctx.lib)}</div>`;
   }
   const results = state.results
     ?.map((result) => resultCard(result, button(t('lookup.pick'), 'lookup-pick', 'tonal', `pick-${resultKey(result)}`, `data-value="${escapeHTML(resultKey(result))}"`)))
@@ -95,7 +95,7 @@ function lookupBox(ctx: ViewCtx, state: DialogState, f: Form, query = '', year: 
     <div class="hkm-inline-form">${f.text('query', t('lookup.search_label'), query, `${max(ctx, 'title')} type="search" data-enter="lookup"`)}${f.text('query_year', t('field.year'), year, 'type="number" min="1870" max="2200" data-enter="lookup"', 'small')}${button(t('action.search'), 'lookup', 'tonal', 'lookup')}</div>
     ${state.searching ? `<div class="hkm-muted" role="status">${tx('lookup.searching')}</div>` : ''}
     ${results === undefined ? '' : `<div class="hkm-results" data-k="lookup-results">${results || `<span class="hkm-muted">${tx('lookup.nothing')}</span>`}</div>`}
-    ${tmdbNotice()}
+    ${tmdbNotice(ctx.lib)}
   </div>`;
 }
 

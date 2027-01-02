@@ -25,15 +25,20 @@ from homeassistant.core import (
     SupportsResponse,
     callback,
 )
-from homeassistant.exceptions import ServiceValidationError, Unauthorized
+from homeassistant.exceptions import (
+    HomeAssistantError,
+    ServiceValidationError,
+    Unauthorized,
+)
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import entity_registry as er
 
 from . import people
 from .api_surface import SERVICES, Call
-from .const import DOMAIN, PANEL_VERSION
-from .core import models, transitions
-from .core.fields import MediaError
+from .const import DOMAIN, LIBRARY_DOMAIN, PANEL_VERSION
+from .core import content, models, transitions
+from .core.fields import MAX_TITLE, MediaError, barcode, text
+from .core.lookup import Found, check_ref, check_ref_kind, source_of
 from .core.models import Record, State
 from .core.projections import View
 from .core.transitions import NOUNS, Change
@@ -73,10 +78,12 @@ _ITEM = (
 _COPY = _fields(models.COPY_FIELDS)
 _LOAN = _fields(models.LOAN_FIELDS)
 _PERSON = _fields(["person_id"])
+#: The core checks what is in it.
+_REF = vol.Any(None, dict)
 _FORCE = {vol.Optional("force", default=False): _BOOL}
 
 FIELDS: dict[str, dict[Any, Any]] = {
-    "add_item": _ITEM | {vol.Optional("copy"): _COPY},
+    "add_item": _ITEM | {vol.Optional("copy"): _COPY, vol.Optional("ref"): _REF},
     "update_item": _ids("item_id") | _ITEM,
     "delete_item": _ids("item_id"),
     "add_copy": _ids("item_id") | _COPY,
@@ -93,6 +100,10 @@ FIELDS: dict[str, dict[Any, Any]] = {
     "set_status": _ids("item_id") | _PERSON | _fields(models.STATUS_FIELDS),
     "clear_status": _ids("item_id") | _PERSON,
     "set_person_settings": _PERSON | _fields(models.PERSON_FIELDS),
+    "lookup": _ids("kind") | _fields(["query", "year", "barcode"]),
+    "refresh_item": _ids("item_id") | {vol.Optional("ref"): _REF},
+    "unlink_item": _ids("item_id"),
+    "remove_poster": _ids("item_id"),
     "export_data": {},
     "import_data": {
         vol.Required("document"): dict,
@@ -205,8 +216,17 @@ async def _change_place(verb: str, section: str, req: Request) -> Record:
 
 
 async def _add_item(req: Request) -> Record:
+    data, lookups, reading = req.without("copy", "ref"), req.media.lookups, None
+    if req.data.get("ref"):
+        ref = check_ref(req.data["ref"])
+        check_ref_kind(ref, data.get("kind") or models.KIND_MOVIE)
+        reading = await lookups.async_read(ref)
+
     def step(state: State, ctx: transitions.Context) -> Change:
-        change = transitions.add_item(state, req.without("copy"), ctx)
+        if reading:
+            change = content.add_item(state, data, reading, ctx)
+        else:
+            change = transitions.add_item(state, data, ctx)
         if "copy" not in req.data:
             return change
         item_id = change.record["id"]
@@ -217,7 +237,11 @@ async def _add_item(req: Request) -> Record:
             lambda s, _: Change(s, transitions.get(s, "items", item_id), ())
         )
 
-    return _item(req, (await req.apply(step)).record["id"])
+    if reading:
+        added = await lookups.async_use([reading], step, req.context)
+    else:
+        added = await req.apply(step)
+    return _item(req, added.record["id"])
 
 
 def _item(req: Request, item_id: str) -> Record:
@@ -343,14 +367,79 @@ async def _set_person_settings(req: Request) -> Record:
 
 @callback
 def todo_lists(hass: HomeAssistant) -> dict[str, str]:
-    """``{entity id: name}`` of each to-do list of another integration."""
+    """``{entity id: name}`` of each to-do list that can be the one of a wishlist.
+
+    A new to-do item in a list of Home Keeper Library adds a book. A list of this
+    integration would send each change back.
+    """
     registry = er.async_get(hass)
     out = {}
     for state in hass.states.async_all(TODO_DOMAIN):
         entry = registry.async_get(state.entity_id)
-        if entry is None or entry.platform != DOMAIN:
+        if entry is None or entry.platform not in (DOMAIN, LIBRARY_DOMAIN):
             out[state.entity_id] = state.name
     return out
+
+
+async def _lookup(req: Request) -> Record:
+    kind = req.data["kind"]
+    source, lookups = source_of(kind), req.media.lookups
+    if code := barcode(req.data.get("barcode"), "barcode"):
+        found = await lookups.async_search_barcode(kind, code)
+    else:
+        query = text(req.data.get("query"), "query", MAX_TITLE, required=True)
+        year = models.ITEM_FIELDS["year"](req.data.get("year"), "year")
+        found = await lookups.async_search(kind, query, year)
+
+    def row(result: Found) -> Record:
+        return {
+            "ref": {"source": source.name, "id": result.ref},
+            "title": result.title,
+            "year": result.year,
+            "overview": result.overview,
+            "poster": lookups.picture_url(kind, result),
+            "box_set": result.box_set,
+        }
+
+    return {"results": [row(result) for result in found], "attribution": source.name}
+
+
+async def _refresh_item(req: Request) -> Record:
+    item_id, ref = req.data["item_id"], req.data.get("ref")
+    await req.media.lookups.async_refresh(
+        item_id, check_ref(ref) if ref else None, req.context
+    )
+    return _item(req, item_id)
+
+
+async def _unlink_item(req: Request) -> Record:
+    item_id = req.data["item_id"]
+    await req.apply(lambda s, _: content.unlink_item(s, item_id))
+    return _item(req, item_id)
+
+
+async def _remove_poster(req: Request) -> Record:
+    item_id = req.data["item_id"]
+    await req.apply(lambda s, _: content.remove_poster(s, item_id))
+    return _item(req, item_id)
+
+
+async def async_take_poster(
+    hass: HomeAssistant, item_id: str, data: bytes, context: Context
+) -> Record:
+    """Store a picture as the own poster of an item. The caller checks the gate."""
+    media = loaded(hass)
+    transitions.get(media.store.state, "items", item_id)
+    caller = await people.async_caller(hass, context.user_id)
+    req = Request(hass, media, caller, context, {})
+    file = await media.posters.async_save_own(data)
+    try:
+        await req.apply(lambda s, _: content.set_poster(s, item_id, file))
+    except (MediaError, HomeAssistantError):
+        # No change comes, so nothing will use the file.
+        await media.posters.async_delete([file])
+        raise
+    return _item(req, item_id)
 
 
 async def _export_data(req: Request) -> Record:
@@ -359,7 +448,7 @@ async def _export_data(req: Request) -> Record:
         "format": models.FORMAT,
         "version": PANEL_VERSION,
         "data": data,
-        "skipped": {"private_notes": left_out},
+        "skipped": left_out,
     }
 
 
@@ -457,6 +546,10 @@ HANDLERS: dict[str, Handler] = {
     "set_status": _set_status,
     "clear_status": _clear_status,
     "set_person_settings": _set_person_settings,
+    "lookup": _lookup,
+    "refresh_item": _refresh_item,
+    "unlink_item": _unlink_item,
+    "remove_poster": _remove_poster,
     "export_data": _export_data,
     "import_data": _import_data,
     "list_items": _list_items,

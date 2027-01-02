@@ -158,7 +158,6 @@ delete_shelf:
 add_item:
   fields:
     title:
-      required: true
       example: Paper Lanterns
       selector:
         text:
@@ -208,6 +207,10 @@ add_item:
       selector:
         object:
     copy:
+      selector:
+        object:
+    ref:
+      example: '{"source": "tmdb", "id": "1234"}'
       selector:
         object:
 
@@ -610,6 +613,54 @@ set_person_settings:
       selector:
         entity:
           domain: todo
+
+lookup:
+  fields:
+    kind:
+      required: true
+      selector:
+        select:
+          options:
+            - "movie"
+    query:
+      example: Paper Lanterns
+      selector:
+        text:
+    year:
+      selector:
+        number:
+          min: 1000
+          max: 2200
+          mode: box
+    barcode:
+      example: "4006381333931"
+      selector:
+        text:
+
+refresh_item:
+  fields:
+    item_id:
+      required: true
+      selector:
+        text:
+    ref:
+      example: '{"source": "tmdb", "id": "1234"}'
+      selector:
+        object:
+
+unlink_item:
+  fields:
+    item_id:
+      required: true
+      selector:
+        text:
+
+remove_poster:
+  fields:
+    item_id:
+      required: true
+      selector:
+        text:
 
 export_data:
 

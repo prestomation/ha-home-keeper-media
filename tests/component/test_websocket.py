@@ -7,9 +7,10 @@ from datetime import timedelta
 import pytest
 from conftest import settle
 from ha_harness import async_capture_events, async_fire_time_changed
+from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.util import dt as dt_util
 
-from custom_components.home_keeper_media.const import DOMAIN
+from custom_components.home_keeper_media.const import DOMAIN, SIGNAL_LOOKUP
 
 
 @pytest.fixture
@@ -49,7 +50,7 @@ async def test_an_error_has_its_key_and_its_text(ask) -> None:
 async def test_get_state(hass, home, ask) -> None:
     result = (await ask("get_state"))["result"]
     lists = {"items", "loans", "places", "people"}
-    assert set(result) == lists | {"me", "today", "choices", "limits"}
+    assert set(result) == lists | {"me", "lookup", "today", "choices", "limits"}
     assert result["today"] == dt_util.now().date().isoformat()
     assert result["people"][0]["done_this_year"] == 0
     assert result["choices"]["kinds"]["movie"][0] == "dvd"
@@ -67,6 +68,9 @@ async def test_subscribe(hass, home, ask, call) -> None:
     await call("update_item", item_id=home["item"], year=2000)
     reply = await ask("list_places")
     assert reply["type"] == "result"
+    # The title search started to work.
+    async_dispatcher_send(hass, SIGNAL_LOOKUP)
+    assert (await ask.client.receive_json())["event"] == {"type": "changed"}
 
 
 async def test_subscribe_tells_the_new_day(hass, home, ask) -> None:
@@ -76,10 +80,10 @@ async def test_subscribe_tells_the_new_day(hass, home, ask) -> None:
     assert (await ask.client.receive_json())["event"] == {"type": "changed"}
 
 
-async def test_the_to_do_lists(hass, ask) -> None:
+async def test_the_to_do_lists(hass, ask, library_list) -> None:
     await settle(hass)
     hass.states.async_set("todo.shop", "0", {"friendly_name": "Shop"})
-    assert len(hass.states.async_all("todo")) == 2
+    assert len(hass.states.async_all("todo")) == 3
     reply = await ask("list_todo_entities")
     assert reply["result"] == {"lists": [{"entity_id": "todo.shop", "name": "Shop"}]}
 

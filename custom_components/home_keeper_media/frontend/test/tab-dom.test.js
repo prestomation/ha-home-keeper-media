@@ -1,9 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import '../src/tab-index.ts';
 import { posterUrls } from '../src/markup.ts';
-import { ATTRIBUTION } from '../src/tmdb.ts';
 import { fakeHass, flush } from './fake-hass.js';
-import { ALEX, SAM, state, userState } from './fixture.js';
+import { ALEX, SAM, state, userState, NOTICE } from './fixture.js';
 
 // The whole tab in jsdom. `host.navigate` changes the route, as the panel does.
 
@@ -432,7 +431,7 @@ describe('add an item', () => {
     const pictures = $$('.hkm-result img');
     expect(pictures.map((img) => [img.getAttribute('src'), img.getAttribute('referrerpolicy')])).toEqual([['https://image.example/p.jpg', 'no-referrer']]);
     expect(text('#dlg')).toContain('Box set');
-    expect(text('#dlg')).toContain(ATTRIBUTION);
+    expect(text('#dlg')).toContain(NOTICE);
     await click('pick-tmdb:9');
     expect($('#dlg [name="title"]')).toBeNull();
     await submit();
@@ -792,7 +791,7 @@ describe('settings, export and import', () => {
     await change(k(`pg-${ALEX}`), '');
     await change(k(`ps-${ALEX}`), false);
     expect(fake.calls('set_person_settings')).toEqual([{ person_id: SAM, wishlist_todo: null }, { person_id: ALEX, yearly_goal: 12 }, { person_id: ALEX, yearly_goal: null }, { person_id: ALEX, share_status: false }]);
-    expect(text()).toContain(ATTRIBUTION);
+    expect(text()).toContain(NOTICE);
   });
 
   it('exports a file, and says what is not in it', async () => {

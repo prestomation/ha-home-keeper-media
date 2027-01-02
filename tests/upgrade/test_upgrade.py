@@ -20,6 +20,7 @@ from pathlib import Path
 from ha_client import HOME_KEEPER_ENTRY, MEDIA_ENTRY, Client
 
 ROOT = Path(__file__).resolve().parents[2]
+POSTER = ROOT / "tests" / "fake_tmdb" / "posters" / "plain.jpg"
 FIXTURE = ROOT / "tests" / "integration" / "ha_config"
 
 
@@ -73,7 +74,12 @@ def test_the_entry_survives_the_update(tmp_path: Path) -> None:
     with _home_assistant(config, _oldest()) as ha:
         old = _check(ha)
         item = ha.media("add_item", title="Night Ferry", copy={"format": "dvd"})["item"]
+        path = f"/api/home_keeper_media/posters/{item['id']}"
+        item = ha.upload(path, POSTER.read_bytes()).json()["item"]
     with _home_assistant(config, os.environ.get("HA_TAG", "stable")) as ha:
         new = _check(ha)
-        assert ha.media("get_item", item_id=item["id"])["item"]["copies"]
+        found = ha.media("get_item", item_id=item["id"])["item"]
+        assert found["copies"]
+        assert found["poster"] == item["poster"]
+        assert ha.get(found["poster"]).content.startswith(b"\xff\xd8\xff")
     assert old == _oldest() and new != old

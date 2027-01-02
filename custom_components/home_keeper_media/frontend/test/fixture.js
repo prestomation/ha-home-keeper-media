@@ -1,6 +1,9 @@
 // A small home for the tests, in the form of the reply of `get_state`. All names are
 // invented. `state()` gives a new copy each time.
 
+/** The notice of TMDB as the backend sends it. */
+export const NOTICE = 'This product uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB.';
+
 export const ALEX = 'p-alex';
 export const SAM = 'p-sam';
 export const JO = 'p-jo';
@@ -81,7 +84,7 @@ export function state() {
       { person_id: JO, name: 'Jo', share_status: false },
     ],
     me: { person_id: ALEX, is_admin: true },
-    lookup: { ready: true },
+    lookup: { ready: true, attribution: { tmdb: { name: 'TMDB', notice: NOTICE, url: 'https://www.themoviedb.org' } } },
     today: '2026-05-06',
     choices: {
       kinds: { movie: ['dvd', 'bluray', '4k_bluray', 'digital', 'other'], other: ['other', 'digital'] },

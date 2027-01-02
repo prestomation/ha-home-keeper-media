@@ -98,6 +98,14 @@
     "card-mobile.png": {
       "kind": "guide",
       "capture": "screenshots"
+    },
+    "lookup-desktop.png": {
+      "kind": "guide",
+      "capture": "screenshots"
+    },
+    "lookup-mobile.png": {
+      "kind": "guide",
+      "capture": "screenshots"
     }
   }
 }

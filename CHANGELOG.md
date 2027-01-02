@@ -11,6 +11,9 @@ Each change that a user can see is in this file. The format is
 - **[Media tab](https://prestomation.github.io/ha-home-keeper-media/docs/guide/items).**
   The panel of Home Keeper has a page for your movies and other media. You find an item with
   the search and the filters, and you change its details and copies.
+- **[Movie title search](https://prestomation.github.io/ha-home-keeper-media/docs/guide/movie-lookup).**
+  Search for a movie, and it gets its details and its poster. You need a free TMDB token of your own.
+  What you type or change always stays, and you can use your own picture.
 - **[Books on shared shelves](https://prestomation.github.io/ha-home-keeper-media/docs/guide/rooms-and-shelves).**
   Each shelf shows how many books are on it, with a link to them in Home Keeper Library.
 - **[Loans and wishlist pages](https://prestomation.github.io/ha-home-keeper-media/docs/guide/loans).**

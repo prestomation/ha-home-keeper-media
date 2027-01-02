@@ -258,7 +258,7 @@ export class HomeKeeperMediaTab extends HTMLElement {
       return;
     }
     // The settings have the notice at all times.
-    const notice = this._route.view !== 'settings' && ctx.lib.items.some((item) => item.ref) ? tmdbNotice() : '';
+    const notice = this._route.view !== 'settings' && ctx.lib.items.some((item) => item.ref) ? tmdbNotice(ctx.lib) : '';
     const moved = this._main.dataset.view !== this._route.view;
     this._main.dataset.view = this._route.view;
     renderKeepFocus(this._root, this._main, `${error}${this._viewHtml(ctx)}${notice}`);
