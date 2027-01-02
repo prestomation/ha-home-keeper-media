@@ -271,6 +271,11 @@ def test_read_again_keeps_the_newest_photo_of_each_side(state, ctx):
     (row,) = queue.rows
     assert {p.side: p.file for p in row.photos} == {"cover": "new.jpg", "back": "b.jpg"}
     assert row.texts == {"cover": "HEAT 2"}
+    # The scan has only 1 side, and no text for it. The item has the other side.
+    short = replace(row, photos=(new,), texts={})
+    (row,) = again(change.state, q.Queue(rows=[short]), [item_id])[0].rows
+    assert {p.side: p.file for p in row.photos} == {"cover": "new.jpg", "back": "b.jpg"}
+    assert row.texts.get("cover", "") == ""
     # Another item has no part of it, and an item with no photo can have a new one.
     bare = scan.delete_photos(change.state).state
     assert again(bare, queue, [item_id])[1:] == (["again1"], [])
@@ -283,7 +288,9 @@ def test_an_event_for_each_scan_that_the_ai_ended(state):
 
     def told(before, after):
         old = scan_rows.keep(state, q.Queue(rows=before)).state
-        return [e.data for e in scan_rows.keep(old, q.Queue(rows=after)).events]
+        events = scan_rows.keep(old, q.Queue(rows=after)).events
+        assert {e.name for e in events} <= {"scan_reading_finished"}
+        return [e.data for e in events]
 
     request = q.Request(id="r", started=1, reader=AI)
     waiting = row("s1", state=q.WAITING)
