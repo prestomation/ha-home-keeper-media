@@ -339,7 +339,7 @@ export class HomeKeeperMediaCardEditor extends HTMLElement {
       .sort((a, b) => a[1].localeCompare(b[1]));
     const on = sectionsOn(this._config);
     const labels: Record<Section, string> = {
-      search: t('action.search'),
+      search: t('card.section_search'),
       started: t('status.started'),
       want: t('status.want'),
       goal: t('settings.yearly_goal'),
