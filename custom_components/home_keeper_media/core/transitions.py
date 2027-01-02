@@ -131,8 +131,7 @@ class Draft:
         rows = self.state["local"].get("tasks", {})
         link = new = rows.get(loan["id"])
         if rules.is_open(loan) and not rules.is_open(old):
-            is_refused = link and link.get("task_id", "") is None
-            new = link | {"due": None} if link and not is_refused else None
+            new = link | {"due": None} if link and not rules.is_refused(link) else None
         elif rules.wants_task(old) and not rules.wants_task(loan) and link is None:
             new = {"due": old["due"]}
         if new != link:

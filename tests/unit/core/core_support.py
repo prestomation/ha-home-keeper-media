@@ -5,6 +5,7 @@ from __future__ import annotations
 import itertools
 from typing import Any
 
+from hypothesis import settings
 from hypothesis import strategies as st
 
 from custom_components.home_keeper_media import api_surface
@@ -13,6 +14,11 @@ from custom_components.home_keeper_media.core import transitions as tr
 
 NOW = "2026-10-04T10:00:00+00:00"
 TODAY = "2026-10-04"
+
+
+def examples(count: int) -> int:
+    """The number of examples of a test, and more of them in the profile ``nightly``."""
+    return max(count, count * settings.default.max_examples // 100)
 
 
 def hex_context(now: str = NOW, today: str = TODAY) -> tr.Context:

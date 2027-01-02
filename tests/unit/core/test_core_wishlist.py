@@ -6,7 +6,7 @@ import itertools
 from functools import partial
 
 import pytest
-from core_support import context, small
+from core_support import context, examples, small
 from core_support import todo_link as link
 from hypothesis import settings
 from hypothesis import strategies as st
@@ -340,6 +340,8 @@ class WishlistMachine(RuleBasedStateMachine):
         self.to_buy: set[str] = set()
         self.in_doubt: set[str] = set()
         self.unknown = 0
+        #: The to-do items of a list that was empty for too long. They can stay.
+        self.lost: set[str] = set()
         for person, item_id in zip(PEOPLE, self.items, strict=True):
             self.wish(item_id, person, True)
         self.settle()
@@ -399,13 +401,20 @@ class WishlistMachine(RuleBasedStateMachine):
             try:
                 yield from self.call(step.entity_id, partial(self.add, step))
             except CallError:
-                yield
-                self.state = wishlist.is_late(step, self.state, context()).state
+                yield from self.store(partial(wishlist.is_late, step), adds=True)
                 raise
         elif step.do == "drop" and step.uid:
             yield from self.call(step.entity_id, partial(self.remove, step))
-        yield
-        self.state = wishlist.done(step, planned, self.state, context()).state
+        yield from self.store(partial(wishlist.done, step, planned), adds=step.adds)
+
+    def store(self, change, adds):
+        try:
+            yield
+        except CallError:
+            # The list can have a new to-do item, and the document does not say so.
+            self.unknown += adds
+            raise
+        self.state = change(self.state, context()).state
 
     def next_step(self, error=None):
         try:
@@ -450,7 +459,7 @@ class WishlistMachine(RuleBasedStateMachine):
         if item_id not in self.state["items"]:
             return
         old = self.state["items"][item_id]["wishlist"]
-        if old and old["person_id"] != person:
+        if old and (old["person_id"] != person or (old["buy"] and not buy)):
             self.leave(item_id)
         self.state = tr.wish(self.state, item_id, person, context(), buy=buy).state
         (self.to_buy.add if buy else self.to_buy.discard)(item_id)
@@ -512,8 +521,12 @@ class WishlistMachine(RuleBasedStateMachine):
             self.next_step()
         self.the_new_items_come()
         self.now += seconds
-        if any(self.now - since >= SWEEP for since in self.late_since.values()):
+        late = [name for name, t in self.late_since.items() if self.now - t >= SWEEP]
+        if late:
             # Nobody can tell this from a list that lost its items.
+            local = self.state["local"]
+            links = [*local["todo"].values(), *local.get("todo_remove", {}).values()]
+            self.lost |= {row["uid"] for row in links if row["entity_id"] in late}
             self.in_doubt |= set(self.items)
 
     # ── The result ───────────────────────────────────────────────────────────
@@ -559,7 +572,7 @@ class WishlistMachine(RuleBasedStateMachine):
                 assert not bought or item_id in self.in_doubt
         for name, rows in self.lists.items():
             count = sum(r["status"] != "completed" for r in rows)
-            assert least[name] <= count <= most[name] + self.unknown
+            assert least[name] <= count <= most[name] + self.unknown + len(self.lost)
 
     def teardown(self):
         if hasattr(self, "state"):
@@ -567,4 +580,81 @@ class WishlistMachine(RuleBasedStateMachine):
 
 
 TestWishlist = WishlistMachine.TestCase
-TestWishlist.settings = settings(stateful_step_count=30, max_examples=400)
+TestWishlist.settings = settings(stateful_step_count=30, max_examples=examples(400))
+
+
+def test_the_link_to_a_new_to_do_item_is_not_saved():
+    """The write fails, and the person has no list any more."""
+    model = WishlistMachine()
+    model.start(title="Dusk")
+    model.select_list(person="sam", entity_id=None)
+    model.settle()
+    model.select_list(person="sam", entity_id=A)
+    model.go_on(steps=5)
+    model.a_call_fails()
+    model.select_list(person="sam", entity_id=None)
+    model.settle()
+
+
+def test_2_items_with_the_same_title_come_on_1_list():
+    """Each one gets its own to-do item, also if the first one has no id yet."""
+    model = WishlistMachine()
+    model.start(title="Night Ferry")
+    model.go_on(steps=4)
+    model.select_list(person="sam", entity_id=None)
+    model.go_on(steps=2)
+    model.select_list(person="alex", entity_id=B)
+    model.select_list(person="sam", entity_id=B)
+    model.settle()
+    assert len(model.lists[B]) == 2
+
+
+def test_a_list_that_is_empty_for_a_long_time_ends_a_removal():
+    model = WishlistMachine()
+    model.start(title="Dusk")
+    model.change_list(entity_id=A, mode="late")
+    model.take_off(which=0, how=tr.delete_item)
+    model.go_on(steps=1)
+    model.wait(seconds=SWEEP - 1)
+    model.go_on(steps=8)
+    assert model.state["local"]["todo_remove"]
+    model.wait(seconds=1)
+    model.go_on(steps=8)
+    assert model.state["local"]["todo_remove"] == {}
+    model.settle()
+
+
+@pytest.mark.parametrize("step", ["buy", "keep"])
+def test_an_item_leaves_after_its_list_was_empty(step):
+    """Its to-do item has no id yet, or the list lost it for 10 minutes."""
+    model = WishlistMachine()
+    model.start(title="Dusk")
+    if step == "buy":
+        model.change_wish(which=1, person="alex", buy=False)
+        model.change_wish(which=1, person="sam", buy=True)
+        model.go_on(steps=1)
+        model.change_list(entity_id=B, mode="late")
+        model.go_on(steps=10)
+        model.change_wish(which=1, person="sam", buy=False)
+    else:
+        model.change_list(entity_id=A, mode="late")
+        model.go_on(steps=1)
+        model.wait(seconds=SWEEP)
+        model.go_on(steps=6)
+        model.take_off(which=0, how=tr.delete_item)
+    model.settle()
+
+
+def test_a_late_item_does_not_take_the_to_do_item_of_another_one():
+    """The add of the first item fails, and the second one has the same title."""
+    model = WishlistMachine()
+    model.start(title="Night Ferry")
+    model.select_list(person="alex", entity_id=None)
+    model.go_on(steps=12)
+    model.a_call_fails()
+    model.select_list(person="alex", entity_id=A)
+    model.select_list(person="sam", entity_id=A)
+    model.go_on(steps=6)
+    model.a_call_fails()
+    model.settle()
+    assert len(model.lists[A]) == 2

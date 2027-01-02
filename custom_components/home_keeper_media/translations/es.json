@@ -128,6 +128,9 @@
     "status_not_found": {
       "message": "La persona no tiene ningún estado para este elemento."
     },
+    "library_slow": {
+      "message": "Home Keeper Library no respondió a tiempo. El cambio todavía puede llegar. Mira las habitaciones y los estantes antes de volver a intentarlo."
+    },
     "places_shared": {
       "message": "Home Keeper Library gestiona las habitaciones y los estantes. Inténtalo de nuevo cuando se haya iniciado."
     },

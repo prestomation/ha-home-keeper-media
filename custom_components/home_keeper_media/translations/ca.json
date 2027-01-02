@@ -128,6 +128,9 @@
     "status_not_found": {
       "message": "La persona no té cap estat per a aquest element."
     },
+    "library_slow": {
+      "message": "Home Keeper Library no ha respost a temps. El canvi encara pot arribar. Mira les habitacions i els prestatges abans de tornar-ho a provar."
+    },
     "places_shared": {
       "message": "Home Keeper Library gestiona les habitacions i els prestatges. Torna-ho a provar quan s'hagi iniciat."
     },
