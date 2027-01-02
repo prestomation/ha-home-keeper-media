@@ -109,6 +109,10 @@ def test_results():
     ]
     (found,) = tmdb.results({"results": [row]}, box_set=True)
     assert (found.ref, found.box_set) == ("collection-7", True)
+    (found,) = tmdb.results(
+        {"results": [3, {}, row | {"id": 10**10 - 1}]}, box_set=False
+    )
+    assert found.ref == "9999999999"
     rows = [row | {"id": n} for n in range(1, 21)]
     found = tmdb.results({"results": rows}, box_set=False)
     assert [f.ref for f in found] == [str(n) for n in range(1, 11)]

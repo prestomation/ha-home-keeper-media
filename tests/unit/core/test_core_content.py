@@ -172,6 +172,12 @@ def test_link_an_item_that_the_user_typed():
     assert got["description"] == VALUES["description"]
     assert changed(change) == [["description", "genres", "refs", "kinds", "poster"]]
     assert change.record == got
+    (event,) = change.events
+    assert (event.name, event.data["id"], event.data["kind"]) == (
+        "item_updated",
+        "n1",
+        "movie",
+    )
 
 
 def test_a_renewal_changes_only_the_values_of_the_lookup():
@@ -302,6 +308,10 @@ def test_lost_posters_are_asked_for_again():
     assert (row(change.state)["poster"], row(change.state)["poster_due"]) == ("", True)
     assert row(change.state, "m1") == row(state, "m1")
     assert content.plan(change.state, NOW, {"tmdb": "en"}).read == ("n1",)
+    # An earlier try does not delay it.
+    late = content.not_found(state, {"n1": REF}, context()).state
+    late = content.lost_posters(late, {FILE}).state
+    assert content.plan(late, NOW, {"tmdb": "en"}).read == ("n1",)
     assert same(content.lost_posters(state, {OWN}).state, state)
     empty = models.empty_state()
     assert same(content.lost_posters(empty, {FILE}).state, empty)
@@ -438,6 +448,34 @@ def test_a_record_that_is_not_there_waits_for_1_day():
     data = {"refs": {"tmdb": "8"}}
     other = tr.update_item(change.state, "n1", data, context()).state
     assert content.plan(other, NOW, EN).read == ("n1",)
+
+
+def test_2_records_that_are_not_there():
+    state = typed({"title": "A", "refs": {"tmdb": "7"}})
+    data = {"title": "B", "refs": {"tmdb": "8"}}
+    state = tr.add_item(state, data, context("m")).state
+    for key, ref in (("n1", REF), ("m1", OTHER)):
+        state = content.not_found(state, {key: ref}, context()).state
+    assert content.plan(state, NOW, EN).read == ()
+
+
+def test_a_damaged_row_is_an_error():
+    state = json.loads(json.dumps(added().state))
+    row(state)["filled"]["title"] = 3
+    assert refused(document.load, state) == (
+        "document_damaged",
+        {"section": "local.lookup.filled"},
+    )
+
+
+def test_a_row_from_another_version():
+    state = json.loads(json.dumps(added().state))
+    del row(state)["poster_due"]
+    row(state)["new"] = 1
+    state["local"]["lookup"]["gone"] = {}
+    loaded = document.load(state)["local"]["lookup"]
+    assert set(loaded) == {"n1"}
+    assert (loaded["n1"]["poster_due"], loaded["n1"]["new"]) == (False, 1)
 
 
 def test_tidy():
