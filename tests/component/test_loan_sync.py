@@ -99,6 +99,30 @@ async def test_a_returned_loan_completes_the_task(hass, media, loan, call) -> No
     assert media.store.state["local"]["tasks"] == {}
 
 
+@pytest.mark.allowed_log(WARNING, reason="a Home Keeper that fails is the case")
+async def test_a_task_that_home_keeper_does_not_complete(
+    hass, media, loan, call
+) -> None:
+    """The link stays until the task is done, so the next pass tries again."""
+    fails = [True]
+
+    async def fail(_call) -> None:
+        if fails:
+            fails.clear()
+            raise HomeAssistantError("busy")
+
+    service(hass, "complete_task", before=fail)
+    await call("return_loan", loan_id=loan["id"])
+    await settle(hass, 1)
+    (task,) = tasks(hass).values()
+    assert (fails, task["last_completed"]) == ([], None)
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=RETRY_DELAY + 1))
+    await settle(hass)
+    (task,) = tasks(hass).values()
+    assert task["last_completed"]
+    assert media.store.state["local"]["tasks"] == {}
+
+
 async def test_a_completed_task_returns_the_loan(hass, media, loan) -> None:
     await hk(hass, "complete_task", task_id=next(iter(tasks(hass))))
     await settle(hass)
@@ -335,11 +359,15 @@ async def test_a_loan_that_opens_again_has_a_new_task(hass, media, loan, call) -
     ]
 
 
-async def test_remove_deletes_the_tasks(hass, media_entry, loan) -> None:
+async def test_remove_deletes_the_tasks(hass, media_entry, loan, caplog) -> None:
     await hk(hass, "add_task", name="Water the plants", due="2030-01-01")
     assert await hass.config_entries.async_remove(media_entry.entry_id)
     await settle(hass)
-    assert [task["name"] for task in tasks(hass).values()] == ["Water the plants"]
+    ((task_id, task),) = tasks(hass).items()
+    assert task["name"] == "Water the plants"
+    await hk(hass, "delete_task", task_id=task_id)
+    await settle(hass)
+    assert [r.getMessage() for r in caplog.records if r.levelname == "ERROR"] == []
 
 
 @pytest.mark.parametrize("passes", [0, 1])

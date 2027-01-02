@@ -64,6 +64,17 @@ def todo_key(entity_id: str, uid: str) -> str:
     return f"{entity_id} {uid}"
 
 
+def with_leaving(rows: Record, row: Record) -> Record:
+    """The rows of :data:`TODO_REMOVE` and 1 more *row*.
+
+    A to-do item that no read found has no uid. 2 such rows can have the same text, so
+    each key has a number.
+    """
+    names = [row["uid"]] if row["uid"] else (f"?{n}" for n in range(len(rows) + 1))
+    keys = [todo_key(row["entity_id"], name) for name in names]
+    return rows | {next((key for key in keys if key not in rows), keys[0]): row}
+
+
 @dataclass(frozen=True)
 class Context:
     """The time, the date at home, and a source of new ids (32 hexadecimal digits)."""
@@ -151,13 +162,19 @@ class Draft:
                 self.section("local")["tasks"] = rows | {loan["id"]: new}
 
     def leave_list(self, item_id: str) -> None:
-        """Forget the to-do item of an item, and remember to remove it from its list."""
+        """Forget the to-do item of an item, and remember to remove it from its list.
+
+        It can still be on its way to the list. Its row then has the text.
+        """
         link = self.state["local"].get("todo", {}).get(item_id)
         self.drop_local("todo", item_id)
-        if link and link["uid"] and not link["bought"]:
-            row = {name: link[name] for name in ("entity_id", "uid")}
+        if link and not link["bought"] and (link["uid"] or link.get("text")):
+            names = (
+                ("entity_id", "uid") if link["uid"] else ("entity_id", "uid", "text")
+            )
             rows = self.state["local"].get(TODO_REMOVE, {})
-            self.section("local")[TODO_REMOVE] = rows | {todo_key(**row): row}
+            row = {name: link[name] for name in names}
+            self.section("local")[TODO_REMOVE] = with_leaving(rows, row)
 
     def done(self, record: Record) -> Change:
         """The result with a copy of *record*."""
@@ -723,6 +740,8 @@ def rename_list(state: State, old: str, new: str) -> Change:
         if moved:
             kept = {key: row for key, row in rows.items() if key not in moved}
             if purpose == TODO_REMOVE:
-                moved = {todo_key(**row): row for row in moved.values()}
+                for row in moved.values():
+                    kept = with_leaving(kept, row)
+                moved = {}
             draft.section("local")[purpose] = kept | moved
     return draft.done({})

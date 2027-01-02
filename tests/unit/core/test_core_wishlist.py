@@ -49,6 +49,8 @@ def row(uid="u1", text="Night Ferry", status="needs_action"):
 #: A link of an earlier version has no text.
 OLD = link(uid=None)
 NEW = OLD | {"text": "Night Ferry"}
+#: The row of a to-do item on its way after its item left, and its key.
+COMING = {"entity_id": A, "uid": None, "text": "Night Ferry"}
 LATE = NEW | {"is_late": True}
 OPEN, DONE = row(), row(status="completed")
 
@@ -174,6 +176,74 @@ OPEN, DONE = row(), row(status="completed")
 )
 def test_plan(state, lists, steps):
     assert wishlist.plan(state, lists) == steps
+
+
+def coming(state, number=0, **data):
+    return tr.remember(state, "todo_remove", f"{A} ?{number}", COMING | data).state
+
+
+@pytest.mark.parametrize(
+    ("state", "rows", "steps"),
+    [
+        (small(context()), [], [Step("gone", f"{A} ?0", A)]),
+        (small(context()), None, []),
+        (small(context()), [row(text="Dusk")], [Step("gone", f"{A} ?0", A)]),
+        (small(context()), [DONE], [Step("gone", f"{A} ?0", A)]),
+        (small(context()), [OPEN], [Step("drop", f"{A} ?0", A, "u1")]),
+        # Another item has this to-do item, and its link comes first.
+        (with_link(wished(), link()), [OPEN], [Step("gone", f"{A} ?0", A)]),
+        (
+            with_link(wished(), NEW),
+            [OPEN, row("u2")],
+            [Step("link", "n5", A, link=link()), Step("drop", f"{A} ?0", A, "u2")],
+        ),
+        # The item is wanted again, so nothing is added.
+        (wished(), [], [Step("link", "n5", A, link=LATE, left=f"{A} ?0")]),
+        (
+            wished(),
+            [OPEN],
+            [Step("link", "n5", A, link=link()), Step("gone", f"{A} ?0", A)],
+        ),
+    ],
+)
+def test_a_to_do_item_that_comes_after_its_item_left(state, rows, steps):
+    assert wishlist.plan(coming(state), {A: rows}) == steps
+
+
+def test_2_to_do_items_on_their_way():
+    state = coming(coming(small(context())), 1)
+    steps = wishlist.plan(state, {A: [OPEN]})
+    assert [(s.do, s.key) for s in steps] == [("drop", f"{A} ?0"), ("gone", f"{A} ?1")]
+    other = coming(wished(), entity_id=B)
+    steps = wishlist.plan(other, {A: [], B: []})
+    assert [s.do for s in steps] == ["add", "gone"]
+    other = coming(wished(), text="Dusk")
+    assert [s.do for s in wishlist.plan(other, {A: []})] == ["add", "gone"]
+
+
+def test_a_row_goes_to_the_link():
+    planned = coming(wished())
+    (step,) = wishlist.plan(planned, {A: []})
+    new = wishlist.done(step, planned, planned, context()).state
+    assert new["local"] == {"todo": {"n5": LATE}, "todo_remove": {}}
+    gone = tr.remember(planned, "todo_remove", step.left, None).state
+    assert wishlist.is_due(step, planned, planned)
+    assert not wishlist.is_due(step, planned, gone)
+
+
+def test_no_add():
+    """Only a call that was made can add a to-do item."""
+    first, again = (Step(do, "n5", A, text="Night Ferry") for do in ("add", "again"))
+    late = with_link(wished(), LATE)
+    off = tr.unwish(late, "n5").state
+    both = coming(off, 1, text="Dusk")
+    assert wishlist.no_add(first, late, context()).state["local"] == {"todo": {}}
+    assert wishlist.no_add(first, off, context()).state["local"]["todo_remove"] == {}
+    rows = wishlist.no_add(first, both, context()).state["local"]["todo_remove"]
+    assert list(rows) == [f"{A} ?1"]
+    assert wishlist.no_add(first, wished(), context()).state == wished()
+    for state in (late, off):
+        assert wishlist.no_add(again, state, context()).state is state
 
 
 def test_2_items_with_1_title_get_their_own_to_do_item():
@@ -311,20 +381,21 @@ def test_a_removal_needs_its_row():
 
 
 def test_the_change_of_a_step():
-    state = with_link(wished(), link())
-    for do in ("add", "again", "link"):
-        new = wishlist.done(Step(do, "n5", A, link=NEW), state, state, context())
-        assert new.state["local"]["todo"] == {"n5": NEW}
+    state, late = with_link(wished(), link()), with_link(wished(), LATE)
+    new = wishlist.done(Step("link", "n5", A, link=NEW), state, state, context())
+    assert new.state["local"]["todo"] == {"n5": NEW}
     new = wishlist.done(Step("leave", "n5", A, "u1"), state, state, context())
     assert new.state["local"] == leaving(small(context()))["local"] | {"todo": {}}
     new = wishlist.done(Step("keep", "n5", A), state, state, context())
     assert new.state["local"]["todo"] == {}
     entry = new.state["items"]["n5"]["wishlist"]
     assert (entry["person_id"], entry["buy"]) == ("alex", False)
-    # The item left the wishlist during the call, and its to-do item is there.
-    off = tr.unwish(wished(), "n5").state
-    new = wishlist.done(Step("add", "n5", A, link=NEW), wished(), off, context())
-    assert new.state["local"]["todo"] == {"n5": NEW}
+    sure = wishlist.done(Step("add", "n5", A, link=NEW), state, late, context())
+    assert sure.state["local"]["todo"] == {"n5": NEW}
+    # The item left during the call. Then its row waits for the to-do item.
+    off = tr.unwish(late, "n5").state
+    new = wishlist.done(Step("add", "n5", A, link=NEW), late, off, context())
+    assert new.state == off
     new = wishlist.is_late(Step("add", "n5", A, link=NEW), state, context())
     assert new.state["local"]["todo"] == {"n5": LATE}
 
@@ -370,10 +441,8 @@ class WishlistMachine(RuleBasedStateMachine):
         #: The items to buy, and the ones with a to-do item that the user changed.
         self.to_buy: set[str] = set()
         self.in_doubt: set[str] = set()
-        #: The to-do items that can stay, because their id was not known when their item
-        #: left, and the texts of such items during the pass that can still add them.
-        self.unknown: set[str] = set()
-        self.leaving: set[str] = set()
+        #: The to-do items that the user wrote and that no thing to buy uses. They stay.
+        self.by_hand: set[str] = set()
         #: The to-do items of a list that was empty for too long. They can stay.
         self.lost: set[str] = set()
         for person, item_id in zip(PEOPLE, self.items, strict=True):
@@ -393,14 +462,15 @@ class WishlistMachine(RuleBasedStateMachine):
     def read(self, entity_id):
         if self.mode[entity_id] == "late":
             self.late_since.setdefault(entity_id, self.now)
+            # The pass does not see what the user wrote, so it can take that later.
+            self.lost |= self.by_hand
+            self.by_hand = set()
             return []
         self.late_since.pop(entity_id, None)
         return [dict(r) for r in self.lists[entity_id]]
 
     def add(self, step):
         new = row(f"u{next(self.uids)}", step.text)
-        if step.text in self.leaving:
-            self.unknown.add(new["uid"])
         if self.mode[step.entity_id] == "slow":
             self.coming.append((step.entity_id, new))
             raise CallError
@@ -410,6 +480,8 @@ class WishlistMachine(RuleBasedStateMachine):
         rows = self.lists[step.entity_id]
         if all(r["uid"] != step.uid for r in rows) or self.mode[step.entity_id] != "on":
             raise CallError
+        if step.key.startswith(f"{step.entity_id} ?"):
+            self.take_lost(step.uid)
         rows[:] = [r for r in rows if r["uid"] != step.uid]
 
     def one_pass(self):
@@ -441,33 +513,49 @@ class WishlistMachine(RuleBasedStateMachine):
         if step.adds:
             yield from self.store(partial(wishlist.is_late, step))
             if not wishlist.can_add(step, self.state):
+                yield from self.store(partial(wishlist.no_add, step))
                 return
             yield from self.call(step.entity_id, partial(self.add, step))
         elif step.do == "drop" and step.uid:
             yield from self.call(step.entity_id, partial(self.remove, step))
+        elif step.do == "leave" and not planned["local"]["todo"][step.key]["uid"]:
+            self.take_lost(step.uid)
         yield from self.store(partial(wishlist.done, step, planned))
         if step.do == "link":
             self.take_lost(step.link["uid"])
 
+    def lose(self, late):
+        """Nobody waits for the to-do items of these lists now: 1 of each link."""
+        for link_ in self.links():
+            if link_["entity_id"] in late:
+                known = {row["uid"] for row in self.links()} | self.lost
+                coming = [r for name, r in self.coming if name == link_["entity_id"]]
+                same = [
+                    r["uid"]
+                    for r in (*self.lists[link_["entity_id"]], *coming)
+                    if r["summary"] == link_.get("text") and r["uid"] not in known
+                ]
+                self.lost |= {link_["uid"]} if link_["uid"] else {*same[:1]}
+
     def take_lost(self, uid):
-        """A link takes a lost to-do item by its text, so the new one with it stays."""
+        """A lost to-do item is found by its text, so the new one with it stays."""
         rows = [*itertools.chain(*self.lists.values()), *(r for _, r in self.coming)]
         text = next((r["summary"] for r in rows if r["uid"] == uid), None)
         if uid in self.lost:
+            known = {row["uid"] for row in self.links()} | self.lost
             self.lost.remove(uid)
-            known = {row["uid"] for row in self.links()} | self.lost | self.unknown
             twins = (r["uid"] for r in rows if r["summary"] == text)
             self.lost |= {*[key for key in twins if key not in known][:1]}
 
     def store(self, change):
         yield
         self.state = change(self.state, context()).state
+        self.by_hand -= {row["uid"] for row in self.links()}
 
     def next_step(self, error=None):
         try:
             if self.run is None:
                 self.is_asked = False
-                self.leaving = set()
                 self.run = self.one_pass()
                 next(self.run)
             elif error:
@@ -500,20 +588,6 @@ class WishlistMachine(RuleBasedStateMachine):
 
     # ── The user and the lists ───────────────────────────────────────────────
 
-    def leave(self, item_id):
-        """Note the to-do items that stay, because nobody knows their id yet."""
-        link = self.state["local"].get("todo", {}).get(item_id)
-        if link and not link["uid"]:
-            text = link["text"]
-            known = {row["uid"] for row in self.links()}
-            rows = [
-                *itertools.chain(*self.lists.values()),
-                *(r for _, r in self.coming),
-            ]
-            self.unknown |= {r["uid"] for r in rows if r["summary"] == text} - known
-            if self.run is not None:
-                self.leaving.add(text)
-
     def links(self):
         local = self.state["local"]
         return [*local.get("todo", {}).values(), *local.get("todo_remove", {}).values()]
@@ -521,9 +595,6 @@ class WishlistMachine(RuleBasedStateMachine):
     def wish(self, item_id, person, buy):
         if item_id not in self.state["items"]:
             return
-        old = self.state["items"][item_id]["wishlist"]
-        if old and (old["person_id"] != person or (old["buy"] and not buy)):
-            self.leave(item_id)
         self.state = tr.wish(self.state, item_id, person, context(), buy=buy).state
         (self.to_buy.add if buy else self.to_buy.discard)(item_id)
 
@@ -541,16 +612,11 @@ class WishlistMachine(RuleBasedStateMachine):
     def take_off(self, which, how):
         item_id = self.items[which]
         if self.state["items"].get(item_id, {}).get("wishlist"):
-            self.leave(item_id)
             self.to_buy.discard(item_id)
             self.state = how(self.state, item_id).state
 
     @rule(person=st.sampled_from(list(PEOPLE)), entity_id=LISTS | st.none())
     def select_list(self, person, entity_id):
-        if self.state["people"][person]["wishlist_todo"] != entity_id:
-            for item_id, item in self.state["items"].items():
-                if item["wishlist"] and item["wishlist"]["person_id"] == person:
-                    self.leave(item_id)
         data = {"wishlist_todo": entity_id}
         self.state = tr.set_person(self.state, person, data).state
 
@@ -559,6 +625,10 @@ class WishlistMachine(RuleBasedStateMachine):
         rows = [r for r in self.lists[entity_id] if r["status"] != "completed"]
         if which < len(rows) and self.mode[entity_id] == "on":
             uid = rows[which]["uid"]
+            if uid in self.by_hand and self.run is not None:
+                # A pass has read it already, and can still give it to an item.
+                self.in_doubt |= set(self.state["items"])
+            self.by_hand.discard(uid)
             if how == "done":
                 rows[which]["status"] = "completed"
             else:
@@ -570,6 +640,15 @@ class WishlistMachine(RuleBasedStateMachine):
                 if text in (item["title"], links.get(key, {}).get("text"))
                 or links.get(key, {}).get("uid") == uid
             }
+
+    @rule(entity_id=LISTS, title=st.sampled_from(["Night Ferry", "Dusk"]))
+    def write_by_hand(self, entity_id, title):
+        """Write a to-do item while none with this text is on its way."""
+        ways = [r for r in self.links() if not r["uid"] and r["text"] == title]
+        if self.run is None and not self.coming and not ways:
+            new = row(f"u{next(self.uids)}", title)
+            self.lists[entity_id].append(new)
+            self.by_hand.add(new["uid"])
 
     @rule()
     def the_new_items_come(self):
@@ -601,7 +680,7 @@ class WishlistMachine(RuleBasedStateMachine):
         ]
         if late:
             # Nobody can tell this from a list that lost its items.
-            self.lost |= {r["uid"] for r in self.links() if r["entity_id"] in late}
+            self.lose(late)
             self.in_doubt |= set(self.items)
 
     # ── The result ───────────────────────────────────────────────────────────
@@ -647,7 +726,8 @@ class WishlistMachine(RuleBasedStateMachine):
         for name, rows in self.lists.items():
             uids = {r["uid"] for r in rows if r["status"] != "completed"}
             assert least[name] <= len(uids)
-            assert len(uids - self.unknown - self.lost) <= most[name]
+            assert len(uids - self.lost - self.by_hand) <= most[name]
+        assert self.by_hand <= {r["uid"] for r in itertools.chain(*self.lists.values())}
 
     def teardown(self):
         if hasattr(self, "state"):
@@ -820,3 +900,21 @@ def test_a_new_title_while_the_list_adds_the_item():
     model.the_new_items_come()
     model.settle()
     assert [r["summary"] for r in model.lists[A]] == ["Night Ferry"]
+
+
+@pytest.mark.parametrize("reloads", [False, True])
+def test_an_item_leaves_while_its_add_is_late(reloads):
+    model = WishlistMachine()
+    model.start(title="Dusk")
+    model.take_off(how=tr.unwish, which=0)
+    model.settle()
+    model.change_list(entity_id=A, mode="slow")
+    model.change_wish(buy=True, person="alex", which=0)
+    model.run_passes()
+    model.take_off(how=tr.delete_item, which=0)
+    if reloads:
+        model.reload()
+    model.run_passes()
+    model.the_new_items_come()
+    model.settle()
+    assert model.lists[A] == []
