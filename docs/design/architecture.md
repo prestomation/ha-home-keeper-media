@@ -10,7 +10,7 @@ implements:
   - custom_components/home_keeper_media/home_keeper.py
   - custom_components/home_keeper_media/runner.py
 related: [core, shared-places, store-and-services, tab-and-card]
-source_hash: 40d399789f50
+source_hash: 96a13a1486bc
 ---
 
 # Architecture

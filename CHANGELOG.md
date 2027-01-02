@@ -4,7 +4,25 @@ Each change that a user can see is in this file. The format is
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the versions follow
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html). `RELEASE.md` has the release steps.
 
-## [0.1.0b1]
+## [0.1.0b3]
+
+### Added
+
+- **[Media tab](https://prestomation.github.io/ha-home-keeper-media/docs/guide/library/items).**
+  The panel of Home Keeper has a page for your movies and other media. You search and filter the
+  list, and add, edit or delete an item with its copies.
+- **[Books on shared shelves](https://prestomation.github.io/ha-home-keeper-media/docs/guide/library/rooms-and-shelves).**
+  Each shelf shows how many books are on it, with a link to them in Home Keeper Library.
+- **[Loans and wishlist pages](https://prestomation.github.io/ha-home-keeper-media/docs/guide/library/loans).**
+  You lend, borrow and return an item, and you keep a list of what each person wants.
+- **[Media card](https://prestomation.github.io/ha-home-keeper-media/docs/guide/views/dashboard-card).**
+  Each user can add a card to a dashboard. It shows what the person watches, what is next and the
+  goal of the year.
+- **[Import page](https://prestomation.github.io/ha-home-keeper-media/docs/guide/library/import-export).**
+  You save the library as a file and import a file. The page shows what an import changes before you
+  start it.
+
+## [0.1.0b2]
 
 ### Added
 
@@ -24,5 +42,10 @@ Each change that a user can see is in this file. The format is
   items and the loans of the home.
 - **[Library export](https://github.com/prestomation/ha-home-keeper-media/blob/main/docs/INTEGRATING.md#import-and-export).**
   You can save the library as a document and import it again. A test run shows each problem first.
+
+## [0.1.0b1]
+
+### Added
+
 - **Home Keeper connection.** You can add Home Keeper Media in **Devices & services**. If you
   remove or disable Home Keeper, a repair issue shows the next step.
