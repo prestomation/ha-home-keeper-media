@@ -137,12 +137,10 @@ class WishlistSync:
         """Read the lists, do the steps, and give whether there is a new to-do item."""
         names = wishlist.lists_to_read(self._store.state)
         self._async_follow(names)
-        # A read can need long, and an item can come after it.
-        now = monotonic()
         lists = {name: await self._async_read(name) for name in names}
         planned = self._store.state
         steps = wishlist.plan(planned, lists)
-        wait = self._missing.left((s.key for s in steps if s.waits), now)
+        wait = self._missing.left((s.key for s in steps if s.waits), monotonic())
         added = False
         for step in steps:
             if wait.get(step.key) or not wishlist.is_due(

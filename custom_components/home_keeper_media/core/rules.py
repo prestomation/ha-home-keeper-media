@@ -198,6 +198,14 @@ def done_in_year(state: State, person_id: str, year: int) -> int:
     )
 
 
+def new_names(shown: dict[str, str], now: dict[str, str]) -> dict[str, str]:
+    """The people of *now* who need new entities: *shown* has another name, or none.
+
+    Both are ``{person id: name}``.
+    """
+    return {key: name for key, name in now.items() if shown.get(key) != name}
+
+
 # ── The rules of the document ────────────────────────────────────────────────
 
 

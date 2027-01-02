@@ -879,3 +879,51 @@ def test_a_person_has_a_status_for_each_item(state):
     assert result.problems == []
     saved = result.state["statuses"]["sam"]
     assert {item: row["rating"] for item, row in saved.items()} == {"n5": 2, "n8": 4}
+
+
+def test_the_first_copy_of_a_file_takes_the_item_off_the_wishlist():
+    """As the service does it. The file can also say that the item stays there."""
+    state = tr.add_item(small(context()), {"title": "Dawn"}, context("a")).state
+    key = next(k for k, item in state["items"].items() if item["title"] == "Dawn")
+    state = tr.wish(state, key, "alex", context("w"), buy=True).state
+    state = tr.remember(state, "todo", key, todo_link()).state
+    copies = [{"id": name, "item_id": key, "format": "dvd"} for name in ("p", "q")]
+    data = {"format": 1, "copies": copies}
+
+    def wish_of(state):
+        return state["items"][key]["wishlist"]
+
+    result = plan(state, data)
+    assert result.problems == []
+    assert wish_of(result.state) is None
+    assert result.state["local"]["todo"] == {}
+    assert len(result.state["local"]["todo_remove"]) == 1
+    assert (result.created, result.updated) == ({"copies": 2}, {"items": 1})
+    row = {"id": key, "title": "Dusk"}
+    result = plan(state, data | {"items": [row]})
+    assert wish_of(result.state) is None
+    assert result.updated == {"items": 1}
+    row["wishlist"] = tr.wish(state, key, "alex", context("t")).record["wishlist"]
+    result = plan(state, data | {"items": [row]})
+    assert wish_of(result.state)["person_id"] == "alex"
+    # A change of a copy and a second copy say nothing about the wish.
+    state = plan(state, data | {"copies": copies[:1]}).state
+    state = tr.wish(state, key, "alex", context("v")).state
+    for copy_row in copies:
+        result = plan(state, data | {"copies": [copy_row | {"note": "x"}]})
+        assert wish_of(result.state) is not None
+
+
+def test_a_row_can_name_a_record_that_is_not_in_the_file(state):
+    (item_id, *_), (shelf_id, *_) = state["items"], state["shelves"]
+    data = {
+        "format": 1,
+        "copies": [
+            {"id": "p", "item_id": item_id, "format": "dvd", "shelf_id": shelf_id}
+        ],
+        "statuses": [{"person_id": "kim", "item_id": item_id, "status": "want"}],
+    }
+    result = plan(state, data)
+    assert result.problems == []
+    assert result.state["copies"]["p"]["shelf_id"] == shelf_id
+    assert result.state["statuses"]["kim"][item_id]["status"] == "want"

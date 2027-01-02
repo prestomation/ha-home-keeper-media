@@ -13,6 +13,7 @@ import itertools
 import json
 import re
 import uuid
+from functools import partial
 
 import hypothesis.strategies as st
 from core_support import (
@@ -340,54 +341,66 @@ class MediaMachine(RuleBasedStateMachine):
             for key, row in self.state["copies"].items()
         }
 
-    def refresh(self) -> None:
-        """What the integration does after each change of the library."""
+    def refresh(
+        self, *, was_emptied: bool = False, is_new: bool = False, fails: str = ""
+    ) -> None:
+        """A pass of ``library.py``.
+
+        *is_new* is the time just after a change of the library. *fails* says when the
+        import into the library fails: ``before`` or ``after`` the library has it.
+        """
         entry = self.library.entry_id if self.library else None
-        seen = places.Library(self.status, entry)
-        step = places.next_step(self.state, seen)
-        if step == "merge" or (
-            step == "mirror" and places.is_lost(self.state, self.library.places)
-        ):
-            self.merge()
-        elif step == "mirror":
-            self.state = places.mirror(self.state, self.library.places).state
-        elif step == "release":
+        step = places.next_step(self.state, places.Library(self.status, entry))
+        if step == "release":
             before = self.homes()
             self.state = places.release(self.state).state
             assert self.homes() == before
+        if step not in ("merge", "mirror"):
+            return
+        here = self.library.places
+        if places.is_lost(self.state, here, entry, was_emptied) and is_new:
+            return
+        before, known = self.state, set(here["shelves"])
+        shares = partial(places.share, here, entry, was_emptied)
+        change = shares(before, self.ctx)
+        if change.record:
+            assert change.state is before
+            if fails != "before":
+                self.library.import_data(change.record)
+            if fails:
+                return
+            change = shares(before, self.ctx)
+        assert change.record == {}
+        self.state = change.state
+        if before["shelf_owner"] != entry:
+            self.check_merge(before, known)
+        seen = places.Library("ready", entry)
+        assert places.next_step(self.state, seen) == "mirror"
 
-    def merge(self) -> None:
-        shelves = len(self.state["shelves"])
-        together = self.groups()
-        known = set(self.library.places["shelves"])
-        plan = places.plan_merge(self.state, self.library.places)
-        if not plan.complete:
-            self.library.import_data(plan.missing)
-            plan = places.plan_merge(self.state, self.library.places)
-        assert plan.complete
+    def check_merge(self, before, known) -> None:
+        plan = places.plan_merge(before, self.library.places)
         # Each own shelf has its own shelf in the library, and none is there 2 times.
         targets = set(plan.ids["shelves"].values())
-        assert len(targets) == shelves
+        assert len(targets) == len(before["shelves"])
         assert len(self.library.places["shelves"]) == len(known | targets)
-        self.state = places.adopt(
-            self.state, self.library.places, self.library.entry_id, plan
-        ).state
         # Copies that were on 1 shelf are on 1 shelf, and none lost its shelf.
-        assert self.groups() == together
-        assert places.next_step(
-            self.state, places.Library("ready", self.library.entry_id)
-        ) == ("mirror")
+        assert self.groups(self.state) == self.groups(before)
 
-    def groups(self) -> set[frozenset[str]]:
+    @staticmethod
+    def groups(state) -> set[frozenset[str]]:
         out: dict[str, set[str]] = {}
-        for key, row in self.state["copies"].items():
+        for key, row in state["copies"].items():
             if row["shelf_id"]:
                 out.setdefault(row["shelf_id"], set()).add(key)
         return {frozenset(keys) for keys in out.values()}
 
     @precondition(lambda self: self.library is None)
-    @rule(rooms=st.lists(names, max_size=2), shelves=st.lists(names, max_size=2))
-    def install_library(self, rooms, shelves):
+    @rule(
+        rooms=st.lists(names, max_size=2),
+        shelves=st.lists(names, max_size=2),
+        fails=st.sampled_from(["", "before", "after"]),
+    )
+    def install_library(self, rooms, shelves, fails):
         """Each room of the library has 1 bookcase with the same shelves."""
         self.library = FakeLibrary(f"entry{next(self.entries)}")
         for n, name in enumerate(rooms):
@@ -398,6 +411,7 @@ class MediaMachine(RuleBasedStateMachine):
                 shelf_id = uuid.uuid5(SPACE, f"{key} {m}").hex
                 self.library.add("shelves", shelf_id, name=shelf, bookcase_id=key)
         self.status = "ready"
+        self.refresh(fails=fails)
         self.refresh()
 
     @precondition(lambda self: self.library is not None)
@@ -441,11 +455,25 @@ class MediaMachine(RuleBasedStateMachine):
         before = places.places_of(self.state)
         for section in self.library.places.values():
             section.clear()
-        copies = self.state["copies"]
+        copies, state = self.state["copies"], self.state
+        self.refresh(is_new=True)
+        # The user can delete the last room too, and the event comes later.
+        assert self.state is state or not before["rooms"]
         self.refresh()
         assert self.state["copies"] == copies
         for section, rows in before.items():
             assert self.state[section].keys() == rows.keys()
+
+    @precondition(lambda self: self.status == "ready")
+    @rule(is_read_before=st.booleans())
+    def delete_each_room_in_the_library(self, is_read_before):
+        for section in self.library.places.values():
+            section.clear()
+        if is_read_before:
+            self.refresh(is_new=True)
+        self.refresh(was_emptied=True, is_new=True)
+        assert not any(places.places_of(self.state).values())
+        assert not any(self.homes().values())
 
     @precondition(lambda self: self.status == "ready")
     @rule(n=PICK, back=st.booleans())

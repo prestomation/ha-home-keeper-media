@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import gc
+import threading
 from collections.abc import Iterator
 from copy import deepcopy
 from typing import Any
@@ -21,6 +22,7 @@ from homeassistant.helpers.storage import Store
 from homeassistant.util.file import WriteError
 
 from custom_components.home_keeper_media.const import DOMAIN, SIGNAL_CHANGED
+from custom_components.home_keeper_media.core import transfer
 from custom_components.home_keeper_media.core.fields import MediaError
 from custom_components.home_keeper_media.core.models import empty_state
 
@@ -301,3 +303,61 @@ async def test_a_file_that_is_gone_is_no_new_start(
     await settle(hass)
     assert new.runtime_data.store.state == empty_state()
     assert len(hass.data["home_keeper_fake"]["tasks"]) == 1
+
+
+@pytest.fixture
+def slow_plan(monkeypatch) -> Iterator[tuple[threading.Event, threading.Event]]:
+    """The plan of an import waits in its thread. Gives ``entered`` and ``gate``."""
+    entered, gate, real = threading.Event(), threading.Event(), transfer.plan_import
+
+    def plan(*args):
+        entered.set()
+        assert gate.wait(10)
+        return real(*args)
+
+    monkeypatch.setattr(transfer, "plan_import", plan)
+    yield entered, gate
+    gate.set()
+
+
+DUSK = {"format": 1, "items": [{"id": "dusk", "title": "Dusk"}]}
+
+
+async def test_a_change_during_the_plan_of_an_import(
+    hass, hass_storage, media, home, call, slow_plan
+) -> None:
+    entered, gate = slow_plan
+    done = hass.async_create_task(call("import_data", document=DUSK))
+    await asyncio.to_thread(entered.wait, 10)
+    change = hass.async_create_task(call("add_item", title="Dawn"))
+    finished, _ = await asyncio.wait({change}, timeout=0.05)
+    assert finished == set()
+    gate.set()
+    await asyncio.gather(done, change)
+    assert titles(media.store.state) == {"Night Ferry", "Dusk", "Dawn"}
+    assert hass_storage[DOMAIN]["data"] == media.store.state
+
+
+@pytest.mark.parametrize("when", ["plan", "write"])
+async def test_a_cancelled_import_is_a_full_import(
+    hass, hass_storage, media, home, call, slow_plan, slow_disk, when
+) -> None:
+    events = async_capture_events(hass, f"{DOMAIN}_data_imported")
+    entered, gate = slow_plan
+    done = hass.async_create_task(call("import_data", document=DUSK))
+    await asyncio.to_thread(entered.wait, 10)
+    if when == "write":
+        gate.set()
+        await slow_disk.entered.wait()
+    done.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await done
+    # The next change waits for the import.
+    change = hass.async_create_task(call("add_item", title="Dawn"))
+    await asyncio.sleep(0.01)
+    gate.set()
+    slow_disk.gate.set()
+    await change
+    assert titles(media.store.state) == {"Night Ferry", "Dusk", "Dawn"}
+    assert hass_storage[DOMAIN]["data"] == media.store.state
+    assert len(events) == 1

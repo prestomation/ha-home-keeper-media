@@ -7,7 +7,7 @@ implements:
   - custom_components/home_keeper_media/todo.py
   - custom_components/home_keeper_media/core/up_next.py
 related: [store-and-services, wishlist]
-source_hash: f5881b359da6
+source_hash: ebbc362a4783
 ---
 
 # Entities
@@ -70,6 +70,8 @@ never gets the user of another call, and its events have no user.
 
 - A user who is not an admin can add an item to the library with their own to-do list. The to-do
   list would be of no use to them without it.
+- An item that goes on "Up next" again leaves the count of the year, because its status is then not
+  `done`. The document has only the last finish date.
 - After a new name of a person, their entities are unavailable for a moment.
 - A new text for a to-do item does nothing, because the title belongs to the item.
 - The list of titles in `in_progress` ends after 10, because it is in each state change.

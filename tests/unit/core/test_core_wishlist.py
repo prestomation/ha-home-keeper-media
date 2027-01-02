@@ -376,7 +376,7 @@ class WishlistMachine(RuleBasedStateMachine):
         added = True
         while added:
             added = False
-            lists, now = {}, self.now
+            lists = {}
             for name in wishlist.lists_to_read(self.state):
                 try:
                     lists[name] = yield from self.call(name, partial(self.read, name))
@@ -384,7 +384,7 @@ class WishlistMachine(RuleBasedStateMachine):
                     lists[name] = None
             planned = self.state
             steps = wishlist.plan(planned, lists)
-            left = self.missing.left((s.key for s in steps if s.waits), now)
+            left = self.missing.left((s.key for s in steps if s.waits), self.now)
             for step in steps:
                 if left.get(step.key) or not wishlist.is_due(step, planned, self.state):
                     continue
@@ -507,7 +507,9 @@ class WishlistMachine(RuleBasedStateMachine):
 
     @rule(seconds=st.sampled_from([60, SWEEP - 1, SWEEP]))
     def wait(self, seconds):
-        """A new to-do item comes in less than 10 minutes."""
+        """A pass needs less time, and so does a new to-do item."""
+        while self.run is not None:
+            self.next_step()
         self.the_new_items_come()
         self.now += seconds
         if any(self.now - since >= SWEEP for since in self.late_since.values()):

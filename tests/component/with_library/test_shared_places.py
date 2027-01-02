@@ -17,8 +17,8 @@ from homeassistant.const import EVENT_CALL_SERVICE
 from homeassistant.exceptions import HomeAssistantError, Unauthorized
 from homeassistant.helpers.storage import Store
 
-from custom_components.home_keeper_media import library as link_module
 from custom_components.home_keeper_media.const import LIBRARY_DOMAIN
+from custom_components.home_keeper_media.core.schedule import Waiting
 
 
 @pytest.fixture
@@ -133,7 +133,7 @@ async def test_off_and_on_again(hass, library, home, media, call) -> None:
 async def test_the_library_lost_its_file(
     hass, hass_storage, library, home, media, monkeypatch
 ) -> None:
-    monkeypatch.setattr(link_module, "LOST_DELAY", 0)
+    monkeypatch.setattr(media.library, "_lost", Waiting(0))
     assert await hass.config_entries.async_unload(library.entry_id)
     del hass_storage[LIBRARY_DOMAIN]
     assert await hass.config_entries.async_setup(library.entry_id)
