@@ -40,7 +40,10 @@ Each change that a user can see is in this file. The format is
   keeps its new task.
 - **Double to-do items.** A slow to-do list gets each thing to buy 1 time, also after a reload or
   with a new title.
-- **Failed to-do changes.** If a to-do list refuses a change, the next try comes after 1 minute.
+- **Failed to-do changes.** If a to-do list refuses to remove a thing, the next try comes after 1
+  minute. The next try for a new thing comes after 10 minutes.
+- **Unwanted to-do items.** A thing that leaves the wishlist before a slow list shows it goes off the
+  list when it comes.
 - **Import of finished counts.** An import keeps how often you finished an item if you set its
   status again before the import.
 - **Import of other time zones.** Imported items are in the correct order, also if their times are

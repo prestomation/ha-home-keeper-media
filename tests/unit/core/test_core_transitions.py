@@ -765,7 +765,7 @@ def test_wishlist(state, ctx):
 
 @pytest.mark.parametrize("link", [todo_link(None), todo_link(bought=True)])
 def test_a_to_do_item_that_stays_on_its_list(state, ctx, link):
-    """It is done, or its id is not known."""
+    """It is done, or a link of an earlier version has no id and no text."""
     state = tr.wish(state, "n5", "alex", ctx).state | {"local": {"todo": {"n5": link}}}
     assert tr.unwish(state, "n5").state["local"] == {"todo": {}}
 
@@ -782,6 +782,27 @@ def test_an_item_leaves_its_list(state, ctx, known):
     assert change.state["local"] == {"todo": {"x": LINK}, "todo_remove": LEAVES}
     gone = tr.leave_list(state, "n5", None)
     assert gone.state["local"] == {"todo": {"x": LINK}}
+
+
+def test_a_to_do_item_that_is_on_its_way(state, ctx):
+    """2 of them can have the same text, and a new name of the list keeps both."""
+    link = todo_link(None) | {"text": "Dusk", "is_late": True}
+    for _ in range(2):
+        state = tr.wish(state, "n5", "alex", ctx).state
+        state = tr.remember(state, "todo", "n5", link).state
+        state = tr.unwish(state, "n5").state
+    row = {"entity_id": "todo.alex", "uid": None, "text": "Dusk"}
+    rows = {"todo.alex ?0": row, "todo.alex ?1": row}
+    assert state["local"] == {"todo": {}, "todo_remove": rows}
+    other = {"entity_id": "todo.new", "uid": None, "text": "Dawn"}
+    state = tr.remember(state, "todo_remove", "todo.new ?0", other).state
+    new = tr.rename_list(state, "todo.alex", "todo.new").state
+    moved = row | {"entity_id": "todo.new"}
+    assert new["local"]["todo_remove"] == {
+        "todo.new ?0": other,
+        "todo.new ?1": moved,
+        "todo.new ?2": moved,
+    }
 
 
 def test_equal_uids_of_2_lists(state, ctx):

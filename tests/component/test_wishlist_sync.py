@@ -533,6 +533,67 @@ async def test_a_list_that_changes_the_text(
     assert await texts(hass) == ["Shop: Night Ferry"]
 
 
+@pytest.fixture
+async def late(hass, shop, home, alex, call, monkeypatch) -> str:
+    """The text of a to-do item that is still on its way after the time-out."""
+    monkeypatch.setattr(runner, "CALL_TIMEOUT", 0.01)
+    await add_slowly(hass, shop, home, alex, call)
+    await settle(hass)
+    shop.is_fast.set()
+    return "Night Ferry"
+
+
+@pytest.mark.allowed_log(WARNING, reason="a list that fails is the case")
+@pytest.mark.parametrize("service", ["remove_from_wishlist", "delete_item"])
+@pytest.mark.parametrize("reloads", [False, True])
+async def test_an_item_leaves_before_its_to_do_item_comes(
+    hass, shop, home, media_entry, call, clock, late, service, reloads
+) -> None:
+    await call(service, item_id=home["item"])
+    await settle(hass)
+    if reloads:
+        assert await hass.config_entries.async_reload(media_entry.entry_id)
+    store = media_entry.runtime_data.store
+    assert list(store.state["local"]["todo_remove"].values()) == [
+        {"entity_id": LIST, "uid": None, "text": late}
+    ]
+    await change(hass, "add_item", item=late)
+    await settle(hass)
+    assert await rows(hass) == []
+    assert store.state["local"]["todo_remove"] == {}
+    # The next one is from the user.
+    await change(hass, "add_item", item=late)
+    await clock.sweep(hass, 3)
+    assert await texts(hass) == [late]
+
+
+@pytest.mark.allowed_log(WARNING, reason="a list that fails is the case")
+async def test_a_to_do_item_that_never_comes(
+    hass, shop, home, media, call, clock, late
+) -> None:
+    await call("remove_from_wishlist", item_id=home["item"])
+    await settle(hass)
+    await clock.sweep(hass)
+    assert media.store.state["local"]["todo_remove"] == {}
+    await change(hass, "add_item", item=late)
+    await clock.sweep(hass, 2)
+    assert await texts(hass) == [late]
+
+
+@pytest.mark.allowed_log(WARNING, reason="a list that fails is the case")
+async def test_an_item_is_back_before_its_to_do_item_comes(
+    hass, shop, home, media, alex, call, clock, late
+) -> None:
+    await call("remove_from_wishlist", item_id=home["item"])
+    await settle(hass)
+    await wish(hass, home, call, alex)
+    assert (shop.adds, media.store.state["local"]["todo_remove"]) == (1, {})
+    await change(hass, "add_item", item=late)
+    await settle(hass)
+    await clock.sweep(hass, 2)
+    assert await texts(hass) == [late]
+
+
 async def test_an_item_that_leaves_while_the_list_adds_it(
     hass, shop, home, alex, call
 ) -> None:
@@ -541,6 +602,10 @@ async def test_an_item_that_leaves_while_the_list_adds_it(
     shop.is_fast.set()
     await settle(hass)
     assert (shop.adds, await rows(hass)) == (1, [])
+    # Nothing is on its way now, so this one is from the user.
+    await change(hass, "add_item", item="Night Ferry")
+    await settle(hass)
+    assert await texts(hass) == ["Night Ferry"]
 
 
 async def test_an_item_that_goes_while_its_link_is_saved(
@@ -561,6 +626,10 @@ async def test_an_item_that_goes_while_its_link_is_saved(
         await jobs[0]
     await settle(hass)
     assert (shop.adds, await rows(hass)) == (0, [])
+    # No call was made, so this one is from the user.
+    await change(hass, "add_item", item="Night Ferry")
+    await settle(hass)
+    assert await texts(hass) == ["Night Ferry"]
 
 
 async def soon(hass) -> None:

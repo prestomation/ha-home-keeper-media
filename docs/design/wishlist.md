@@ -5,7 +5,7 @@ implements:
   - custom_components/home_keeper_media/core/wishlist.py
   - custom_components/home_keeper_media/wishlist_sync.py
 related: [store-and-services, entities]
-source_hash: 99486d7d7f68
+source_hash: 20d4a005955e
 ---
 
 # Wishlist and to-do lists
@@ -50,6 +50,12 @@ item is found by its text.
 to-do item to `local.todo_remove`. The change to another list does the same. So a stop of Home
 Assistant loses nothing, and the pass after the list is back removes the to-do item.
 
+**An item leaves before its to-do item comes.** The list can still be slow then, and the id is not
+known. So the row in `local.todo_remove` has the `text` in place of the id. The pass removes the
+first open to-do item with that text that no link has, and a link gets its to-do item first. The row
+goes away after 10 minutes without a to-do item. If a thing with the same text is wanted in that
+time, it takes the row back, and nothing is added. There is no row if the call was not made.
+
 **A deleted to-do item.** Some lists are empty for a moment after the start. So `buy` goes off only
 when the to-do item is missing in 2 reads with 10 minutes or more between them. The row in
 `local.todo_remove` waits in the same way before it goes away. A list with the
@@ -73,8 +79,9 @@ if its person is in Home Assistant. The issue goes away with the next pass that 
 
 A new link uses only an open to-do item, because a done one is from an earlier purchase. A step that
 fails leaves the other steps as they are, and the next pass comes 60 seconds later, with 1 warning
-in the log until all steps work. A new entity id of a list that the disk refuses is saved in that
-pass too.
+in the log until all steps work. That pass tries a removal again. It does not add again before the
+10 minutes of a slow list are over, because the to-do item of a call with an error can still come. A
+new entity id of a list that the disk refuses is saved in that pass too.
 
 Our own list "Up next" cannot be the list of the wishlist, because each change would come back. A
 list of Home Keeper Library cannot be it either, because each new to-do item there is a book.
@@ -83,7 +90,9 @@ list of Home Keeper Library cannot be it either, because each new to-do item the
 
 - **Some lists show a new to-do item only after some minutes**, and its id is not known before. If
   the user completes it in that time, the wishlist does not show `bought`. If the item leaves the
-  wishlist in that time, the to-do item stays.
+  wishlist and the to-do item comes after more than 10 minutes, it stays.
+- **2 to-do items with the same text look the same** until the id is known. If the user writes one
+  while ours is on its way, or while the list loads, that one can go away in place of ours.
 - **A stop just before the call that adds a to-do item** looks the same as a stop during it. So the
   to-do item comes 10 minutes later.
 - **A list that is empty for more than 10 minutes** looks the same as a list whose to-do items the
@@ -97,3 +106,6 @@ list of Home Keeper Library cannot be it either, because each new to-do item the
 
 - `local.todo` and `local.todo_remove` in the document, and the setting `wishlist_todo` of a person.
 - `text` in a row of `local.todo`, only while `uid` is empty. Versions from 0.1.0b2 read such a row.
+- `text` in a row of `local.todo_remove`, only while `uid` is empty. Its key is the list and `?`
+  with a number. Versions 0.1.0b2 and 0.1.0b4 read such a row too, but they do not follow a new
+  entity id of a list while it is there.

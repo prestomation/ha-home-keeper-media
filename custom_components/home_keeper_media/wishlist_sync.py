@@ -236,6 +236,7 @@ class WishlistSync:
             # The user can change the wishlist during that.
             await self._store.async_saved()
             if not wishlist.can_add(step, self._store.state):
+                await self._store.async_apply(partial(wishlist.no_add, step))
                 return
             await self._async_call("add_item", step.entity_id, {"item": step.text})
         elif step.do == "drop" and step.uid:
