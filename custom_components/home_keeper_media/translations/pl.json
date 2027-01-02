@@ -4,11 +4,46 @@
       "user": {
         "title": "Home Keeper Media",
         "description": "Dodaj Home Keeper Media do swojego domu."
+      },
+      "reconfigure": {
+        "title": "Wyszukiwanie tytułów",
+        "description": "Wyszukiwanie tytułów filmów używa TMDB z Twoim własnym tokenem.",
+        "menu_options": {
+          "token": "Użyj innego tokenu",
+          "remove_token": "Usuń token"
+        }
+      },
+      "token": {
+        "title": "Token TMDB",
+        "description": "Home Keeper Media może znajdować filmy po tytule w TMDB. Potrzebuje tokenu odczytu API z Twojego własnego konta TMDB: {url}",
+        "data": {
+          "tmdb_token": "Token odczytu API"
+        }
+      },
+      "remove_token": {
+        "title": "Usuń token",
+        "description": "To usuwa token oraz szczegóły i plakaty pochodzące z TMDB. Tytuły, lata, powiązania i wszystko, co wpisano lub zmieniono, pozostają."
+      },
+      "reauth_confirm": {
+        "title": "TMDB odrzuca token",
+        "description": "Wpisz nowy token odczytu API ze swojego konta TMDB: {url}",
+        "data": {
+          "tmdb_token": "Token odczytu API"
+        }
       }
+    },
+    "error": {
+      "use_read_token": "To jest klucz API. Użyj dłuższego tokenu odczytu API.",
+      "invalid_token": "To nie jest token odczytu API. Skopiuj go ponownie.",
+      "lookup_refused": "TMDB odrzuca ten token.",
+      "lookup_offline": "TMDB teraz nie odpowiada. Spróbuj później.",
+      "lookup_busy": "TMDB otrzymuje teraz zbyt wiele zapytań. Spróbuj za kilka minut."
     },
     "abort": {
       "home_keeper_missing": "Home Keeper Media wymaga Home Keeper. Zainstaluj Home Keeper, uruchom ponownie Home Assistant, a potem dodaj ponownie Home Keeper Media. Kroki instalacji: {url}",
-      "home_keeper_not_set_up": "Najpierw dodaj integrację Home Keeper."
+      "home_keeper_not_set_up": "Najpierw dodaj integrację Home Keeper.",
+      "token_saved": "Wyszukiwanie tytułów jest gotowe.",
+      "token_removed": "Token został usunięty. Szczegóły z TMDB wkrótce znikną."
     }
   },
   "issues": {
@@ -190,6 +225,36 @@
     },
     "import_other_item": {
       "message": "Rekord {id} należy do innej pozycji."
+    },
+    "lookup_no_key": {
+      "message": "Wyszukiwanie tytułów wymaga tokenu TMDB. Skonfiguruj ponownie Home Keeper Media, aby go dodać."
+    },
+    "lookup_refused": {
+      "message": "TMDB odrzuca token. Skonfiguruj ponownie Home Keeper Media, aby wpisać nowy."
+    },
+    "lookup_offline": {
+      "message": "TMDB teraz nie odpowiada. Spróbuj później."
+    },
+    "lookup_busy": {
+      "message": "TMDB otrzymuje teraz zbyt wiele zapytań. Spróbuj za kilka minut."
+    },
+    "lookup_kind": {
+      "message": "Nie ma wyszukiwania tytułów dla rodzaju „{kind}”."
+    },
+    "lookup_not_found": {
+      "message": "{source} nie ma rekordu o ID {id}."
+    },
+    "lookup_no_barcode": {
+      "message": "{source} nie może wyszukać kodu kreskowego. Wyszukaj tytuł."
+    },
+    "lookup_no_link": {
+      "message": "Pozycja nie ma powiązania. Najpierw wybierz rekord."
+    },
+    "poster_unreadable": {
+      "message": "Home Keeper Media nie może odczytać tego obrazu. Użyj pliku JPEG, PNG lub WebP."
+    },
+    "poster_too_large": {
+      "message": "Obraz jest za duży. Maksimum to {mb} MB."
     }
   },
   "services": {
@@ -418,6 +483,10 @@
         "copy": {
           "name": "Nowy egzemplarz",
           "description": "Pola egzemplarza dodawanego razem z pozycją, na przykład shelf_id i format."
+        },
+        "ref": {
+          "name": "Powiązanie",
+          "description": "Źródło i ID rekordu z odpowiedzi wyszukiwania tytułów."
         }
       }
     },
@@ -826,6 +895,62 @@
         "wishlist_todo": {
           "name": "Lista życzeń",
           "description": "Lista zadań dla pozycji do kupienia. Tylko administrator może ją ustawić."
+        }
+      }
+    },
+    "lookup": {
+      "name": "Wyszukaj tytuł",
+      "description": "Wyszukuje tytuł lub kod kreskowy w źródle takim jak TMDB.",
+      "fields": {
+        "kind": {
+          "name": "Rodzaj",
+          "description": "Rodzaj pozycji. Użyj „other” dla muzyki, gier i wszystkiego innego."
+        },
+        "query": {
+          "name": "Szukany tytuł",
+          "description": "Tytuł lub jego część."
+        },
+        "year": {
+          "name": "Rok",
+          "description": "Rok pierwszego wydania."
+        },
+        "barcode": {
+          "name": "Kod kreskowy",
+          "description": "Kod EAN lub UPC."
+        }
+      }
+    },
+    "refresh_item": {
+      "name": "Odśwież pozycję",
+      "description": "Ponownie odczytuje szczegóły powiązanej pozycji. Zmienione przez Ciebie wartości pozostają.",
+      "fields": {
+        "item_id": {
+          "name": "Pozycja",
+          "description": "ID pozycji."
+        },
+        "ref": {
+          "name": "Powiązanie",
+          "description": "Źródło i ID rekordu z odpowiedzi wyszukiwania tytułów."
+        }
+      }
+    },
+    "unlink_item": {
+      "name": "Usuń powiązanie pozycji",
+      "description": "Usuwa powiązanie i szczegóły, które z nim przyszły. Tytuł pozostaje.",
+      "fields": {
+        "item_id": {
+          "name": "Pozycja",
+          "description": "ID pozycji."
+        }
+      }
+    },
+    "remove_poster": {
+      "name": "Usuń plakat",
+      "description": "Usuwa plakat, który pokazuje pozycja.",
+      "fields": {
+        "item_id": {
+          "name": "Pozycja",
+          "description": "ID pozycji."
         }
       }
     },

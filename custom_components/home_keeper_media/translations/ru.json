@@ -4,11 +4,46 @@
       "user": {
         "title": "Home Keeper Media",
         "description": "Добавьте Home Keeper Media в свой дом."
+      },
+      "reconfigure": {
+        "title": "Поиск по названию",
+        "description": "Поиск фильмов по названию использует TMDB с вашим собственным токеном.",
+        "menu_options": {
+          "token": "Использовать другой токен",
+          "remove_token": "Удалить токен"
+        }
+      },
+      "token": {
+        "title": "Токен TMDB",
+        "description": "Home Keeper Media может находить фильмы по названию в TMDB. Для этого нужен токен чтения API из вашей учётной записи TMDB: {url}",
+        "data": {
+          "tmdb_token": "Токен чтения API"
+        }
+      },
+      "remove_token": {
+        "title": "Удалить токен",
+        "description": "Это удалит токен, а также сведения и постеры, полученные из TMDB. Названия, годы, связи и всё, что вы ввели или изменили, останутся."
+      },
+      "reauth_confirm": {
+        "title": "TMDB отклоняет токен",
+        "description": "Введите новый токен чтения API из своей учётной записи TMDB: {url}",
+        "data": {
+          "tmdb_token": "Токен чтения API"
+        }
       }
+    },
+    "error": {
+      "use_read_token": "Это ключ API. Используйте более длинный токен чтения API.",
+      "invalid_token": "Это не токен чтения API. Скопируйте его ещё раз.",
+      "lookup_refused": "TMDB отклоняет этот токен.",
+      "lookup_offline": "TMDB сейчас не отвечает. Повторите попытку позже.",
+      "lookup_busy": "TMDB сейчас получает слишком много запросов. Повторите попытку через несколько минут."
     },
     "abort": {
       "home_keeper_missing": "Для Home Keeper Media нужен Home Keeper. Установите Home Keeper, перезапустите Home Assistant и снова добавьте Home Keeper Media. Шаги установки: {url}",
-      "home_keeper_not_set_up": "Сначала добавьте интеграцию Home Keeper."
+      "home_keeper_not_set_up": "Сначала добавьте интеграцию Home Keeper.",
+      "token_saved": "Поиск по названию готов.",
+      "token_removed": "Токен удалён. Сведения из TMDB скоро исчезнут."
     }
   },
   "issues": {
@@ -190,6 +225,36 @@
     },
     "import_other_item": {
       "message": "Запись {id} относится к другому объекту."
+    },
+    "lookup_no_key": {
+      "message": "Для поиска по названию нужен токен TMDB. Добавьте его, заново настроив Home Keeper Media."
+    },
+    "lookup_refused": {
+      "message": "TMDB отклоняет токен. Введите новый, заново настроив Home Keeper Media."
+    },
+    "lookup_offline": {
+      "message": "TMDB сейчас не отвечает. Повторите попытку позже."
+    },
+    "lookup_busy": {
+      "message": "TMDB сейчас получает слишком много запросов. Повторите попытку через несколько минут."
+    },
+    "lookup_kind": {
+      "message": "Для вида «{kind}» нет поиска по названию."
+    },
+    "lookup_not_found": {
+      "message": "В {source} нет записи с ID {id}."
+    },
+    "lookup_no_barcode": {
+      "message": "{source} не может искать по штрихкоду. Ищите по названию."
+    },
+    "lookup_no_link": {
+      "message": "У объекта нет связи. Сначала выберите запись."
+    },
+    "poster_unreadable": {
+      "message": "Home Keeper Media не может прочитать это изображение. Используйте файл JPEG, PNG или WebP."
+    },
+    "poster_too_large": {
+      "message": "Изображение слишком большое. Максимум — {mb} МБ."
     }
   },
   "services": {
@@ -418,6 +483,10 @@
         "copy": {
           "name": "Новый экземпляр",
           "description": "Поля экземпляра, который добавляется вместе с объектом, например shelf_id и format."
+        },
+        "ref": {
+          "name": "Связь",
+          "description": "Источник и ID записи из ответа поиска по названию."
         }
       }
     },
@@ -826,6 +895,62 @@
         "wishlist_todo": {
           "name": "Список желаний",
           "description": "Список дел для объектов, которые нужно купить. Задать его может только администратор."
+        }
+      }
+    },
+    "lookup": {
+      "name": "Найти название",
+      "description": "Ищет название или штрихкод в источнике, например в TMDB.",
+      "fields": {
+        "kind": {
+          "name": "Вид",
+          "description": "Вид объекта. Используйте «other» для музыки, игр и всего остального."
+        },
+        "query": {
+          "name": "Искомое название",
+          "description": "Название или его часть."
+        },
+        "year": {
+          "name": "Год",
+          "description": "Год первого выпуска."
+        },
+        "barcode": {
+          "name": "Штрихкод",
+          "description": "Код EAN или UPC."
+        }
+      }
+    },
+    "refresh_item": {
+      "name": "Перечитать объект",
+      "description": "Заново читает сведения связанного объекта. Изменённые вами значения остаются.",
+      "fields": {
+        "item_id": {
+          "name": "Объект",
+          "description": "ID объекта."
+        },
+        "ref": {
+          "name": "Связь",
+          "description": "Источник и ID записи из ответа поиска по названию."
+        }
+      }
+    },
+    "unlink_item": {
+      "name": "Удалить связь объекта",
+      "description": "Удаляет связь и сведения, полученные с ней. Название остаётся.",
+      "fields": {
+        "item_id": {
+          "name": "Объект",
+          "description": "ID объекта."
+        }
+      }
+    },
+    "remove_poster": {
+      "name": "Удалить постер",
+      "description": "Удаляет постер, который показывает объект.",
+      "fields": {
+        "item_id": {
+          "name": "Объект",
+          "description": "ID объекта."
         }
       }
     },

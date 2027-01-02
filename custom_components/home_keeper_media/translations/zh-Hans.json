@@ -4,11 +4,46 @@
       "user": {
         "title": "Home Keeper Media",
         "description": "将 Home Keeper Media 添加到您的家中。"
+      },
+      "reconfigure": {
+        "title": "标题搜索",
+        "description": "电影标题搜索使用 TMDB 和您自己的令牌。",
+        "menu_options": {
+          "token": "使用另一个令牌",
+          "remove_token": "移除令牌"
+        }
+      },
+      "token": {
+        "title": "TMDB 令牌",
+        "description": "Home Keeper Media 可以在 TMDB 上按标题查找电影。它需要您自己的 TMDB 账户的 API 读取访问令牌：{url}",
+        "data": {
+          "tmdb_token": "API 读取访问令牌"
+        }
+      },
+      "remove_token": {
+        "title": "移除令牌",
+        "description": "这会移除令牌，以及来自 TMDB 的详细信息和海报。标题、年份、链接以及您输入或更改的所有内容都会保留。"
+      },
+      "reauth_confirm": {
+        "title": "TMDB 拒绝了令牌",
+        "description": "请输入您的 TMDB 账户的新 API 读取访问令牌：{url}",
+        "data": {
+          "tmdb_token": "API 读取访问令牌"
+        }
       }
+    },
+    "error": {
+      "use_read_token": "这是 API 密钥。请使用更长的 API 读取访问令牌。",
+      "invalid_token": "这不是 API 读取访问令牌。请重新复制。",
+      "lookup_refused": "TMDB 拒绝了此令牌。",
+      "lookup_offline": "TMDB 现在没有响应。请稍后重试。",
+      "lookup_busy": "TMDB 现在收到的请求过多。请几分钟后重试。"
     },
     "abort": {
       "home_keeper_missing": "Home Keeper Media 需要 Home Keeper。请安装 Home Keeper，重启 Home Assistant，然后再次添加 Home Keeper Media。安装步骤：{url}",
-      "home_keeper_not_set_up": "请先添加 Home Keeper 集成。"
+      "home_keeper_not_set_up": "请先添加 Home Keeper 集成。",
+      "token_saved": "标题搜索已就绪。",
+      "token_removed": "令牌已移除。来自 TMDB 的详细信息很快会消失。"
     }
   },
   "issues": {
@@ -190,6 +225,36 @@
     },
     "import_other_item": {
       "message": "记录 {id} 属于另一个条目。"
+    },
+    "lookup_no_key": {
+      "message": "标题搜索需要 TMDB 令牌。请重新配置 Home Keeper Media 以添加令牌。"
+    },
+    "lookup_refused": {
+      "message": "TMDB 拒绝了令牌。请重新配置 Home Keeper Media 以输入新令牌。"
+    },
+    "lookup_offline": {
+      "message": "TMDB 现在没有响应。请稍后重试。"
+    },
+    "lookup_busy": {
+      "message": "TMDB 现在收到的请求过多。请几分钟后重试。"
+    },
+    "lookup_kind": {
+      "message": "类型“{kind}”没有标题搜索。"
+    },
+    "lookup_not_found": {
+      "message": "{source} 没有 ID 为 {id} 的记录。"
+    },
+    "lookup_no_barcode": {
+      "message": "{source} 无法搜索条形码。请搜索标题。"
+    },
+    "lookup_no_link": {
+      "message": "该条目没有链接。请先选择一条记录。"
+    },
+    "poster_unreadable": {
+      "message": "Home Keeper Media 无法读取此图片。请使用 JPEG、PNG 或 WebP 文件。"
+    },
+    "poster_too_large": {
+      "message": "图片太大。最大为 {mb} MB。"
     }
   },
   "services": {
@@ -418,6 +483,10 @@
         "copy": {
           "name": "新藏本",
           "description": "随条目一起添加的藏本的字段，例如 shelf_id 和 format。"
+        },
+        "ref": {
+          "name": "链接",
+          "description": "标题搜索回复中一条记录的来源和 ID。"
         }
       }
     },
@@ -826,6 +895,62 @@
         "wishlist_todo": {
           "name": "心愿清单",
           "description": "用于待购条目的待办事项列表。只有管理员用户才能设置。"
+        }
+      }
+    },
+    "lookup": {
+      "name": "搜索标题",
+      "description": "在 TMDB 等来源中搜索标题或条形码。",
+      "fields": {
+        "kind": {
+          "name": "类型",
+          "description": "条目的类型。音乐、游戏和其他所有内容请使用“other”。"
+        },
+        "query": {
+          "name": "要查找的标题",
+          "description": "标题或其中一部分。"
+        },
+        "year": {
+          "name": "年份",
+          "description": "首次发行的年份。"
+        },
+        "barcode": {
+          "name": "条形码",
+          "description": "EAN 或 UPC 码。"
+        }
+      }
+    },
+    "refresh_item": {
+      "name": "刷新条目",
+      "description": "重新读取已链接条目的详细信息。您更改过的值会保留。",
+      "fields": {
+        "item_id": {
+          "name": "条目",
+          "description": "条目的 ID。"
+        },
+        "ref": {
+          "name": "链接",
+          "description": "标题搜索回复中一条记录的来源和 ID。"
+        }
+      }
+    },
+    "unlink_item": {
+      "name": "取消条目链接",
+      "description": "移除链接及随之而来的详细信息。标题会保留。",
+      "fields": {
+        "item_id": {
+          "name": "条目",
+          "description": "条目的 ID。"
+        }
+      }
+    },
+    "remove_poster": {
+      "name": "移除海报",
+      "description": "移除条目显示的海报。",
+      "fields": {
+        "item_id": {
+          "name": "条目",
+          "description": "条目的 ID。"
         }
       }
     },

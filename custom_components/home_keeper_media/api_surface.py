@@ -88,7 +88,6 @@ WEBSOCKET_COMMANDS: tuple[Call, ...] = (
 )
 
 
-
 @dataclass(frozen=True)
 class HttpCall:
     """A method of an HTTP address. Each one needs a login."""

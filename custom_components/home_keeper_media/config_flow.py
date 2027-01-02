@@ -1,12 +1,12 @@
 """The config flow of Home Keeper Media.
 
-The first step has nothing to fill in. The manifest sets ``single_config_entry``, so Home
-Assistant permits 1 config entry. The flow checks Home Keeper first, and stops with the
-reason when it is not ready.
+The first step has nothing to fill in. The manifest sets ``single_config_entry``, so
+Home Assistant permits 1 config entry. The flow checks Home Keeper first, and stops with
+the reason when it is not ready.
 
 The read access token of TMDB comes in through ``reconfigure``, and through ``reauth``
-after TMDB refuses it. Each step asks TMDB before it stores a token. A form never shows a
-token that is stored. Without a token, all but the title search works.
+after TMDB refuses it. Each step asks TMDB before it stores a token. A form never shows
+a token that is stored. Without a token, all but the title search works.
 """
 
 from __future__ import annotations

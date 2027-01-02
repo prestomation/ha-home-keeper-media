@@ -4,11 +4,46 @@
       "user": {
         "title": "Home Keeper Media",
         "description": "Ajoutez Home Keeper Media à votre maison."
+      },
+      "reconfigure": {
+        "title": "Recherche de titres",
+        "description": "La recherche de titres de films utilise TMDB avec votre propre jeton.",
+        "menu_options": {
+          "token": "Utiliser un autre jeton",
+          "remove_token": "Supprimer le jeton"
+        }
+      },
+      "token": {
+        "title": "Jeton de TMDB",
+        "description": "Home Keeper Media peut trouver des films par titre sur TMDB. Il faut le jeton d'accès en lecture à l'API de votre propre compte TMDB : {url}",
+        "data": {
+          "tmdb_token": "Jeton d'accès en lecture à l'API"
+        }
+      },
+      "remove_token": {
+        "title": "Supprimer le jeton",
+        "description": "Cela supprime le jeton, ainsi que les détails et les affiches venus de TMDB. Les titres, les années, les liens et tout ce que vous avez saisi ou modifié restent."
+      },
+      "reauth_confirm": {
+        "title": "TMDB refuse le jeton",
+        "description": "Saisissez un nouveau jeton d'accès en lecture à l'API de votre compte TMDB : {url}",
+        "data": {
+          "tmdb_token": "Jeton d'accès en lecture à l'API"
+        }
       }
+    },
+    "error": {
+      "use_read_token": "Ceci est la clé d'API. Utilisez le jeton d'accès en lecture à l'API, qui est plus long.",
+      "invalid_token": "Ceci n'est pas un jeton d'accès en lecture à l'API. Copiez-le à nouveau.",
+      "lookup_refused": "TMDB refuse ce jeton.",
+      "lookup_offline": "TMDB ne répond pas pour le moment. Réessayez plus tard.",
+      "lookup_busy": "TMDB reçoit trop de requêtes pour le moment. Réessayez dans quelques minutes."
     },
     "abort": {
       "home_keeper_missing": "Home Keeper Media a besoin de Home Keeper. Installez Home Keeper, redémarrez Home Assistant, puis ajoutez de nouveau Home Keeper Media. Étapes d'installation : {url}",
-      "home_keeper_not_set_up": "Ajoutez d'abord l'intégration Home Keeper."
+      "home_keeper_not_set_up": "Ajoutez d'abord l'intégration Home Keeper.",
+      "token_saved": "La recherche de titres est prête.",
+      "token_removed": "Le jeton est supprimé. Les détails de TMDB vont bientôt disparaître."
     }
   },
   "issues": {
@@ -190,6 +225,36 @@
     },
     "import_other_item": {
       "message": "L'enregistrement {id} appartient à un autre média."
+    },
+    "lookup_no_key": {
+      "message": "La recherche de titres a besoin d'un jeton de TMDB. Reconfigurez Home Keeper Media pour en ajouter un."
+    },
+    "lookup_refused": {
+      "message": "TMDB refuse le jeton. Reconfigurez Home Keeper Media pour en saisir un nouveau."
+    },
+    "lookup_offline": {
+      "message": "TMDB ne répond pas pour le moment. Réessayez plus tard."
+    },
+    "lookup_busy": {
+      "message": "TMDB reçoit trop de requêtes pour le moment. Réessayez dans quelques minutes."
+    },
+    "lookup_kind": {
+      "message": "Il n'y a pas de recherche de titres pour le type « {kind} »."
+    },
+    "lookup_not_found": {
+      "message": "{source} n'a aucune fiche avec l'ID {id}."
+    },
+    "lookup_no_barcode": {
+      "message": "{source} ne peut pas chercher un code-barres. Cherchez le titre."
+    },
+    "lookup_no_link": {
+      "message": "Le média n'a pas de lien. Sélectionnez d'abord une fiche."
+    },
+    "poster_unreadable": {
+      "message": "Home Keeper Media ne peut pas lire cette image. Utilisez un fichier JPEG, PNG ou WebP."
+    },
+    "poster_too_large": {
+      "message": "L'image est trop grande. Le maximum est de {mb} Mo."
     }
   },
   "services": {
@@ -418,6 +483,10 @@
         "copy": {
           "name": "Nouvel exemplaire",
           "description": "Les champs d'un exemplaire à ajouter avec le média, par exemple shelf_id et format."
+        },
+        "ref": {
+          "name": "Lien",
+          "description": "La source et l'ID d'une fiche, tirés de la réponse de la recherche de titres."
         }
       }
     },
@@ -826,6 +895,62 @@
         "wishlist_todo": {
           "name": "Liste des souhaits",
           "description": "La liste de tâches pour les médias à acheter. Seul un administrateur peut la définir."
+        }
+      }
+    },
+    "lookup": {
+      "name": "Chercher un titre",
+      "description": "Cherche un titre ou un code-barres dans une source telle que TMDB.",
+      "fields": {
+        "kind": {
+          "name": "Type",
+          "description": "Le type du média. Utilisez « other » pour la musique, les jeux et tout le reste."
+        },
+        "query": {
+          "name": "Titre à trouver",
+          "description": "Le titre ou une partie du titre."
+        },
+        "year": {
+          "name": "Année",
+          "description": "L'année de la première sortie."
+        },
+        "barcode": {
+          "name": "Code-barres",
+          "description": "Le code EAN ou UPC."
+        }
+      }
+    },
+    "refresh_item": {
+      "name": "Relire le média",
+      "description": "Lit à nouveau les détails d'un média lié. Les valeurs que vous avez modifiées restent.",
+      "fields": {
+        "item_id": {
+          "name": "Média",
+          "description": "L'ID du média."
+        },
+        "ref": {
+          "name": "Lien",
+          "description": "La source et l'ID d'une fiche, tirés de la réponse de la recherche de titres."
+        }
+      }
+    },
+    "unlink_item": {
+      "name": "Délier le média",
+      "description": "Supprime le lien et les détails venus avec lui. Le titre reste.",
+      "fields": {
+        "item_id": {
+          "name": "Média",
+          "description": "L'ID du média."
+        }
+      }
+    },
+    "remove_poster": {
+      "name": "Supprimer l'affiche",
+      "description": "Supprime l'affiche que le média montre.",
+      "fields": {
+        "item_id": {
+          "name": "Média",
+          "description": "L'ID du média."
         }
       }
     },

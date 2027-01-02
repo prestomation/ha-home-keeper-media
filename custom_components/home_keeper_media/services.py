@@ -100,7 +100,7 @@ FIELDS: dict[str, dict[Any, Any]] = {
     "set_status": _ids("item_id") | _PERSON | _fields(models.STATUS_FIELDS),
     "clear_status": _ids("item_id") | _PERSON,
     "set_person_settings": _PERSON | _fields(models.PERSON_FIELDS),
-    "lookup": _fields(["kind", "query", "year", "barcode"]),
+    "lookup": _ids("kind") | _fields(["query", "year", "barcode"]),
     "refresh_item": _ids("item_id") | {vol.Optional("ref"): _REF},
     "unlink_item": _ids("item_id"),
     "remove_poster": _ids("item_id"),
@@ -378,13 +378,13 @@ def todo_lists(hass: HomeAssistant) -> dict[str, str]:
 
 
 async def _lookup(req: Request) -> Record:
-    kind = req.data.get("kind")
+    kind = req.data["kind"]
     source, lookups = source_of(kind), req.media.lookups
     if code := barcode(req.data.get("barcode"), "barcode"):
         found = await lookups.async_search_barcode(kind, code)
     else:
         query = text(req.data.get("query"), "query", MAX_TITLE, required=True)
-        year = models.check_year(req.data.get("year"))
+        year = models.ITEM_FIELDS["year"](req.data.get("year"), "year")
         found = await lookups.async_search(kind, query, year)
 
     def row(result: Found) -> Record:

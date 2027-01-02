@@ -284,9 +284,7 @@ class Lookups:
             return
         self._next_clean = now + CLEAN
         if missing := await self._posters.async_clean():
-            await self._store.async_apply(
-                lambda s, _: content.lost_posters(s, missing)
-            )
+            await self._store.async_apply(lambda s, _: content.lost_posters(s, missing))
 
     async def _async_read_due(self, due: list[str]) -> None:
         """Read the next batch, and store it as 1 change."""

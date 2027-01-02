@@ -23,9 +23,12 @@ async def async_get_config_entry_diagnostics(
         "library": data.library.status,
         "lookup": {
             "status": data.lookups.status,
-            "links": sum(content.ref_of(i) is not None for i in state["items"].values()),
+            "links": sum(
+                content.ref_of(i) is not None for i in state["items"].values()
+            ),
             "with_content": sum(
-                bool(row["at"]) for row in state["local"].get(content.LOCAL, {}).values()
+                bool(row["at"])
+                for row in state["local"].get(content.LOCAL, {}).values()
             ),
         },
         "format": state["format"],
