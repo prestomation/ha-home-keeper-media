@@ -29,7 +29,7 @@ from functools import partial
 from typing import Any
 from weakref import WeakValueDictionary
 
-from homeassistant.config_entries import ConfigEntry
+from homeassistant.config_entries import ConfigEntry, ConfigEntryState
 from homeassistant.core import Context as HAContext
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
@@ -153,7 +153,8 @@ class Lookups:
             if err.key == "lookup_refused" and token == self._token:
                 self._refused = token
                 self._tell()
-                self._entry.async_start_reauth(self._hass)
+                if self._entry.state is ConfigEntryState.LOADED:
+                    self._entry.async_start_reauth(self._hass)
             raise
         if token == self._refused:
             self._refused = None

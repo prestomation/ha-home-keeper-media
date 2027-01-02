@@ -564,6 +564,22 @@ async def test_a_cancelled_call_leaves_no_half_item(
     assert await poster_files(hass) == []
 
 
+async def test_a_refusal_after_the_removal_asks_nobody(
+    hass, keyed, tmdb, call
+) -> None:
+    tmdb.hold = asyncio.Event()
+    tmdb.token = "x"
+    tmdb.answer = {"/3/": (401, b"")}
+    task = hass.async_create_task(call("lookup", kind="movie", query="x"))
+    await tmdb.waiting.wait()
+    await hass.config_entries.async_remove(keyed.entry_id)
+    tmdb.hold.set()
+    with pytest.raises(ServiceValidationError):
+        await task
+    await hass.async_block_till_done()
+    assert hass.config_entries.flow.async_progress() == []
+
+
 @pytest.mark.parametrize("how", ["async_unload", "async_remove"])
 async def test_an_unload_during_a_read_writes_nothing(
     hass, keyed, tmdb, call, store, how
