@@ -181,7 +181,6 @@ class LoanSync:
                     await self._async_link(loan_id, {"task_id": None})
                     return
                 data = await self._async_task_data(loan)
-                await self._async_link(loan_id, {"due": loan["due"]})
                 new = await _async_call(self._hass, "add_task", data, reply=True)
                 await self._async_link(
                     loan_id, deleted.link(new["task_id"], loan["due"])

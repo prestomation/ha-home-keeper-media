@@ -10,18 +10,19 @@ from custom_components.home_keeper_media.core.wishlist import Titles
 
 
 @pytest.mark.parametrize(
-    ("is_admin", "caller", "allowed"),
+    ("caller", "is_admin", "is_own", "allowed"),
     [
-        (False, "alex", True),
-        (False, "sam", False),
-        (False, None, False),
-        (True, "sam", True),
-        (True, None, True),
+        ("user", False, True, True),
+        ("user", True, False, True),
+        ("user", False, False, False),
+        ("automation", False, False, True),
+        # Such as Assist.
+        ("unknown", False, False, True),
     ],
 )
-def test_who_may_change_a_list(is_admin, caller, allowed):
-    person = {"caller": caller, "person_id": "alex"}
-    assert up_next.may_change(is_admin=is_admin, **person) is allowed
+def test_who_may_change_a_list(caller, is_admin, is_own, allowed):
+    may_change = up_next.may_change(caller, is_admin=is_admin, is_own=is_own)
+    assert may_change is allowed
 
 
 @pytest.mark.parametrize("title", ["Night Ferry", "night  FERRY!"])

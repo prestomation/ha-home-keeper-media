@@ -5,7 +5,7 @@ from __future__ import annotations
 from hypothesis import strategies as st
 from hypothesis.stateful import RuleBasedStateMachine, invariant, precondition, rule
 
-from custom_components.home_keeper_media.core.schedule import Schedule
+from custom_components.home_keeper_media.core.schedule import Schedule, Waiting
 
 DELAYS = st.sampled_from([0, 1, 1, 60])
 
@@ -98,3 +98,13 @@ def test_only_the_first_failure_is_a_warning():
     assert [schedule.fail(), schedule.fail()] == [True, False]
     schedule.work()
     assert [schedule.fail(), schedule.fail()] == [True, False]
+
+
+def test_each_thing_waits_for_its_own_time():
+    waiting = Waiting(600)
+    assert waiting.left(["a"], 100) == {"a": 600}
+    assert waiting.left(["a", "b"], 699) == {"a": 1, "b": 600}
+    assert waiting.left(iter(["a", "b"]), 700) == {"a": 0, "b": 599}
+    assert waiting.left(["b"], 9000) == {"b": 0}
+    # The time of a thing that was not so starts again.
+    assert waiting.left(["a"], 9000) == {"a": 600}

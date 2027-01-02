@@ -7,7 +7,7 @@ implements:
   - custom_components/home_keeper_media/todo.py
   - custom_components/home_keeper_media/core/up_next.py
 related: [store-and-services, wishlist]
-source_hash: 4a5c0d6a4dc3
+source_hash: f5881b359da6
 ---
 
 # Entities
@@ -52,12 +52,19 @@ the changed items. A deleted to-do item removes the status `want`, and the ratin
 private notes stay. An item that the person finished before gets the status `done` again. 1 call can
 delete many to-do items, and they are 1 change of the document.
 
-Each user can call the `todo` services on each list. So `todo.py` takes a change only from the
-person or from an admin. A call with no user is an automation, and it can change each list.
+Each user can call the `todo` services on each list. `up_next.may_change` has the rule for the 3
+callers:
 
-**Assist.** The sentences of Assist for to-do lists call the entity directly, and give no user. So
-`todo.py` refuses each change that comes from no service call. It keeps the context of a call for
-the task of that call, because 2 calls can run at the same time.
+| Caller | Can change |
+|---|---|
+| The service call of a user | Their own list, and an admin each list |
+| The service call of an automation, with no user | Each list |
+| Not known, because there is no service call, such as Assist | Each list |
+
+**Assist.** Its sentences for to-do lists call the entity directly, and give no user. So `todo.py`
+keeps the context only for the service call that runs now, and in the task of that call. 2 calls can
+run at the same time, and a read or a failed call leaves its context on the entity. Assist thus
+never gets the user of another call, and its events have no user.
 
 ## Trade-offs
 

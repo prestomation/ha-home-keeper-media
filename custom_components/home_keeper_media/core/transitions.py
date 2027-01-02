@@ -121,16 +121,25 @@ class Draft:
             kept = {key: row for key, row in rows.items() if key != record_id}
             self.section("local")[purpose] = kept
 
-    def reopen_task(self, loan_id: str) -> None:
-        """Keep the link of a loan that opens again, because its task can be open.
+    def follow_task(self, old: Record, loan: Record) -> None:
+        """Change the link to the task after a change of a loan, see ``loan_tasks.py``.
 
-        The link then has no date, see ``loan_tasks.py``. The user can have refused a
-        task only for the time before.
+        A loan that opens again can have an open task, and its link then has no date.
+        The user can have refused a task only for the time before. A loan that wants no
+        task now can have one without a link.
         """
-        link = self.state["local"].get("tasks", {}).get(loan_id)
-        self.drop_local("tasks", loan_id)
-        if link and link.get("task_id", "") is not None:
-            self.section("local")["tasks"] |= {loan_id: link | {"due": None}}
+        rows = self.state["local"].get("tasks", {})
+        link = new = rows.get(loan["id"])
+        if rules.is_open(loan) and not rules.is_open(old):
+            is_refused = link and link.get("task_id", "") is None
+            new = link | {"due": None} if link and not is_refused else None
+        elif rules.wants_task(old) and not rules.wants_task(loan) and link is None:
+            new = {"due": old["due"]}
+        if new != link:
+            self.drop_local("tasks", loan["id"])
+            if new:
+                rows = self.state["local"].get("tasks", {})
+                self.section("local")["tasks"] = rows | {loan["id"]: new}
 
     def leave_list(self, item_id: str) -> None:
         """Forget the to-do item of an item, and remember to remove it from its list."""
@@ -475,12 +484,12 @@ def update_loan(state: State, loan_id: str, data: Record) -> Change:
     loan, changed = _merge(old, values)
     check_loan(loan)
     draft = Draft(state)
-    if rules.is_open(loan) and not rules.is_open(old):
-        if loan["copy_id"] is not None:
-            _check_free(state, get(state, "copies", loan["copy_id"]))
-        draft.reopen_task(loan_id)
+    opens = rules.is_open(loan) and not rules.is_open(old)
+    if opens and loan["copy_id"] is not None:
+        _check_free(state, get(state, "copies", loan["copy_id"]))
     if changed:
         draft.put("loans", loan)
+        draft.follow_task(old, loan)
         if rules.is_open(old) and not rules.is_open(loan):
             changed.remove("returned")
             draft.fire("loan_returned", **_loan_ids(loan))
@@ -501,6 +510,7 @@ def return_loan(
     check_loan(loan)
     draft = Draft(state)
     draft.put("loans", loan)
+    draft.follow_task(old, loan)
     draft.fire("loan_returned", **_loan_ids(loan))
     return draft.done(loan)
 

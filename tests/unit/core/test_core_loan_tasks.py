@@ -51,6 +51,10 @@ def linked(state, key="t1", due=DUE):
     return tr.remember(state, "tasks", "n7", link).state
 
 
+def no_link(state):
+    return tr.remember(state, "tasks", "n7", None).state
+
+
 def pending(state):
     return tr.remember(state, "tasks", "n7", {"due": DUE}).state
 
@@ -123,7 +127,10 @@ NEW_DUE = Step("due", "n7", "t1")
         (returned(linked(lent())), [task()], [Step("complete", "n7", "t1")]),
         (returned(linked(lent())), [task(done=True)], [Step("forget", "n7")]),
         (returned(linked(lent())), [], [Step("forget", "n7")]),
-        (returned(lent()), [task()], []),
+        # The task has no link yet, or the user opened it again after the end.
+        (returned(lent()), [task()], [Step("complete", "n7", "t1")]),
+        (returned(lent()), [], [Step("forget", "n7")]),
+        (no_link(returned(lent())), [task()], []),
         (small(context()), [task()], [Step("delete", "n7", "t1")]),
         # The loan can come back with a backup of the document of another entry.
         (small(context()), [task(entry="e0")], []),
@@ -257,8 +264,8 @@ def test_a_link_to_a_loan_that_is_gone():
     [
         (linked(lent()), "t1", True, True),
         (linked(lent()), "t2", False, True),
-        (lent(), "t1", False, True),
         # The add of a task is in progress.
+        (lent(), "t1", True, True),
         (tr.remember(lent(), "tasks", "n7", {"due": DUE}).state, "t1", True, True),
         (linked(lent(), None), "t1", False, True),
         (linked(lent(due=None)), "t1", False, False),
@@ -381,7 +388,6 @@ class LoanMachine(RuleBasedStateMachine):
                 if deleted.is_by_user(loan_tasks.link_of(planned, loan_id)):
                     yield from self.link(loan_id, {"task_id": None})
                     return
-                yield from self.link(loan_id, {"due": due})
                 new = yield from self.call(lambda: self.add_task(loan_id, due))
                 yield from self.link(loan_id, deleted.link(new, due))
             case _:
@@ -510,7 +516,7 @@ class LoanMachine(RuleBasedStateMachine):
             self.delete_task(key)
             self.touch(loan_id)
             loan = self.state["loans"].get(loan_id)
-            if loan and loan_tasks.wants_task(loan):
+            if loan and rules.wants_task(loan):
                 self.refused.add(loan_id)
             self.is_calm = False
 
@@ -542,7 +548,7 @@ class LoanMachine(RuleBasedStateMachine):
             if loan_id in self.in_doubt:
                 continue
             rows = self.open_tasks(loan_id)
-            if loan_id in self.refused or not loan_tasks.wants_task(loan):
+            if loan_id in self.refused or not rules.wants_task(loan):
                 assert rows == []
             else:
                 assert [row["due"][:10] for row in rows] == [loan["due"]]

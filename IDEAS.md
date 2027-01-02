@@ -14,7 +14,8 @@ docs in `docs/design/` describe what is built.
   frontend guardrails come with it. [DEVELOPING.md](docs/DEVELOPING.md#with-the-frontend) lists
   them.
 - **Movie lookup.** A search on TMDB with the token of the user.
-- **Camera scanner.** A photo of a cover gives the title. It comes from a separate change.
+- **Camera scanner.** A photo of a cover gives the title. It comes from a separate change. Its
+  class `CheckedStore` then replaces `_File` in `store.py`.
 
 ## Later kinds
 

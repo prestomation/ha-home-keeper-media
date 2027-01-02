@@ -1,6 +1,11 @@
-"""When the job of a link runs. ``runner.py`` has the clock, the timer and the lock."""
+"""When the job of a link runs, and how long it waits before it believes something.
+
+``runner.py`` has the timer and the lock. The caller gives each time in seconds.
+"""
 
 from __future__ import annotations
+
+from collections.abc import Iterable
 
 
 class Schedule:
@@ -44,3 +49,24 @@ class Schedule:
     def work(self) -> None:
         """The job worked."""
         self._failed = False
+
+
+class Waiting:
+    """How long some things are already so, such as a to-do item that is missing.
+
+    Another integration can load its data late, so 1 look is not enough.
+    """
+
+    def __init__(self, limit: float) -> None:
+        self._limit = limit
+        self._since: dict[str, float] = {}
+
+    def left(self, keys: Iterable[str], now: float) -> dict[str, float]:
+        """The seconds that each key still waits, 0 at the end.
+
+        *keys* has each thing that is so now. The time of another one starts again.
+        """
+        self._since = {key: self._since.get(key, now) for key in keys}
+        return {
+            key: max(since + self._limit - now, 0) for key, since in self._since.items()
+        }

@@ -187,56 +187,81 @@ async def test_only_the_person_and_an_admin_change_a_list(
     assert await wanted(hass) == ["Dusk"]
 
 
-async def assist(hass, intent_type: str, item: str) -> None:
+@pytest.fixture
+async def assist(hass, people):
     """Say a sentence of Assist about the list of Alex."""
-    name = hass.states.get(find(hass, "todo", "alex_up_next")).name
-    slots = {"item": {"value": item}, "name": {"value": name}}
-    with pytest.raises(intent.IntentError) as caught:
-        await intent.async_handle(hass, "test", intent_type, slots)
-    assert caught.value.__cause__.translation_key == "todo_not_allowed"
-
-
-async def test_assist_changes_no_list(hass, people, media, alex) -> None:
     assert await async_setup_component(hass, "homeassistant", {})
     assert await async_setup_component(hass, "intent", {})
     await hass.async_block_till_done()
-    await todo(hass, alex, "add_item", item="Night Ferry")
-    before = media.store.state
+
+    async def say(intent_type: str, item: str) -> None:
+        name = hass.states.get(find(hass, "todo", "alex_up_next")).name
+        slots = {"item": {"value": item}, "name": {"value": name}}
+        await intent.async_handle(hass, "test", intent_type, slots)
+
+    return say
+
+
+ADD, COMPLETE = "HassListAddItem", "HassListCompleteItem"
+
+
+async def test_assist_changes_a_list(hass, media, home, assist) -> None:
     # An older Home Assistant has fewer intents.
     known = {
         value for name, value in vars(todo_intent).items() if name.startswith("INTENT_")
     }
-    assert known >= {"HassListAddItem", "HassListCompleteItem"}
-    for intent_type in sorted(known):
-        item = "Dusk" if intent_type == "HassListAddItem" else "Night Ferry"
-        # The entity has no context, the one of a change, or the one of a read.
-        await assist(hass, intent_type, item)
+    assert known >= {ADD, COMPLETE}
+    for intent_type in sorted(known - {ADD}):
+        await assist(ADD, "Night Ferry")
         assert await wanted(hass) == ["Night Ferry"]
-        await assist(hass, intent_type, item)
-        await wanted(hass)
+        await assist(intent_type, "Night Ferry")
+        assert await wanted(hass) == []
+    row = media.store.state["statuses"]["alex"][home["item"]]
+    assert row["status"] == "done"
+
+
+@pytest.mark.parametrize("step", ["same", "next"])
+@pytest.mark.parametrize("before", ["read", "no such item", "not allowed", "changed"])
+async def test_assist_does_not_use_an_old_context(
+    hass, media, alex, sam, assist, before, step
+) -> None:
+    """Home Assistant keeps the context of each call on the entity."""
+    user, item = (alex if before == "changed" else sam), "Dawn"
+    if before == "read":
+        await todo(hass, sam, "get_items")
+    elif before == "changed":
+        await todo(hass, alex, "add_item", item=item)
+    else:
+        service = "remove_item" if before == "no such item" else "add_item"
+        with pytest.raises(HomeAssistantError):
+            await todo(hass, user, service, item=item)
+    names = ("home_keeper_media_item_added", "state_changed")
+    added, states = (async_capture_events(hass, name) for name in names)
+    if step == "next":
         await asyncio.sleep(0)
-        await hass.async_create_task(assist(hass, intent_type, item))
-    assert media.store.state is before
+    await assist(ADD, "Dusk")
+    await hass.async_block_till_done()
+    assert "Dusk" in await wanted(hass)
+    assert states
+    assert {event.context.user_id for event in (*added, *states)} == {None}
 
 
-async def test_an_automation_gives_no_rights_to_assist(hass, people, media, alex):
+async def test_assist_in_an_automation_of_a_change(hass, media, alex, assist) -> None:
     """An automation runs in a copy of the task that changed the list."""
-    assert await async_setup_component(hass, "homeassistant", {})
-    assert await async_setup_component(hass, "intent", {})
-    done = asyncio.Event()
 
     async def automation(_event) -> None:
-        done.set()
-        await assist(hass, todo_intent.INTENT_LIST_ADD_ITEM, "Dusk")
+        if len(events) == 1:
+            await assist(ADD, "Dusk")
 
+    events = async_capture_events(hass, "home_keeper_media_item_added")
     hass.bus.async_listen("home_keeper_media_item_added", automation)
     await todo(hass, alex, "add_item", item="Dawn")
-    await done.wait()
     await hass.async_block_till_done()
-    assert await wanted(hass) == ["Dawn"]
+    assert await wanted(hass) == ["Dawn", "Dusk"]
+    assert [event.context.user_id for event in events] == [alex.id, None]
 
 
-async def test_2_calls_at_the_same_time(hass, people, media, alex, sam) -> None:
+async def test_calls_at_the_same_time(hass, people, media, alex, sam, assist) -> None:
     """Each call keeps its own user while the titles load in a thread."""
     events = async_capture_events(hass, "home_keeper_media_item_added")
     update = Titles.update
@@ -250,16 +275,20 @@ async def test_2_calls_at_the_same_time(hass, people, media, alex, sam) -> None:
         results = await asyncio.gather(
             todo(hass, sam, "add_item", item="Dusk"),
             todo(hass, alex, "add_item", item="Dawn"),
-            todo(hass, sam, "add_item", item="Noon"),
+            assist(ADD, "Noon"),
+            todo(hass, sam, "add_item", item="Night"),
             return_exceptions=True,
         )
     assert [getattr(err, "translation_key", None) for err in results] == [
         "todo_not_allowed",
         None,
+        None,
         "todo_not_allowed",
     ]
-    assert await wanted(hass) == ["Dawn"]
-    assert [event.context.user_id for event in events] == [alex.id]
+    assert sorted(await wanted(hass)) == ["Dawn", "Noon"]
+    titles = {item["id"]: item["title"] for item in media.store.state["items"].values()}
+    users = {titles[event.data["id"]]: event.context.user_id for event in events}
+    assert users == {"Dawn": alex.id, "Noon": None}
 
 
 async def test_a_new_text_changes_nothing(hass, people, media, alex) -> None:

@@ -5,7 +5,7 @@ implements:
   - custom_components/home_keeper_media/core/loan_tasks.py
   - custom_components/home_keeper_media/loan_sync.py
 related: [store-and-services, architecture]
-source_hash: d6f0b23a2128
+source_hash: a4b8a2982f54
 ---
 
 # Loan tasks
@@ -39,8 +39,9 @@ task and the due date that both had last. It has 3 more forms:
 
 - `{"task_id": null}` says that the user deleted the task. The event `home_keeper_task_deleted` of
   the linked task writes it.
-- `{"due": "…"}` is there before a new task, until Home Keeper gives its id. So a stop during that
-  call loses no task.
+- `{"due": "…"}` says that the loan wanted a task until it ended or lost its due date, and that no
+  id of a task came. Home Keeper can still have that task, such as after a stop during the call
+  that adds it. So the next pass looks for it.
 - A link with `"due": null` says that the loan opened again. Its task can still be open, such as
   when Home Keeper was off at the end of the loan. If the task is done, the loan gets a new one.
 
@@ -69,6 +70,8 @@ each call in small steps, and the user, an error or a stop can come between them
 
 A step that fails leaves the other steps as they are. The next pass comes 60 seconds later, with 1
 warning in the log until all steps work.
+
+A change of a loan is 1 write of the document, and the new link is another one.
 
 A step causes an event of Home Keeper, and that event causes 1 more pass. The plan is then empty, so
 the loop ends.

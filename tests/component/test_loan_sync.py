@@ -531,3 +531,30 @@ async def test_a_home_keeper_that_hangs(hass, media, home, call) -> None:
     async_fire_time_changed(hass, when)
     await hass.async_block_till_done(wait_background_tasks=True)
     assert len(tasks(hass)) == 1
+
+
+async def test_the_number_of_writes_of_a_loan(hass, media, home, call) -> None:
+    """1 write for the change of the user, and 1 for the link."""
+    writes, save = [], Store.async_save
+
+    async def count(self, data) -> None:
+        writes.append(data)
+        await save(self, data)
+
+    with patch.object(Store, "async_save", count):
+        data = {"party": "Robin", "due": "2030-05-01"}
+        loan = (await call("lend_copy", copy_id=home["copy"], **data))["loan"]
+        await settle(hass)
+        assert len(writes) == 2
+        await call("update_loan", loan_id=loan["id"], due="2030-06-01")
+        await settle(hass)
+        assert len(writes) == 4
+        await call("return_loan", loan_id=loan["id"])
+        await settle(hass)
+        assert len(writes) == 6
+        # An equal value is no change.
+        await call("update_loan", loan_id=loan["id"], party="Robin")
+        await settle(hass)
+    assert len(writes) == 6
+    (task,) = tasks(hass).values()
+    assert task["last_completed"]

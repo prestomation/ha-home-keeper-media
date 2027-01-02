@@ -83,6 +83,11 @@ def is_open(loan: Record) -> bool:
     return loan["returned"] is None
 
 
+def wants_task(loan: Record) -> bool:
+    """Whether the loan has a task in Home Keeper now."""
+    return is_open(loan) and loan["due"] is not None
+
+
 def is_overdue(loan: Record, today: str) -> bool:
     """Whether the loan is open and its due date is before *today*."""
     return is_open(loan) and loan["due"] is not None and loan["due"] < today

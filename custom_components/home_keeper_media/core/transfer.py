@@ -422,8 +422,8 @@ class _Import:
             new |= {"copy_id": None, "person_id": person}
         else:
             self.lent_copy(data, new, old)
-        if old and rules.is_open(new) and not rules.is_open(old):
-            self.draft.reopen_task(row.key)
+        if old:
+            self.draft.follow_task(old, new)
         self.store(row, new)
 
     def lent_copy(self, row: Record, new: Record, old: Record | None) -> None:
