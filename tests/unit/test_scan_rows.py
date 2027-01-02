@@ -313,6 +313,20 @@ def test_an_event_for_each_scan_that_the_ai_ended(state):
     assert scan_rows.keep(state, q.Queue()).state == state
 
 
+def test_a_confirm_uses_the_scan_that_the_user_saw(state, ctx):
+    two = (*scanned().readings, *scanned({"title": "Ronin"}).readings)
+    row = scanned(readings=two)
+    queue = q.show(q.Queue(rows=(row,)), "s1", 1, 2)
+    data = {"seen": scan_rows.seen(row, None)}
+    change = scan_rows.confirm_and_keep(state, queue, row, data, ctx, 3)
+    assert change.record["title"] == "Heat"
+    # A second tap adds no second item.
+    request = q.Request(id="r", started=1, reader=AI)
+    done = scanned(state=q.DONE, request=request, item_id="n5")
+    with pytest.raises(q.QueueError, match="scan_already_added"):
+        scan_rows.confirm_and_keep(state, q.Queue(rows=(done,)), done, {}, ctx, 3)
+
+
 def test_read_again_with_no_text(state, ctx):
     change = add(state, ctx, scanned(texts={}))
     ids = [change.record["id"], "n5"]
@@ -346,6 +360,9 @@ READING = st.fixed_dictionaries(
 )
 
 
+#: When the AI ends its request: during the save of a confirm, while that save waits for
+#: another one, or also with its own save before it.
+WHEN = st.sampled_from(["during", "waits", "saved"])
 LATE = {"title": "Heat", "kind": "movie", "certainty": 0.9}
 
 
@@ -356,7 +373,14 @@ class PhotosModel(RuleBasedStateMachine):
     def start(self) -> None:
         self.ctx = context()
         self.state = small(self.ctx)
-        self.queue = q.Queue()
+        self._queue = q.Queue()
+        self.due: dict[str, tuple[str | None, str]] = {}
+        """The item and the state of each event that the next save must fire."""
+        self.told: list[tuple[str, tuple[str | None, str]]] = []
+        """The events since the last check."""
+        self.late = False
+        """True if the save of an AI step waits, because the store is busy. An action of
+        the user always waits for its save."""
         self.now = 0.0
         self.ids = itertools.count(1)
         self.disk: set[str] = set()
@@ -366,6 +390,58 @@ class PhotosModel(RuleBasedStateMachine):
         """The photos of each item that must be there."""
         self.added: list[q.Row] = []
         """Each scan as the client sent it, to send it again."""
+
+    @property
+    def queue(self) -> q.Queue:
+        return self._queue
+
+    @queue.setter
+    def queue(self, queue: q.Queue) -> None:
+        """Use the new queue, and note which scans the AI does not have any more."""
+        now = {r.id: r for r in queue.rows}
+        for old in self._queue.rows:
+            row = now.get(old.id)
+            if row is None or self.busy(row):
+                self.due.pop(old.id, None)
+            if row is None and old.id in self.confirmed() and not self.busy(old):
+                # The proposal was deleted before its save, so nothing comes.
+                self.due[old.id] = (old.item_id, "failed")
+            if row and old.id in self.due:
+                # An event has the values at the save.
+                self.due[old.id] = (row.item_id, row.state)
+            if not self.busy(old) or (row and self.busy(row)):
+                continue
+            if row:
+                self.due[old.id] = (row.item_id, row.state)
+            elif old.state == q.DONE and old.item_id in self.state["items"]:
+                self.due[old.id] = (old.item_id, "failed")
+        self._queue = queue
+
+    def confirmed(self) -> set[str]:
+        """The scans in the document that wait for the AI after the confirm."""
+        row = self.state["local"].get(scan.LOCAL, {}).get(scan.QUEUE)
+        return {
+            r.id
+            for r in store.load(row).rows
+            if r.state == q.DONE and r.item_id in self.state["items"]
+        }
+
+    def busy(self, row: q.Row) -> bool:
+        return row.state == q.WAITING or row.request is not None
+
+    def tell(self, change: tr.Change) -> None:
+        self.state = change.state
+        for event in change.events:
+            if event.name == "scan_reading_finished":
+                data = event.data
+                self.told.append((data["id"], (data["item_id"], data["state"])))
+
+    def save(self) -> None:
+        """Save the queue. Each scan that the AI ended has exactly 1 event."""
+        self.late = False
+        self.tell(scan_rows.keep(self.state, self.queue))
+        assert sorted(self.told, key=str) == sorted(self.due.items(), key=str)
+        self.told, self.due = [], {}
 
     def new(self, name: str) -> str:
         return f"{name}{next(self.ids)}"
@@ -395,6 +471,7 @@ class PhotosModel(RuleBasedStateMachine):
         )
         self.added.append(row)
         self.queue = self.sent(row, "HEAT" if text else "")
+        self.save()
 
     def sent(self, row: q.Row, text: str) -> q.Queue:
         return q.scan(
@@ -436,8 +513,9 @@ class PhotosModel(RuleBasedStateMachine):
     @rule()
     def restart(self) -> None:
         """The document comes from the file, and nobody waits for the AI now."""
-        state = json.loads(json.dumps(scan_rows.keep(self.state, self.queue).state))
-        stored = store.load(state["local"].get(scan.LOCAL, {}).get(scan.QUEUE))
+        self.save()
+        self.state = json.loads(json.dumps(self.state))
+        stored = store.load(self.state["local"].get(scan.LOCAL, {}).get(scan.QUEUE))
         assert stored == self.queue
         self.queue = q.restart(stored, self.now)
         self.reading.clear()
@@ -450,10 +528,11 @@ class PhotosModel(RuleBasedStateMachine):
         self.disk.add(photo.file)
         self.queue = q.add_photo(self.queue, row.id, photo, "", AI, self.now, "u")[0]
 
-    @rule(fields=READING)
-    def answer(self, fields: dict[str, Any]) -> None:
+    @rule(fields=READING, late=st.booleans())
+    def answer(self, fields: dict[str, Any], late: bool = False) -> None:
         """The AI answers the open request, or else the next one."""
         self.now += 1
+        self.late = late
         if not self.reading:
             self.start_request()
         if self.reading:
@@ -466,12 +545,15 @@ class PhotosModel(RuleBasedStateMachine):
     def start_request(self) -> None:
         request = self.new("r")
         self.queue, row = q.start(self.queue, request, self.now)
+        # The runner saves the request before it sends the photos.
+        self.save()
         if row is not None:
             self.reading[request] = {p.file for p in row.photos}
 
     @precondition(lambda self: self.reading)
-    @rule()
-    def stop_request(self) -> None:
+    @rule(late=st.booleans())
+    def stop_request(self, late: bool) -> None:
+        self.late = late
         request = self.reading.popitem()[0]
         self.queue = q.fail(self.queue, request, "scan_stopped", self.now)
 
@@ -495,18 +577,29 @@ class PhotosModel(RuleBasedStateMachine):
         number=st.integers(0, 9),
         part=st.integers(0, 255),
         end=st.sampled_from(["", "answer", "error"]),
+        when=WHEN,
     )
-    def confirm(self, number: int, part: int, end: str) -> None:
+    def confirm(self, number: int, part: int, end: str, when: str = "during") -> None:
         """``part`` has 1 bit for each field that the user accepts. The AI can end its
-        request with ``end`` while the item is saved."""
+        request with ``end``."""
         row = self.pick(self.ready(), number)
         old = self.state["items"].get(row.item_id or "")
         shown = scan_rows.differences(row, old) if old else []
         fields = [d.field for i, d in enumerate(shown) if part >> i & 1]
         before = self.state
         data = {"seen": scan_rows.seen(row, old), "fields": fields}
-        change = scan_rows.confirm(self.state, row, data, self.ctx)
-        self.state, item = change.state, change.record
+        end = end if row.request else ""
+        if when != "during":
+            self.end_request(row, end)
+        if when == "saved":
+            self.tell(scan_rows.keep(self.state, self._queue))
+        change = scan_rows.confirm_and_keep(
+            self.state, self._queue, row, data, self.ctx, self.now
+        )
+        self.tell(change)
+        item = change.record
+        if when == "during":
+            self.end_request(row, end)
         assert rules.problems(self.state) == []
         if old:
             for section in ("copies", "loans", "statuses", "shelves"):
@@ -516,14 +609,14 @@ class PhotosModel(RuleBasedStateMachine):
             left = {d.field for d in scan_rows.differences(row, item)}
             assert not left & set(fields), "an accepted field did not change"
         self.kept[item["id"]] = {p.file for p in row.photos}
-        if row.request and end:
-            del self.reading[row.request.id]
-            if end == "answer":
-                self.queue = q.answer(self.queue, row.request.id, LATE, self.now)
-            else:
-                self.queue = q.fail(self.queue, row.request.id, "no", self.now)
-        self.queue = q.confirmed(
-            self.queue, row.id, item["id"], self.now, len(row.readings)
+        if end:
+            # For the user, the request ended after the tap.
+            self.due[row.id] = (item["id"], "ready" if end == "answer" else "failed")
+            if when == "saved":
+                # The item was not there yet, and the row had the title of the user.
+                self.due[row.id] = (row.item_id, "ready")
+        self._queue = q.confirmed(
+            self._queue, row.id, item["id"], self.now, len(row.readings)
         )
         left = [r for r in self.queue.rows if r.id == row.id]
         if row.request and end != "error":
@@ -533,6 +626,16 @@ class PhotosModel(RuleBasedStateMachine):
             ]
         else:
             assert left == []
+
+    def end_request(self, row: q.Row, end: str) -> None:
+        if not end:
+            return
+        assert row.request
+        del self.reading[row.request.id]
+        if end == "answer":
+            self._queue = q.answer(self._queue, row.request.id, LATE, self.now)
+        else:
+            self._queue = q.fail(self._queue, row.request.id, "no", self.now)
 
     @precondition(lambda self: self.kept)
     @rule(number=st.integers(0, 9))
@@ -549,6 +652,7 @@ class PhotosModel(RuleBasedStateMachine):
             now=self.now,
             new_id=lambda: self.new("s"),
         )
+        self.save()
         assert len(scans) + len(skipped) == 1
         assert bool(skipped) == (not self.kept[item_id] and not own)
         for row in self.queue.rows:
@@ -572,12 +676,28 @@ class PhotosModel(RuleBasedStateMachine):
                 (item_id,) = set(self.kept) - known
                 self.read_again(sorted(self.kept).index(item_id))
 
+    @rule(end=st.sampled_from(["", "answer", "error"]), when=WHEN)
+    def a_confirm_while_the_ai_reads(self, end: str, when: str) -> None:
+        """Each step in order, because random steps seldom come so far."""
+        self.scan(AI, False)
+        row_id = self.queue.rows[-1].id
+        while q.find(self.queue, row_id).request is None:
+            if self.reading:
+                self.answer(LATE)
+            else:
+                self.start_request()
+        self.queue = q.type_title(self.queue, row_id, "Mine", self.now)
+        self.save()
+        self.confirm([r.id for r in self.ready()].index(row_id), 255, end, when)
+
     @precondition(lambda self: self.kept)
     @rule(number=st.integers(0, 9))
     def delete_item(self, number: int) -> None:
         item_id = self.pick(sorted(self.kept), number)
         self.state = tr.delete_item(self.state, item_id).state
         del self.kept[item_id]
+        # Nobody waits for the answer of an item that is gone.
+        self.due = {k: due for k, due in self.due.items() if due[0] != item_id}
         for lost in scan_rows.lost_items(self.state, self.queue):
             assert lost == item_id
             self.queue = q.item_deleted(self.queue, lost)
@@ -588,6 +708,15 @@ class PhotosModel(RuleBasedStateMachine):
         self.queue = scan_rows.without_item_photos(self.queue)
         self.kept = {item_id: set() for item_id in self.kept}
         assert all(r.item_id is None or not r.photos for r in self.queue.rows)
+
+    @invariant()
+    def each_end_of_a_request_has_1_event(self) -> None:
+        if not hasattr(self, "kept"):
+            return
+        if self.late:
+            self.late = False
+        else:
+            self.save()
 
     @invariant()
     def the_photos_are_there(self) -> None:

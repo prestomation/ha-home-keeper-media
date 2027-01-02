@@ -514,22 +514,21 @@ class Scans:
         scan of an item that is there. Return the id of the item.
         """
         async with self._lock:
-            readings = 0
+            # Now, and not in the step: the save can wait, and the AI can answer then.
+            row = q.find(self._runner.queue, scan_id)
 
             def step(state: State, ctx: transitions.Context) -> Change:
-                nonlocal readings
-                row = q.find(self._runner.queue, scan_id)
-                readings = len(row.readings)
-                change = scan_rows.confirm(state, row, data, ctx)
-                item = change.record
-                after = q.confirm(self._runner.queue, scan_id, item["id"], _now())
-                return change.then(lambda s, _: scan_rows.keep(s, after)).then(
-                    lambda s, _: Change(s, item, ())
+                return scan_rows.confirm_and_keep(
+                    state, self._runner.queue, row, data, ctx, _now()
                 )
 
             def saved(change: Change) -> None:
                 self._runner.queue = q.confirmed(
-                    self._runner.queue, scan_id, change.record["id"], _now(), readings
+                    self._runner.queue,
+                    scan_id,
+                    change.record["id"],
+                    _now(),
+                    len(row.readings),
                 )
 
             change = await self._store.async_apply(step, context=context, saved=saved)

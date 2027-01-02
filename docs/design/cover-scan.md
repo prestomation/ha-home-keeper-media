@@ -22,7 +22,7 @@ implements:
   - custom_components/home_keeper_media/scan_kit/store.py
   - custom_components/home_keeper_media/scan_kit/view.py
 related: [store-and-services, core]
-source_hash: f12e3bfb8953
+source_hash: 60dc3f041b64
 ---
 
 # Scan of covers and spines
@@ -92,6 +92,8 @@ the user confirmed first has it too, when the AI ends with no answer.
 open scan, the photos that the user took for it stay. Its row has the
 differences, and a field in `by_hand` is not selected. `confirm_scan` changes only the named
 fields. An item that the user confirms while the AI still reads gets the answer as such a proposal.
+The save of the confirm can wait for another one. So `scan_rows.confirm_and_keep` uses the scan as
+it was at the tap, and an answer that came later is still a proposal.
 
 **Old screens.** Each row has `seen`, a mark of its values and of the values of the item. The id
 of a choice names its reading. `confirm_scan` fails with `scan_changed` if 1 of them is old.

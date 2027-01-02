@@ -8,6 +8,7 @@ from __future__ import annotations
 import hashlib
 import json
 from collections.abc import Callable, Collection, Iterable
+from dataclasses import replace
 
 from .core import rules, scan, transitions
 from .core.fields import MediaError
@@ -114,6 +115,27 @@ def confirm(state: State, row: q.Row, data: Record, ctx: Context) -> Change:
     return _use(state, row, data.get("fields") or (), ctx)
 
 
+def confirm_and_keep(
+    state: State, queue: q.Queue, row: q.Row, data: Record, ctx: Context, now: float
+) -> Change:
+    """Confirm a scan, and put the queue in the document, in 1 change.
+
+    The save can wait for other saves, and the AI can end its request in that time. So
+    ``row`` is the scan at the tap of the user, and ``queue`` is the newest queue. The
+    request then ended after the tap, and its event says so.
+    """
+    change = confirm(state, row, data, ctx)
+    item = change.record
+    # Raises an error if the scan was confirmed before.
+    tapped = q.confirm(q.Queue(rows=(row,)), row.id, item["id"], now).rows
+    after = q.confirmed(queue, row.id, item["id"], now, len(row.readings))
+    if any(r.id == row.id and _busy(r) for r in _stored(state).rows):
+        rows = (tapped[0] if tapped and r.id == row.id else r for r in queue.rows)
+        queue = replace(queue, rows=tuple(rows))
+    change = change.then(lambda s, _: keep(s, queue)).then(lambda s, _: keep(s, after))
+    return change.then(lambda s, _: Change(s, item, ()))
+
+
 def _newest_photos(
     item: Record | None, queue: q.Queue
 ) -> tuple[tuple[q.Photo, ...], dict[str, str]]:
@@ -187,6 +209,11 @@ def used_files(
     return q.used_files(queue).union(of_items, *sent)
 
 
+def _stored(state: State) -> q.Queue:
+    """The queue in the document."""
+    return store.load(state["local"].get(scan.LOCAL, {}).get(scan.QUEUE))
+
+
 def keep(state: State, queue: q.Queue) -> Change:
     """Put the queue in the document, with an event for each scan that the AI ended.
 
@@ -195,7 +222,7 @@ def keep(state: State, queue: q.Queue) -> Change:
 
     A home with no scan gets no row for the queue.
     """
-    old = store.load(state["local"].get(scan.LOCAL, {}).get(scan.QUEUE))
+    old = _stored(state)
     row = None if queue == q.Queue() else store.dump(queue)
     change = transitions.remember(state, scan.LOCAL, scan.QUEUE, row)
     draft = transitions.Draft(change.state)

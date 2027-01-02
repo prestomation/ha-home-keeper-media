@@ -641,6 +641,41 @@ async def test_the_ai_ends_during_the_save_of_a_confirm(
 
 
 @pytest.mark.allowed_log("did not read a scan", reason="the AI gives an error")
+@pytest.mark.parametrize("error", [None, HomeAssistantError("no")])
+async def test_the_ai_ends_while_a_confirm_waits_for_another_save(
+    hass, fake, call, scan, rows, finished, error
+) -> None:
+    fake.go.clear()
+    fake.error = error
+    await scan()
+    await idle(hass)
+    await call("update_scan", scan_id=A, titles=["HEAT"])
+    write, held, go_on = Store._async_write_data, asyncio.Event(), asyncio.Event()
+
+    async def hold(self, *args: Any) -> None:
+        held.set()
+        await go_on.wait()
+        await write(self, *args)
+
+    with patch.object(Store, "_async_write_data", hold):
+        other = hass.async_create_task(call("add_item", title="Other", kind="movie"))
+        await held.wait()
+        confirm = hass.async_create_task(call("confirm_scan", scan_id=A))
+        await asyncio.sleep(0.02)
+        fake.go.set()
+        await asyncio.sleep(0.02)
+        assert finished() == []
+        go_on.set()
+        await other
+        item = (await confirm)["item"]
+        await idle(hass)
+    assert finished() == [(item["id"], "failed" if error else "ready")]
+    assert [(r["item_id"], r["by"]) for r in await rows()] == (
+        [] if error else [(item["id"], "ai")]
+    )
+
+
+@pytest.mark.allowed_log("did not read a scan", reason="the AI gives an error")
 @pytest.mark.parametrize("end", ["error", "stop", "reload"])
 async def test_the_ai_ends_with_no_answer_after_a_confirm(
     hass, media_entry, fake, call, scan, finished, end
