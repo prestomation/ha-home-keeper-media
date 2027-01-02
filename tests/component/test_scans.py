@@ -483,6 +483,21 @@ async def test_a_new_photo_while_the_ai_has_the_old_one(
     assert photos(hass) == {"b"}
 
 
+async def test_2_changes_of_the_settings_keep_on_this_phone(
+    hass, fake, call, scan, rows
+) -> None:
+    for first in (True, False):
+        await call("set_scan_settings", scan_with="automatic", ai_entity_id=None)
+        changes = [{"scan_with": "phone"}, {"ai_entity_id": ENTITY}]
+        await asyncio.gather(
+            *(call("set_scan_settings", **c) for c in changes[:: 1 if first else -1])
+        )
+        assert (await call("list_scans"))["reader"]["ai"] is False
+    await scan()
+    await idle(hass)
+    assert fake.tasks == []
+
+
 async def test_on_this_phone_during_a_slow_save(hass, fake, call, scan, rows) -> None:
     write, slow = Store._async_write_data, asyncio.Event()
 
@@ -661,7 +676,7 @@ async def test_who_sees_a_photo(
     assert (await user.get(url)).status == 200
     assert (await nobody.get(url)).status == 401
     reply = await user.post(f"/api/{DOMAIN}/scan_photos/{B}.jpg?side=cover")
-    assert reply.status == 401
+    assert reply.status == 403
 
 
 async def test_the_photos_go_with_the_item(hass, fake, call, scan, rows) -> None:

@@ -8,7 +8,7 @@
     "custom_components/home_keeper_media/scan_kit/ai.py": "50319f9378d744843ae733e64e90dcb5345e1e4f8dd45429ea1c22d2db03c580",
     "custom_components/home_keeper_media/scan_kit/checked_store.py": "999264be53b0383e0adbcd2de4a3d8e48072b672dad3dd0722a3fd0a7c9e7b56",
     "custom_components/home_keeper_media/scan_kit/extract.py": "55daa2b0cd8be0370064a54764ba0bc960ca6d27829e04d45ccb4b53765e904a",
-    "custom_components/home_keeper_media/scan_kit/files.py": "df06a27faab771ab849bf82111209bab9784f88c7c23b0ad3c35ee4c17576653",
+    "custom_components/home_keeper_media/scan_kit/files.py": "0cefa31136624fda99d714119aa520f10650d34c5817d8e42d3b750058653fa8",
     "custom_components/home_keeper_media/scan_kit/photos.py": "b44bb83c83f4d7126feeed912ae62a0a2490097d6439ebeaf5496d8e25f68d26",
     "custom_components/home_keeper_media/scan_kit/proposal.py": "b504311a1af3dcf779a16696006aedf5bc8d03bbdb58fbeb8b518bf1f5576d36",
     "custom_components/home_keeper_media/scan_kit/queue.py": "ecca89c7183e5499624d97f49f90149e983429decff857f1a298b80cfe34768f",

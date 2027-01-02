@@ -94,8 +94,8 @@ class Scans:
         )
         #: The photos that the AI has now, by request.
         self._sent: dict[str, set[str]] = {}
-        #: The setting changes to On this phone, and its save is not done yet.
-        self._only_phone = False
+        #: The calls that change to On this phone, and that are not saved yet.
+        self._only_phone = 0
         self._item_files = scan.photo_files(media.state)
         self._used = self._used_files()
         self._reader = self.reader()
@@ -181,24 +181,26 @@ class Scans:
 
     async def async_set(self, changes: Record) -> Record:
         """Change the settings. With On this phone, nothing more goes to an AI."""
-        new = self.settings | changes
-        if new["scan_with"] not in readers.SETTINGS:
+        scan_with, picked = changes.get("scan_with"), changes.get("ai_entity_id")
+        if scan_with is not None and scan_with not in readers.SETTINGS:
             raise MediaError(
                 "invalid_choice",
                 field="scan_with",
                 options=", ".join(readers.SETTINGS),
             )
-        entity_id = new["ai_entity_id"] = new["ai_entity_id"] or None
-        picked = changes.get("ai_entity_id")
         if picked and not (
             picked.startswith(_AI_DOMAIN) and self._hass.states.get(picked)
         ):
-            raise MediaError("ai_entity_not_found", entity_id=entity_id)
+            raise MediaError("ai_entity_not_found", entity_id=picked)
         # A request can wait for its save now. It must not go out after this tap.
-        phone = self._only_phone = new["scan_with"] == readers.PHONE
+        to_phone = scan_with == readers.PHONE
+        self._only_phone += to_phone
         try:
             async with self._lock:
-                if phone:
+                # Another call can have changed the settings up to now.
+                new = self.settings | changes
+                new["ai_entity_id"] = new["ai_entity_id"] or None
+                if to_phone:
                     await self._runner.put(q.phone_only(self._runner.queue, _now()))
                 await self._store.async_apply(
                     lambda s, _: transitions.remember(
@@ -207,7 +209,7 @@ class Scans:
                     quiet=True,
                 )
         finally:
-            self._only_phone = False
+            self._only_phone -= to_phone
         self._reader_moved()
         return new
 
