@@ -142,7 +142,8 @@ of an item takes it off the wishlist, as with `add_copy`. To keep it there, put 
 the document.
 
 An export has the links of the items, but not their details from TMDB. After an import, a home with
-a token reads them again. `skipped` has the number of items without these details, of own posters
+a token reads them again. The field `lookup_marks` of an item says which details the user changed or
+emptied, so keep it as it is. `skipped` has the number of items without these details, of own posters
 and of private notes that the document lacks. The backup of Home Assistant has all of them.
 
 ### Errors

@@ -306,12 +306,7 @@ class Lookups:
             except MediaError as err:
                 batch.fail(err.key)
         if batch.readings or batch.failed:
-            try:
-                await self.async_use(batch.readings.values(), batch.step)
-            except MediaError as err:
-                # The user removed the token, or the entry closes.
-                _LOGGER.debug("The batch is not used: %s", err.key)
-                return
+            await self.async_use(batch.readings.values(), batch.step)
         self._pace.end(number, loop.time() + batch.pause())
         if self.ready:
             self._runner.async_request(self._pace.left(loop.time()))

@@ -4,13 +4,15 @@ summary: The title search on TMDB, what it fills in an item, the posters, and th
 implements:
   - custom_components/home_keeper_media/core/lookup.py
   - custom_components/home_keeper_media/core/tmdb.py
+  - custom_components/home_keeper_media/core/marks.py
   - custom_components/home_keeper_media/core/content.py
+  - custom_components/home_keeper_media/core/batch.py
   - custom_components/home_keeper_media/tmdb_client.py
   - custom_components/home_keeper_media/lookups.py
   - custom_components/home_keeper_media/posters.py
   - custom_components/home_keeper_media/poster_view.py
 related: [core, store-and-services, architecture]
-source_hash: 5dd8d3532877
+source_hash: a55bce372106
 ---
 
 # Movie lookup
@@ -45,14 +47,15 @@ services and `lookups.py` know only these 2, and the scan of a cover can use `se
 
 **Values and marks.** The content is in the normal fields of the item. `local.lookup` has a row for
 each linked item, with a short hash of each value that the lookup put in. A field with the same hash
-belongs to the lookup. Each other value belongs to the user. So no service needs to know about the
-lookup. `core/content.py` has all these rules:
+belongs to the lookup. Each other value belongs to the user. A change of a user puts an empty mark
+in the row, so the field belongs to the user also after the user empties it. `core/marks.py` and
+`core/content.py` have all these rules:
 
 | What happens | Result |
 |---|---|
 | A new item from a result | The values of the caller win, and the content fills the rest. |
-| A refresh | New values for the fields of the lookup, and for the fields that were always empty. |
-| A new link | As a refresh, and each empty field gets a value too. |
+| A refresh | New values for the fields of the lookup, and for the empty fields that no user changed. |
+| A new link | As a refresh, and all empty fields and a removed poster come too. |
 | `unlink_item` | The link, the content and its poster go. The title stays. |
 | The token is gone, or the content is too old | The content and its poster go. The title, the year and the link stay. |
 
@@ -74,9 +77,14 @@ later, Home Assistant asks for a new one, and the background reads stop.
 
 **Background.** `lookups.py` runs a pass after each change and each 6 hours. It removes what must go
 first. Then it reads at most 20 items, and the next 20 after 5 minutes. 1 batch is 1 write of the
-file. An item is due with no content, after 150 days, or in another language. A record that is not
-at TMDB is asked for again after 1 day. If an item changes during its read, that reading is not
-used.
+file. An item is due with no content, after 150 days, or in another language. If an item changes
+during its read, that reading is not used. The same is true if the token goes away.
+
+**Failures.** A record that TMDB does not have, or that gives a bad reply, does not stop the batch.
+It waits for 1 hour, and after each later failure for 4 times longer, up to 8 days. So there are
+some tries before its content is too old. The batch stops if TMDB gives no answer, is busy or
+refuses the token, and after 3 bad replies in a row. The next one starts after 15 minutes, or at
+once with a new token.
 
 **Posters.** The files are in `.storage/home_keeper_media_posters/`, so a backup has them. Each name
 is random. A poster of TMDB stays as it came. An own picture becomes a JPEG of at most 1200 pixels
@@ -89,8 +97,10 @@ posters stay in a folder with the same end. The posters of TMDB go, because noth
 
 **Export.** It has the link, the title and the year, and each value of the user. It has no other
 content of TMDB, because a file can be older than the terms permit. An import reads the content
-again through the link. It has no own posters either, because 1 JSON document cannot hold some
-hundred pictures. The backup of Home Assistant has them. `skipped` in the reply counts both.
+again through the link. The field `lookup_marks` says what belongs to the user. So an emptied field
+or a removed poster stays away in a new home too. An export has no own posters either, because 1
+JSON document cannot hold some hundred pictures. The backup of Home Assistant has them. `skipped` in
+the reply counts both.
 
 ## Terms of TMDB
 
@@ -111,8 +121,9 @@ hundred pictures. The backup of Home Assistant has them. `skipped` in the reply 
   The page was checked on 2027-01-01.
 
 **Rules in the core.** `lookup.Access` knows if the source takes the token. `tmdb.py` says what a
-status and a wait time mean. `content.py` decides what to read, what to remove, which value wins,
-when the next batch starts and which files nobody uses. The other modules only do what these say.
+status and a wait time mean. `marks.py` decides which value belongs to whom. `content.py` decides
+what to read, what to remove and which files nobody uses. `batch.py` decides what stops a batch and
+when the next one starts. The other modules only do what these say.
 `tests/unit/core/test_core_lookup_model.py` uses the token, the items and the files in a random
 order, and it checks these rules after each step.
 
@@ -133,6 +144,7 @@ order, and it checks these rules after each step.
 
 - The source name `tmdb`, the ids `<number>` and `collection-<number>`, and their place in `refs`.
 - The section `local.lookup`, the field `poster` of an item, and the names of the files and folder.
+- The field `lookup_marks` of an item in an export.
 - The key `tmdb_token` in the data of the config entry.
 - The address `/api/home_keeper_media/posters/`, and the fields of the 4 new services.
 - The event `home_keeper_media_lookup_data_removed`, and the error keys.

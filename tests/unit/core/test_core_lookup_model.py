@@ -287,6 +287,13 @@ class ContentMachine(RuleBasedStateMachine):
             # A later link fills each field that is empty.
             del self.typed[key, field]
 
+    @rule(link=RECORDS, field=st.sampled_from(FIELDS[1:]))
+    def type_and_empty_before_the_first_read(self, link, field):
+        """The field had no value, so only the mark says that a user emptied it."""
+        self.add_by_hand(link)
+        for empty in (False, True):
+            self.type_a_value(len(self.state["items"]) - 1, field, empty)
+
     @precondition(lambda self: self.has_token)
     @rule(
         n=ITEMS,
@@ -328,6 +335,7 @@ class ContentMachine(RuleBasedStateMachine):
         if record:
             # A new link fills each empty field, also one that the user emptied.
             self.forget_the_emptied_fields(key)
+            assert self.poster(key) or not comes
         assert self.state["items"][key]["refs"] == {"tmdb": wanted}
 
     @rule(n=ITEMS)
@@ -517,9 +525,12 @@ class ContentMachine(RuleBasedStateMachine):
                 if (key, field) not in self.typed:
                     assert read(item, field) == want, field
 
-    @rule(days=st.sampled_from([1, 30]))
-    def a_bad_record_stops_no_other_one(self, days):
+    @rule(days=st.sampled_from([1, 30]), bad=RECORDS)
+    def a_bad_record_stops_no_other_one(self, days, bad):
         """After its pause at the latest, each good link has content."""
+        self.break_a_record(bad, "bad reply")
+        for link in (bad, *{"1", "2"} - {bad}):
+            self.add_by_hand(link)
         self.has_token = True
         self.now += timedelta(days=days)
         self.work_until_nothing_is_due()
