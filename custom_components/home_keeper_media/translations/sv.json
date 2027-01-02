@@ -921,7 +921,7 @@
       }
     },
     "refresh_item": {
-      "name": "Läs om medium",
+      "name": "Läs in medium på nytt",
       "description": "Läs detaljerna för ett länkat medium igen. Värden som du har ändrat finns kvar.",
       "fields": {
         "item_id": {
