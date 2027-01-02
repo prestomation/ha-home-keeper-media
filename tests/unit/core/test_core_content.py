@@ -689,6 +689,7 @@ def test_a_value_that_the_user_typed_and_emptied_stays_empty():
         state = tr.update_item(state, "n1", {"description": value}, context()).state
     state = tr.update_item(state, "n1", {"movie": {"cast": ["X"]}}, context()).state
     state = tr.update_item(state, "n1", {"movie": {"cast": []}}, context()).state
+    assert row(state)["filled"]["movie.cast"] == ""
     state = checked(content.fill(state, "n1", reading(), context())).state
     got = item(state)
     assert (got["description"], got["kinds"]["movie"]["cast"]) == ("", [])
@@ -765,6 +766,7 @@ def test_an_import_over_an_item_that_is_here():
     state = transfer.plan_import(added().state, data, context()).state
     kept = row(state)
     assert (kept["poster"], "poster" in kept["filled"]) == (FILE, False)
+    assert {kept["filled"][n] for n in ("year", "description", "genres")} == {""}
     got = item(content.fill(state, "n1", reading(), context()).state)
     assert (got["description"], got["genres"], got["year"]) == ("", [], 1950)
     assert got["title"] == VALUES["title"]
@@ -816,12 +818,12 @@ def test_an_export_of_an_item_with_no_link_has_no_marks():
 
 
 def test_a_poster_that_does_not_come_leaves_the_one_of_the_same_record():
-    kept = row(added().state)
+    kept, found = row(added().state), Content(VALUES)
     for ref, file in ((REF, FILE), (OTHER, "")):
-        got = content.reading(ref, Content(VALUES), "en", kept, None)
-        assert (got.poster, got.poster_due) == (file, True)
-        got = content.reading(ref, Content(VALUES), "en", kept, FILE_2)
-        assert (got.poster, got.poster_due) == (FILE_2, False)
+        got = content.reading(ref, found, "en", kept, None)
+        assert got == content.Reading(ref, found, "en", file, poster_due=True)
+        got = content.reading(ref, found, "en", kept, FILE_2)
+        assert got == content.Reading(ref, found, "en", FILE_2, poster_due=False)
 
 
 def test_who_gets_a_poster():
