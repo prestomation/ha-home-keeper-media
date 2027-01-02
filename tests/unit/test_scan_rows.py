@@ -300,10 +300,14 @@ def test_an_event_for_each_scan_that_the_ai_ended(state):
         for item_id in (None, "n5"):
             ready = {"id": "s1", "item_id": item_id, "state": "ready"}
             assert told([before], [row("s1", item_id=item_id)]) == [ready]
-        assert told([before], []) == []
+        # A scan that the user deleted has no event, but a confirmed one always has it.
+        ended = {"id": "s1", "item_id": "n5", "state": "failed"}
+        assert told([before], []) == ([ended] if before is done else [])
         assert told([before], [replace(before, changed=9)]) == []
         # The user reads it on the phone, and the AI still works.
         assert told([before], [row("s1", request=request)]) == []
+    # Its item is gone too, so nobody waits for the answer.
+    assert told([replace(done, item_id="gone")], []) == []
     assert told([row("s1")], [row("s1", changed=9)]) == []
     assert told([], [row("s1")]) == []
     assert scan_rows.keep(state, q.Queue()).state == state

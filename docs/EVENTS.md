@@ -50,7 +50,8 @@ An event has ids only. Use `home_keeper_media.get_item` to read the item.
   `copy_id` is null.
 - `shared` is true while Home Keeper Library owns the places.
 - `items` is the number of items that had photos.
-- `state` is `ready` or `failed`. `item_id` is the item that was read again, or null for a new scan.
+- `state` is `ready` or `failed`. `item_id` is the item of the scan, or null if the user did not
+  confirm a new scan yet.
 - `created` and `updated` have the number of records for each section, such as `{"items": 12}`.
   `problems` is the number of problems. An import fires this 1 event and no event for each record.
 

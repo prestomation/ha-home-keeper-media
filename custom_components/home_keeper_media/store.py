@@ -107,9 +107,16 @@ class MediaStore:
         return await async_keep(self._hass, self._file.path)
 
     async def async_apply(
-        self, step: Step, *, context: HAContext | None = None, quiet: bool = False
+        self,
+        step: Step,
+        *,
+        context: HAContext | None = None,
+        quiet: bool = False,
+        saved: Callable[[Change], None] | None = None,
     ) -> Change:
         """Do 1 change. Raise ``MediaError`` if the core refuses it.
+
+        *saved* runs after the save and before the next change.
 
         *quiet* is for a change of ``local`` that no listener can use, such as a step
         of a scan. It sends no ``SIGNAL_CHANGED``.
@@ -118,6 +125,8 @@ class MediaStore:
         async def run() -> Change:
             change = step(self.state, _context())
             await self._async_commit(change, context, quiet=quiet)
+            if saved is not None:
+                saved(change)
             return change
 
         return await self._async_alone(run)

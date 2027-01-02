@@ -190,6 +190,9 @@ def used_files(
 def keep(state: State, queue: q.Queue) -> Change:
     """Put the queue in the document, with an event for each scan that the AI ended.
 
+    The user can confirm a scan while the AI still reads it. If the AI then gives no
+    answer, the scan leaves the queue, and its event has the state ``failed``.
+
     A home with no scan gets no row for the queue.
     """
     old = store.load(state["local"].get(scan.LOCAL, {}).get(scan.QUEUE))
@@ -201,6 +204,12 @@ def keep(state: State, queue: q.Queue) -> Change:
         if r.id in busy and not _busy(r):
             draft.fire(
                 "scan_reading_finished", id=r.id, item_id=r.item_id, state=r.state
+            )
+    there = {r.id for r in queue.rows}
+    for r in old.rows:
+        if r.state == q.DONE and r.id not in there and r.item_id in state["items"]:
+            draft.fire(
+                "scan_reading_finished", id=r.id, item_id=r.item_id, state=q.FAILED
             )
     return change.then(lambda _, record: draft.done(record))
 

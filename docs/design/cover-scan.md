@@ -22,7 +22,7 @@ implements:
   - custom_components/home_keeper_media/scan_kit/store.py
   - custom_components/home_keeper_media/scan_kit/view.py
 related: [store-and-services, core]
-source_hash: a2be7b045910
+source_hash: f12e3bfb8953
 ---
 
 # Scan of covers and spines
@@ -85,7 +85,8 @@ when, how sure, and the fields that the user typed (`by_hand`). `transitions.upd
 those.
 
 **The event.** `scan_rows.keep` puts the queue in the document. If a scan waited for the AI in the
-old document and does not wait now, the change has the event `scan_reading_finished`.
+old document and does not wait now, the change has the event `scan_reading_finished`. A scan that
+the user confirmed first has it too, when the AI ends with no answer.
 
 **Read again.** `read_again` makes 1 scan for each item, with the stored photos. If the item has an
 open scan, the photos that the user took for it stay. Its row has the

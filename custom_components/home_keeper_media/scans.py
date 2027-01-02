@@ -527,22 +527,35 @@ class Scans:
                     lambda s, _: Change(s, item, ())
                 )
 
-            item = (await self._store.async_apply(step, context=context)).record
-            # The item is saved. If this fails, the next change saves the queue.
-            with suppress(HomeAssistantError, MediaError):
-                await self._runner.put(
-                    q.confirmed(
-                        self._runner.queue, scan_id, item["id"], _now(), readings
-                    )
+            def saved(change: Change) -> None:
+                self._runner.queue = q.confirmed(
+                    self._runner.queue, scan_id, change.record["id"], _now(), readings
                 )
-            await self._async_tidy()
-        return str(item["id"])
+
+            change = await self._store.async_apply(step, context=context, saved=saved)
+            await self._async_put_saved()
+        return str(change.record["id"])
+
+    async def _async_put_saved(self) -> None:
+        """Go on with a queue that was saved with an item.
+
+        The ``saved`` step of the store changed the queue in memory, so a save for the
+        AI that waited for the store does not write the old one. An answer of the AI can
+        be in it too. If this save fails, the next change saves the queue.
+        """
+        with suppress(HomeAssistantError, MediaError):
+            await self._runner.put(self._runner.queue)
+        await self._async_tidy()
 
     @_whole
     async def async_delete_photos(self, context: HAContext | None) -> int:
         """Delete the photos of all items. The items and the open scans stay."""
         async with self._lock:
             bare = scan_rows.without_item_photos
+
+            def saved(_: Change) -> None:
+                self._runner.queue = bare(self._runner.queue)
+
             # 1 save, as for a confirmed scan.
             change = await self._store.async_apply(
                 lambda s, _: scan.delete_photos(s).then(
@@ -551,10 +564,9 @@ class Scans:
                     )
                 ),
                 context=context,
+                saved=saved,
             )
-            with suppress(HomeAssistantError, MediaError):
-                await self._runner.put(bare(self._runner.queue))
-            await self._async_tidy()
+            await self._async_put_saved()
         return int(change.record["items"])
 
     # ── The photos ───────────────────────────────────────────────────────────

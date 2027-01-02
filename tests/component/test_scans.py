@@ -10,6 +10,7 @@ import re
 import shutil
 import time
 from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import timedelta
 from pathlib import Path
 from typing import Any
@@ -594,26 +595,72 @@ async def test_confirm_only_what_the_screen_showed(
     assert item["title"] == "Ronin"
 
 
-async def test_an_answer_during_the_save_of_a_confirm(
-    hass, fake, call, scan, rows
+@contextmanager
+def ai_ends_during_the_save(fake: FakeAI) -> Iterator[None]:
+    """The AI answers while the first save writes, so its own save must wait."""
+    write = Store._async_write_data
+
+    async def answer_first(self, *args: Any) -> None:
+        if not fake.go.is_set():
+            fake.go.set()
+            await asyncio.sleep(0.02)
+        await write(self, *args)
+
+    with patch.object(Store, "_async_write_data", answer_first):
+        yield
+
+
+@pytest.fixture
+def finished(hass) -> Any:
+    """The item and the state of each event of an ended request."""
+    found = async_capture_events(hass, f"{DOMAIN}_scan_reading_finished")
+    return lambda: [(e.data["item_id"], e.data["state"]) for e in found]
+
+
+@pytest.mark.allowed_log("did not read a scan", reason="the AI gives an error")
+@pytest.mark.parametrize("error", [None, HomeAssistantError("no")])
+async def test_the_ai_ends_during_the_save_of_a_confirm(
+    hass, media_entry, fake, call, scan, rows, finished, error
+) -> None:
+    fake.go.clear()
+    fake.error = error
+    await scan()
+    await idle(hass)
+    await call("update_scan", scan_id=A, titles=["HEAT"])
+    with ai_ends_during_the_save(fake):
+        item = (await call("confirm_scan", scan_id=A))["item"]
+        await idle(hass)
+    assert finished() == [(item["id"], "failed" if error else "ready")]
+    await hass.config_entries.async_reload(media_entry.entry_id)
+    found = await rows()
+    assert [(r["item_id"], r["by"]) for r in found] == (
+        [] if error else [(item["id"], "ai")]
+    )
+    for row in found:
+        assert {d["field"] for d in row["differences"]} == {"creator", "year"}
+
+
+@pytest.mark.allowed_log("did not read a scan", reason="the AI gives an error")
+@pytest.mark.parametrize("end", ["error", "stop", "reload"])
+async def test_the_ai_ends_with_no_answer_after_a_confirm(
+    hass, media_entry, fake, call, scan, finished, end
 ) -> None:
     fake.go.clear()
     await scan()
     await idle(hass)
-    await call("update_scan", scan_id=A, titles=["HEAT"])
-    write = Store._async_write_data
-
-    async def answer_first(self, *args: Any) -> None:
+    await call("update_scan", scan_id=A, title="Heat")
+    item = (await call("confirm_scan", scan_id=A))["item"]
+    assert finished() == []
+    if end == "error":
+        fake.error = HomeAssistantError("no")
         fake.go.set()
-        await asyncio.sleep(0.02)
-        await write(self, *args)
-
-    with patch.object(Store, "_async_write_data", answer_first):
-        item = (await call("confirm_scan", scan_id=A))["item"]
+    elif end == "stop":
+        await call("stop_scan", scan_id=A)
+    else:
+        await hass.config_entries.async_reload(media_entry.entry_id)
     await idle(hass)
-    (row,) = await rows()
-    assert (row["item_id"], row["by"]) == (item["id"], "ai")
-    assert {d["field"] for d in row["differences"]} == {"creator", "year"}
+    assert finished() == [(item["id"], "failed")]
+    assert (await call("list_scans"))["background"] == []
 
 
 # ── Read again ───────────────────────────────────────────────────────────────
@@ -686,6 +733,19 @@ async def test_a_title_typed_in_a_proposal_is_marked(
     now = await call("confirm_scan", scan_id=row["id"], fields=["title", "year"])
     assert (now["item"]["title"], now["item"]["year"]) == ("My Heat", 1995)
     assert now["item"]["read"]["by_hand"] == ["title"]
+
+
+async def test_an_answer_while_the_photos_go(hass, fake, call, scan, finished) -> None:
+    await scan(on_phone=True)
+    item = (await call("confirm_scan", scan_id=A))["item"]
+    fake.go.clear()
+    await scan(B)
+    await idle(hass)
+    await call("read_again", item_ids=[item["id"]])
+    with ai_ends_during_the_save(fake):
+        await call("delete_scan_photos")
+        await idle(hass)
+    assert finished() == [(item["id"], "failed"), (None, "ready")]
 
 
 async def test_read_again_while_the_photos_go(hass, fake, call, scan, rows) -> None:
