@@ -1,7 +1,9 @@
 """The export and the import of the document.
 
 The export is a dict of lists. It leaves out ``local`` and ``shelf_owner``, because
-only 1 installation can use them, and the photos, because their files come apart.
+only 1 installation can use them, and the photos and the posters, because their files
+come apart. It has the link of an item to a source, and not the content that came from
+there: the source lets nobody keep that for long, and a file can become old.
 
 The export has the fields that this version knows.
 
@@ -32,7 +34,7 @@ from collections.abc import Callable, Collection
 from dataclasses import dataclass, field
 from typing import Any
 
-from . import rules
+from . import content, rules
 from .fields import (
     MAX_SHORT,
     MediaError,
@@ -86,11 +88,13 @@ def build_export(state: State) -> Record:
     out: Record = {"format": FORMAT}
     for section in RECORD_SECTIONS:
         out[section] = [dict(row) for row in state[section].values()]
-    out["items"] = [
-        {name: item[name] for name in _ITEM_KEYS}
-        | {kind: dict(item["kinds"][kind]) for kind in KINDS if kind in item["kinds"]}
-        for item in state["items"].values()
-    ]
+    out["items"] = []
+    for key, item in state["items"].items():
+        row = {name: item[name] for name in _ITEM_KEYS} | {
+            kind: dict(item["kinds"][kind]) for kind in KINDS if kind in item["kinds"]
+        }
+        content.leave_out(item, content.row_of(state, key), row)
+        out["items"].append(row)
     out["statuses"] = [
         {"person_id": person, "item_id": item_id, **row}
         for person, rows in state["statuses"].items()

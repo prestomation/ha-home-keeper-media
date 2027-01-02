@@ -15,7 +15,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
-from . import rules, transfer
+from . import content, rules, transfer
 from .fields import barcode, fold
 from .models import (
     COPY_FIELDS,
@@ -39,6 +39,8 @@ ADMIN_PERSON_FIELDS = ("wishlist_todo",)
 SHARED_PERSON_FIELDS = ("yearly_goal",)
 #: ``photos`` has file names, which no reply can use yet.
 _NOT_IN_A_REPLY = ("kinds", "photos")
+#: The address of a poster, with the name of its file after it.
+POSTERS_URL = "/api/home_keeper_media/posters/"
 
 
 def _without(record: Record, names: tuple[str, ...]) -> Record:
@@ -121,11 +123,18 @@ class View:
     def item(self, item: Record) -> Record:
         """An item with its copies and the status of each person.
 
-        ``bought`` of a wishlist entry is True after the to-do item is done.
+        ``bought`` of a wishlist entry is True after the to-do item is done. ``ref`` is
+        the link to a source. ``poster`` is the address of the picture, which needs a
+        login, and ``poster_source`` is ``own`` or the name of the source.
         """
         kind = item["kind"]
         sections = {kind: blank_kind(kind)} | item["kinds"]
         out: Record = _copy(_without(item, _NOT_IN_A_REPLY) | sections)
+        ref = content.ref_of(item)
+        poster = content.poster_of(self._state, item)
+        out["ref"] = {"source": ref.source, "id": ref.id} if ref else None
+        out["poster"] = POSTERS_URL + poster[0] if poster else None
+        out["poster_source"] = poster[1] if poster else None
         if out["wishlist"]:
             row = self._state["local"].get("todo", {}).get(item["id"]) or {}
             out["wishlist"]["bought"] = bool(row.get("bought"))
@@ -265,15 +274,26 @@ class View:
             ),
         }
 
-    def export(self) -> tuple[Record, int]:
-        """The data for a file, and how many private notes of other people it lacks."""
+    def export(self) -> tuple[Record, dict[str, int]]:
+        """The data for a file, and the number of things that it lacks.
+
+        These are the private notes of other people, the items with content of a source,
+        and the own posters.
+        """
         data = transfer.build_export(self._state)
-        left_out = 0
+        notes = 0
         for index, row in enumerate(data["statuses"]):
             shown = self.status(row["person_id"], row)
-            left_out += bool(row["private_notes"]) and "private_notes" not in shown
+            notes += bool(row["private_notes"]) and "private_notes" not in shown
             data["statuses"][index] = shown
-        return _copy(data), left_out
+        rows = self._state["local"].get(content.LOCAL, {}).values()
+        return _copy(data), {
+            "private_notes": notes,
+            "lookup_content": sum(bool(row["at"]) for row in rows),
+            "own_posters": sum(
+                bool(i["poster"]) for i in self._state["items"].values()
+            ),
+        }
 
 
 def _search_text(item: Record) -> str:

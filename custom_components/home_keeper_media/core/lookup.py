@@ -1,8 +1,15 @@
 """The data that a title search and a cover scan give, and the interface of a search.
 
-A lookup provider knows 1 kind. This version has no provider: the search for movies
-comes with the tab. A scan turns what it reads into a :class:`RecognizedItem`, and
-the user confirms it before :func:`~.transitions.add_item` stores it.
+A :class:`Source` is a service outside the home that has the details of 1 kind of item,
+such as TMDB for movies. ``SOURCES`` names the sources of this version. A later kind
+adds 1 source here and 1 provider on top, and the services stay the same.
+
+A :class:`LookupProvider` reads 1 source. It searches for a title and gives the
+:class:`Content` of 1 record. ``content.py`` puts that content in an item.
+
+A scan turns what it reads into a :class:`RecognizedItem`, and the user confirms it
+before :func:`~.transitions.add_item` stores it. A scan can look for its title with
+``search`` of the provider of its kind.
 """
 
 from __future__ import annotations
@@ -10,7 +17,15 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any, Protocol
 
-from .fields import MAX_NAME, MAX_SHORT, MAX_TITLE, MediaError, barcode, text
+from .fields import (
+    MAX_NAME,
+    MAX_SHORT,
+    MAX_TITLE,
+    MediaError,
+    barcode,
+    choice,
+    text,
+)
 from .models import (
     FORMATS,
     ITEM_FIELDS,
@@ -18,32 +33,144 @@ from .models import (
     KIND_OTHER,
     KINDS,
     Record,
+    check_kind,
 )
 
 
 @dataclass(frozen=True)
+class Source:
+    """A service outside the home that has the details of 1 kind of item.
+
+    ``fields`` are the fields of an item that its content fills. A field of a kind has
+    the name of the kind in front, such as ``movie.runtime``. The content is read again
+    after ``renew_days``, and it goes away after ``keep_days``. ``notice`` is the text
+    that the terms of the source require, word for word. It is never translated.
+    """
+
+    name: str
+    label: str
+    kind: str
+    fields: tuple[str, ...]
+    renew_days: int
+    keep_days: int
+    url: str
+    notice: str
+
+
+#: TMDB lets an application keep its content for 6 months at most.
+TMDB = Source(
+    name="tmdb",
+    label="TMDB",
+    kind=KIND_MOVIE,
+    fields=(
+        "title",
+        "year",
+        "description",
+        "genres",
+        "movie.original_title",
+        "movie.runtime",
+        "movie.directors",
+        "movie.cast",
+    ),
+    renew_days=150,
+    keep_days=175,
+    url="https://www.themoviedb.org",
+    notice=(
+        "This product uses TMDB and the TMDB APIs but is not endorsed, certified, or "
+        "otherwise approved by TMDB."
+    ),
+)
+SOURCES: dict[str, Source] = {source.name: source for source in (TMDB,)}
+
+
+def source_of(kind: Any) -> Source:
+    """The source for a kind, or an error for a kind with no search."""
+    check_kind(kind)
+    for source in SOURCES.values():
+        if source.kind == kind:
+            return source
+    raise MediaError("lookup_kind", kind=kind)
+
+
+@dataclass(frozen=True)
+class Ref:
+    """A record at a source."""
+
+    source: str
+    id: str
+
+
+def check_ref(data: Any) -> Ref:
+    """A :class:`Ref` from ``{"source": ..., "id": ...}``."""
+    if not isinstance(data, dict):
+        raise MediaError("invalid_field", field="ref")
+    return Ref(
+        choice(data.get("source"), "ref.source", tuple(SOURCES)),
+        text(data.get("id"), "ref.id", MAX_SHORT, required=True),
+    )
+
+
+def check_ref_kind(ref: Ref, kind: Any) -> None:
+    """Refuse an item of a kind that the source does not have."""
+    if SOURCES[ref.source].kind != kind:
+        raise MediaError("lookup_kind", kind=kind)
+
+
+@dataclass(frozen=True)
 class Found:
-    """1 result of a title search. ``ref`` names the record at the provider."""
+    """1 result of a title search. ``ref`` is the id of the record at the source.
+
+    ``poster`` is the name of the picture at the source. ``box_set`` is True for a
+    record that has more than 1 movie.
+    """
 
     ref: str
     title: str
     year: int | None = None
     creators: tuple[str, ...] = ()
+    overview: str = ""
+    poster: str | None = None
+    box_set: bool = False
+
+
+@dataclass(frozen=True)
+class Content:
+    """The details of 1 record. ``values`` has the input for ``update_item``."""
+
+    values: Record
+    poster: str | None = None
 
 
 class LookupProvider(Protocol):
-    """A source of titles for 1 kind."""
+    """Reads 1 source. Each read raises ``MediaError`` if the source gives no answer.
 
-    kind: str
+    The keys are ``lookup_no_key``, ``lookup_refused``, ``lookup_busy`` and
+    ``lookup_offline``.
+    """
+
+    source: Source
+
+    @property
+    def language(self) -> str:
+        """The language that the source gets, in its own form."""
 
     async def search(self, title: str, year: int | None = None) -> list[Found]:
-        """The records with this title."""
+        """The records with this title, the best one first."""
 
-    async def fetch(self, ref: str) -> Record:
-        """The fields of a record, as input for ``add_item`` or ``update_item``.
+    async def search_barcode(self, code: str) -> list[Found]:
+        """The records with this barcode.
 
-        The input has ``refs``, which is ``{name of the source: ref}``.
+        A source with no barcodes raises ``lookup_no_barcode``.
         """
+
+    async def fetch(self, ref: str) -> Content | None:
+        """The details of a record, or None if the source does not have it."""
+
+    async def picture(self, name: str) -> bytes | None:
+        """The file of a poster, or None if the source does not have it."""
+
+    def picture_url(self, name: str) -> str:
+        """The address of a small form of a poster, for the list of results."""
 
 
 @dataclass(frozen=True)

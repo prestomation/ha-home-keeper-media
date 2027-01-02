@@ -106,10 +106,13 @@ class MediaStore:
         """Delete the file."""
         await self._file.async_remove()
 
-    async def async_keep(self) -> str | None:
-        """Give the file another name, and return its path. None if there is no file."""
+    async def async_keep(self, end: str) -> str | None:
+        """Put *end* after the name of the file, and return its path.
+
+        None if there is no file.
+        """
         path: str = self._file.path
-        kept = f"{path}.kept.{dt_util.utcnow():%Y%m%dT%H%M%S}"
+        kept = f"{path}{end}"
         try:
             await self._hass.async_add_executor_job(os.rename, path, kept)
         except FileNotFoundError:
@@ -117,12 +120,20 @@ class MediaStore:
         return kept
 
     async def async_apply(
-        self, step: Step, *, context: HAContext | None = None
+        self, step: Step, *, context: HAContext | None = None, in_executor: bool = False
     ) -> Change:
-        """Do 1 change. Raise ``MediaError`` if the core refuses it."""
+        """Do 1 change. Raise ``MediaError`` if the core refuses it.
+
+        *in_executor* is for a step that reads or changes each item.
+        """
 
         async def run() -> Change:
-            change = step(self.state, _context())
+            if in_executor:
+                change = await self._hass.async_add_executor_job(
+                    step, self.state, _context()
+                )
+            else:
+                change = step(self.state, _context())
             await self._async_commit(change, context)
             return change
 

@@ -20,7 +20,8 @@ from homeassistant.helpers.dispatcher import async_dispatcher_connect
 
 from . import people
 from .api_surface import SERVICES, Call
-from .const import DOMAIN, SIGNAL_BOOKS, SIGNAL_CHANGED
+from .const import DOMAIN, SIGNAL_BOOKS, SIGNAL_CHANGED, SIGNAL_LOOKUP
+from .core.lookup import SOURCES
 from .core.projections import View
 from .runtime import loaded
 from .services import FIELDS, async_run, people_rows, todo_lists
@@ -89,7 +90,7 @@ async def ws_get_state(
     connection: websocket_api.ActiveConnection,
     msg: dict[str, Any],
 ) -> None:
-    """Send the items, the loans, the places and the people."""
+    """Send the items, the loans, the places, the people and the title search."""
     try:
         media = loaded(hass)
     except HomeAssistantError as err:
@@ -107,6 +108,17 @@ async def ws_get_state(
     me = {"person_id": caller.person_id, "is_admin": caller.is_admin}
     reply |= {"people": people_rows(hass, view), "me": me}
     reply["places"]["status"] = media.library.status
+    reply["lookup"] = {
+        "ready": media.lookups.ready,
+        "attribution": {
+            source.name: {
+                "name": source.label,
+                "notice": source.notice,
+                "url": source.url,
+            }
+            for source in SOURCES.values()
+        },
+    }
     connection.send_result(msg["id"], reply)
 
 
@@ -117,7 +129,7 @@ def ws_subscribe(
     connection: websocket_api.ActiveConnection,
     msg: dict[str, Any],
 ) -> None:
-    """Tell the client to read again after a change of the document or of the books."""
+    """Tell the client to read again after a change of what ``get_state`` gives."""
 
     @callback
     def changed(_change: Any = None) -> None:
@@ -127,6 +139,7 @@ def ws_subscribe(
     stops = (
         async_dispatcher_connect(hass, SIGNAL_CHANGED, changed),
         async_dispatcher_connect(hass, SIGNAL_BOOKS, changed),
+        async_dispatcher_connect(hass, SIGNAL_LOOKUP, changed),
     )
 
     @callback

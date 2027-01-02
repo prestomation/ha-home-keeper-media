@@ -19,8 +19,10 @@ so the change back gives the same item. ``KINDS`` names the kinds of this versio
 later version adds a kind with 1 more entry.
 
 ``local`` has 1 map for each purpose: ``tasks`` by loan id, ``todo`` by item id,
-``todo_remove`` for the to-do items that must go, and ``lookup`` by item id for the
-content that a title search keeps for some time.
+``todo_remove`` for the to-do items that must go, and ``lookup`` by item id for what a
+lookup filled in the item (``content.py``).
+
+``poster`` of an item is the file of the picture that the user gave, or None.
 
 The ``status`` of a row can be None. The person then has only a rating, dates or notes.
 
@@ -232,6 +234,7 @@ def blank_item(now: str) -> Record:
         "refs": {},
         "kinds": {},
         "photos": [],
+        "poster": None,
         "wishlist": None,
         "created_at": now,
         "updated_at": now,
@@ -287,6 +290,20 @@ def blank_status(now: str) -> Record:
 def blank_person() -> Record:
     """The settings of a person who has set nothing."""
     return {"share_status": True, "wishlist_todo": None, "yearly_goal": None}
+
+
+def blank_lookup() -> Record:
+    """The values of a new row in ``local.lookup``, see ``content.py``."""
+    return {
+        "source": "",
+        "id": "",
+        "language": "",
+        "at": "",
+        "tried": "",
+        "filled": {},
+        "poster": "",
+        "poster_due": False,
+    }
 
 
 def check_item(data: Record) -> tuple[str | None, Record, dict[str, Record]]:

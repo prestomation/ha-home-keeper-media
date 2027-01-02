@@ -66,6 +66,11 @@ SERVICES: tuple[Call, ...] = (
     Call("set_status", admin_only=False),
     Call("clear_status", admin_only=False),
     Call("set_person_settings", admin_only=False),
+    # A lookup uses the token of the home, and it sends the title to the source.
+    Call("lookup", admin_only=True, only_reply=True),
+    Call("refresh_item", admin_only=True),
+    Call("unlink_item", admin_only=True),
+    Call("remove_poster", admin_only=True),
     Call("export_data", admin_only=True, only_reply=True),
     Call("import_data", admin_only=True),
     Call("list_items", admin_only=False, only_reply=True),
@@ -80,6 +85,22 @@ WEBSOCKET_COMMANDS: tuple[Call, ...] = (
     Call(f"{_DOMAIN}/get_state", admin_only=False),
     Call(f"{_DOMAIN}/subscribe", admin_only=False),
     Call(f"{_DOMAIN}/list_todo_entities", admin_only=True),
+)
+
+
+
+@dataclass(frozen=True)
+class HttpCall:
+    """A method of an HTTP address. Each one needs a login."""
+
+    method: str
+    path: str
+    admin_only: bool
+
+
+HTTP_CALLS: tuple[HttpCall, ...] = (
+    HttpCall("GET", f"/api/{_DOMAIN}/posters/{{name}}", admin_only=False),
+    HttpCall("POST", f"/api/{_DOMAIN}/posters/{{name}}", admin_only=True),
 )
 
 _ITEM = ("id", "kind")
@@ -113,6 +134,7 @@ _FIELDS: dict[str, tuple[str, ...]] = {
     "wishlist_updated": (*_PERSON, "changed"),
     "wishlist_removed": _PERSON,
     "person_settings_updated": ("person_id", "changed"),
+    "lookup_data_removed": ("items",),
     "data_imported": ("created", "updated", "problems"),
 }
 EVENTS: tuple[EventSpec, ...] = tuple(

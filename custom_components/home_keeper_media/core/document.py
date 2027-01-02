@@ -23,6 +23,7 @@ from .models import (
     blank_item,
     blank_kind,
     blank_loan,
+    blank_lookup,
     blank_person,
     blank_place,
     blank_status,
@@ -92,6 +93,14 @@ def _rows(rows: Any) -> Record:
     return {k: _fill("statuses", v, blank) for k, v in checked.items()}
 
 
+def _lookup(record: Any) -> Record:
+    """What a lookup filled in 1 item."""
+    row = _fill("local.lookup", record, blank_lookup())
+    if not all(isinstance(mark, str) for mark in row["filled"].values()):
+        raise _damaged("local.lookup.filled")
+    return row
+
+
 _READERS: dict[str, Callable[[Any], Record]] = {
     **{
         section: lambda record, name=section: _fill(name, record, blank_place(name))
@@ -128,6 +137,11 @@ def load(raw: Any) -> State:
         if not isinstance(state[name], dict):
             raise _damaged(name)
         state[name] = {key: _READERS[name](row) for key, row in state[name].items()}
+    if "lookup" in state["local"]:
+        rows = state["local"]["lookup"]
+        state["local"]["lookup"] = {
+            key: _lookup(row) for key, row in rows.items() if key in state["items"]
+        }
     if broken := problems(state):
         raise _damaged(broken[0])
     return state
