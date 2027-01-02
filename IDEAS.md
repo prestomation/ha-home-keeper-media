@@ -16,8 +16,7 @@ docs in `docs/design/` describe what is built.
 - **Movie lookup.** A search on TMDB with the token of the user.
 - **Scan screens.** The camera, the queue and the settings of the scanner in the tab. They come from
   Home Keeper Scanner too.
-- **Release of the scanner.** `scan_kit/` is from a version that has no tag yet. Take the first
-  release in, and add a weekly job that opens a PR for each new one.
+- **Releases of the scanner.** A weekly job that opens a PR for each new release.
 
 ## Later kinds
 
