@@ -82,11 +82,11 @@ npm run typecheck
     workflow.
 - **`docs-preview.yml`** runs on PRs that change `website/**`, `CHANGELOG.md`, or
   `docs/**`. It publishes a preview under `pr-preview/pr-<n>/` on the `gh-pages` branch
-  and posts a sticky comment with the URL. A second sticky comment links to each doc
-  page that the PR changed. `scripts/changed-pages.mjs` finds those pages with the same
+  and posts 1 sticky comment, with the URL and a link to each doc page that the PR
+  changed. `scripts/changed-pages.mjs` finds those pages with the same
   source-to-page map, `scripts/doc-map.mjs`, that `sync-docs.mjs` uses. The preview is
   deleted when the PR closes.
 
 Both workflows publish to the `gh-pages` branch. Thus **GitHub Pages must be set to
 "Deploy from a branch" → `gh-pages` / root** in the repository settings. The production
-deploy uses `clean-exclude: pr-preview/`, so it never deletes open previews.
+deploy excludes `pr-preview/` and `pr-preview-media/`, so it never deletes open previews.

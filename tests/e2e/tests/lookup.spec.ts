@@ -18,6 +18,8 @@ test.describe('title search', { tag: '@responsive' }, () => {
     await dialog.locator('[name="query"]').fill('orbit');
     await dialog.locator('[data-k="lookup"]').click();
     await expect(dialog.locator('.hkm-result')).toHaveCount(3);
+    const picture = dialog.locator('.hkm-result img').first();
+    await expect.poll(() => picture.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth)).toBeGreaterThan(0);
     await expect(dialog).toContainText('not endorsed, certified, or otherwise approved by TMDB');
     await dialog.locator('.hkm-result').filter({ hasText: 'Orbit Ten' }).getByRole('button').click();
     await dialog.locator('[data-k="d-submit"]').click();

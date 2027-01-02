@@ -92,6 +92,8 @@ jobs:
         with:
           branch: gh-pages
           folder: website/build
+          # A preview can push at the same time. Add to its commit, never replace it.
+          force: false
           clean: true
           clean-exclude: |
             pr-preview/

@@ -96,6 +96,7 @@ describe('renderComment', () => {
     const body = renderComment([], base);
     expect(body).toContain(COMMENT_MARKER);
     expect(body).toContain('No documentation pages changed');
+    expect(body).toContain('[Docs preview](https://prestomation.github.io/ha-home-keeper-media/pr-preview/pr-9/)');
   });
 });
 

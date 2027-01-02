@@ -3,7 +3,7 @@ name: Walkthrough video — PR preview
 # Capture the panel and card video walkthrough in CI as a *build artifact* (never
 # committed) and show it INLINE on the PR in a sticky comment. The gif/mp4 are
 # published to an orphan `gh-pages` branch under `pr-preview-media/pr-<n>/` (by
-# rossjrw/pr-preview-action) and embedded through a raw.githubusercontent.com URL,
+# JamesIves/github-pages-deploy-action) and embedded through a raw.githubusercontent.com URL,
 # the same mechanism the screenshot gate uses for committed PNGs. So the gif shows
 # inline WITHOUT GitHub Pages, and `main`'s history stays small. The preview is
 # published again on each push and removed when the PR closes.
@@ -148,17 +148,22 @@ jobs:
           name: walkthrough-media
           path: _walkthrough_out
 
+      # A deploy of an empty folder removes the files of this PR.
+      - name: Make an empty folder
+        if: github.event.action == 'closed'
+        run: mkdir _empty
+
       # Deploy on open/sync (when capture succeeded); remove on close. A separate
       # umbrella from the docs preview so the two don't fight over pr-<n>/.
       - name: Publish / remove preview
         if: github.event.action == 'closed' || needs.walkthrough.outputs.capture == 'success'
-        uses: rossjrw/pr-preview-action@873417d2df72380da1f3978378fb58560bcde976 # v1
+        uses: JamesIves/github-pages-deploy-action@fa24774553152dd7873cd16ebd8d959b010c5445 # v4
         with:
-          source-dir: ./_walkthrough_out
-          preview-branch: gh-pages
-          umbrella-dir: pr-preview-media
-          # We post our own comment with the embedded gif below.
-          comment: false
+          branch: gh-pages
+          folder: ${{ github.event.action == 'closed' && '_empty' || '_walkthrough_out' }}
+          target-folder: pr-preview-media/pr-${{ github.event.number }}
+          # Another deploy can push at the same time. Add to its commit, never replace it.
+          force: false
 
       - name: Sticky comment with the walkthrough
         # `!cancelled()` rather than `always()`: this job's concurrency group cancels

@@ -48,7 +48,9 @@ The docs site is in [website/](../website/README.md).
 ## Commit ids have 64 digits
 
 This repository uses the SHA-256 object format of git. A commit id has 64 hex digits. An action in
-a workflow is a commit of another repository, and its id has 40. The rules are in
+a workflow is a commit of another repository, and its id has 40. An action that reads a commit id of
+this repository can refuse 64 digits. Thus the previews use `JamesIves/github-pages-deploy-action`
+and not `rossjrw/pr-preview-action`, which accepts only 40. The rules are in
 [ci-and-ha-versions.md](../.amazonq/rules/ci-and-ha-versions.md#commit-ids).
 Git 2.29 or later is necessary.
 

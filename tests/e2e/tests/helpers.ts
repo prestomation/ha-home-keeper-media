@@ -29,6 +29,8 @@ function trackErrors(page: Page): string[] {
   const ours = (text: string): boolean => /home_keeper_media|home-keeper-media|media-(tab|card)/.test(text);
   page.on('pageerror', (err) => ours(`${err.stack}`) && errors.push(String(err.stack)));
   page.on('console', (msg: ConsoleMessage) => {
+    // The browser writes this line for each refused picture. The test reads the toast.
+    if (/\/posters\//.test(msg.location().url) && msg.text().includes('status of 400')) return;
     if (msg.type() === 'error' && ours(`${msg.text()} ${msg.location().url}`)) errors.push(msg.text());
   });
   return errors;
@@ -108,8 +110,16 @@ export async function setDisabled(domain: string, off: boolean): Promise<void> {
   await withWs('admin', (ws) => ws.call({ type: 'config_entries/disable', entry_id, disabled_by: off ? 'user' : null }));
 }
 
-/** Give the pictures of the fake TMDB for the addresses of the real one, which no test reads. */
+/**
+ * Show the pictures of the fake TMDB in the results. Home Assistant gives the address of the
+ * fake, which the browser cannot read. The page gets the address of the real one in its
+ * place, and the file comes from the fake. Call it before the page opens.
+ */
 export async function showTmdbPictures(page: Page): Promise<void> {
+  await page.routeWebSocket(/\/api\/websocket/, (socket) => {
+    const server = socket.connectToServer();
+    server.onMessage((message) => socket.send(typeof message === 'string' ? message.replaceAll('http://tmdb:8080', 'https://image.tmdb.org') : message));
+  });
   await page.route('https://image.tmdb.org/**', (route) => {
     const file = resolve(__dirname, '../../fake_tmdb/posters', basename(new URL(route.request().url()).pathname));
     return route.fulfill({ path: existsSync(file) ? file : resolve(file, '../plain.jpg') });

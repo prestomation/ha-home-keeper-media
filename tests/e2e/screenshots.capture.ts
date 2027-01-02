@@ -64,10 +64,12 @@ for (const phone of [false, true]) {
     await dialog.locator('[name="label"]').fill('Board game');
     await dialog.locator('[name="title"]').fill('Harbor Masters');
     await docShot(page, phone ? 'add-item-mobile' : 'add-item-desktop');
-    await dialog.locator('[name="kind"]').selectOption('movie');
+    await openTab(page, '/items');
+    await tab.locator('[data-k="add-item"]').click();
     await dialog.locator('[name="query"]').fill('orbit');
     await dialog.locator('[data-k="lookup"]').click();
     await expect(dialog.locator('.hkm-result')).toHaveCount(3);
+    await expect.poll(() => dialog.locator('.hkm-result img').evaluateAll((all) => (all as HTMLImageElement[]).filter((img) => img.complete && img.naturalWidth).length)).toBe(3);
     await docShot(page, phone ? 'lookup-mobile' : 'lookup-desktop');
     await openTab(page, `/items/${(await itemByTitle('Winter Bread')).id}`);
     await tab.locator('[data-k^="lend-"]').click();

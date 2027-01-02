@@ -79,11 +79,9 @@ export function pagesForChanges({changedFiles}) {
 // comment can be updated to reflect the current state (including "none").
 export function renderComment(pages, previewBaseUrl) {
   const base = (previewBaseUrl ?? '').replace(/\/+$/, '');
-  const lines = [COMMENT_MARKER, ''];
+  const lines = [COMMENT_MARKER, '', `### 📄 [Docs preview](${base}/)`, ''];
   if (pages.length) {
-    lines.push('### 📄 Documentation pages changed in this PR');
-    lines.push('');
-    lines.push('Preview the rendered pages you touched:');
+    lines.push('This PR changes these pages:');
     lines.push('');
     for (const p of pages) lines.push(`- [${p.title}](${base}${p.route})`);
   } else {
