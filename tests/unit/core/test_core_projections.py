@@ -268,10 +268,10 @@ def test_places(home):
 
 def test_export(home):
     data, left_out = view(home, "alex", admin=True).export()
-    assert left_out == 1
+    assert left_out == {"private_notes": 1, "lookup_content": 0, "own_posters": 0}
     notes = {row["person_id"]: row.get("private_notes") for row in data["statuses"]}
     assert notes == {"alex": SECRET + "alex", "sam": None}
-    assert view(home, admin=True).export()[1] == 2
+    assert view(home, admin=True).export()[1]["private_notes"] == 2
     # The import of this export keeps the notes that it lacks.
     plan = transfer.plan_import(home, data, context("i"))
     assert plan.state == home

@@ -170,6 +170,7 @@ def test_add_item(ctx):
             }
         },
         "photos": [],
+        "poster": None,
         "wishlist": None,
         "created_at": NOW,
         "updated_at": NOW,

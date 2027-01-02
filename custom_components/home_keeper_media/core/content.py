@@ -125,7 +125,8 @@ def ref_of(item: Record) -> Ref | None:
 def row_of(state: State, item_id: str) -> Record:
     """The row of an item, or a blank one."""
     rows = state["local"].get(LOCAL, {})
-    return blank_lookup() | rows.get(item_id, {})
+    row: Record = rows.get(item_id, {})
+    return blank_lookup() | row
 
 
 def poster_of(state: State, item: Record) -> tuple[str, str] | None:
@@ -145,7 +146,7 @@ def poster_files(state: State) -> set[str]:
 
 def takes_poster(state: State, item_id: str) -> bool:
     """Whether a renewal gets the poster too. The user can have removed it."""
-    return row_of(state, item_id)["filled"].get(POSTER) != ""
+    return bool(row_of(state, item_id)["filled"].get(POSTER) != "")
 
 
 def leave_out(item: Record, row: Record, out: Record) -> bool:
