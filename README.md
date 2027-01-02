@@ -4,30 +4,30 @@
 
 | Name                                                               |    Stmts |     Miss |   Branch |   BrPart |   Cover |   Missing |
 |------------------------------------------------------------------- | -------: | -------: | -------: | -------: | ------: | --------: |
-| custom\_components/home\_keeper\_media/\_\_init\_\_.py             |       84 |        0 |       12 |        0 |    100% |           |
+| custom\_components/home\_keeper\_media/\_\_init\_\_.py             |       85 |        0 |       12 |        0 |    100% |           |
 | custom\_components/home\_keeper\_media/api\_surface.py             |       20 |        0 |        0 |        0 |    100% |           |
 | custom\_components/home\_keeper\_media/config\_flow.py             |       13 |        0 |        4 |        0 |    100% |           |
 | custom\_components/home\_keeper\_media/const.py                    |       19 |        0 |        0 |        0 |    100% |           |
 | custom\_components/home\_keeper\_media/core/\_\_init\_\_.py        |        0 |        0 |        0 |        0 |    100% |           |
 | custom\_components/home\_keeper\_media/core/document.py            |       65 |        0 |       36 |        0 |    100% |           |
 | custom\_components/home\_keeper\_media/core/fields.py              |      128 |        0 |       56 |        0 |    100% |           |
-| custom\_components/home\_keeper\_media/core/loan\_tasks.py         |      129 |        0 |       60 |        0 |    100% |           |
+| custom\_components/home\_keeper\_media/core/loan\_tasks.py         |      127 |        0 |       60 |        0 |    100% |           |
 | custom\_components/home\_keeper\_media/core/lookup.py              |       58 |        0 |       10 |        0 |    100% |           |
 | custom\_components/home\_keeper\_media/core/models.py              |       79 |        0 |       14 |        0 |    100% |           |
 | custom\_components/home\_keeper\_media/core/places.py              |      121 |        0 |       44 |        0 |    100% |           |
 | custom\_components/home\_keeper\_media/core/projections.py         |      129 |        0 |       38 |        0 |    100% |           |
 | custom\_components/home\_keeper\_media/core/rules.py               |      127 |        0 |       50 |        0 |    100% |           |
 | custom\_components/home\_keeper\_media/core/scan.py                |       69 |        0 |       24 |        0 |    100% |           |
-| custom\_components/home\_keeper\_media/core/schedule.py            |       32 |        0 |        2 |        0 |    100% |           |
-| custom\_components/home\_keeper\_media/core/transfer.py            |      332 |        0 |      124 |        0 |    100% |           |
-| custom\_components/home\_keeper\_media/core/transitions.py         |      433 |        0 |      144 |        0 |    100% |           |
+| custom\_components/home\_keeper\_media/core/schedule.py            |       34 |        0 |        2 |        0 |    100% |           |
+| custom\_components/home\_keeper\_media/core/transfer.py            |      333 |        0 |      124 |        0 |    100% |           |
+| custom\_components/home\_keeper\_media/core/transitions.py         |      440 |        0 |      146 |        0 |    100% |           |
 | custom\_components/home\_keeper\_media/core/up\_next.py            |       24 |        2 |        6 |        1 |     90% |     26-27 |
-| custom\_components/home\_keeper\_media/core/wishlist.py            |      137 |        0 |       52 |        1 |     99% |245-\>exit |
+| custom\_components/home\_keeper\_media/core/wishlist.py            |      171 |        0 |       66 |        0 |    100% |           |
 | custom\_components/home\_keeper\_media/diagnostics.py              |        9 |        0 |        0 |        0 |    100% |           |
 | custom\_components/home\_keeper\_media/entity.py                   |       73 |        0 |       10 |        0 |    100% |           |
 | custom\_components/home\_keeper\_media/home\_keeper.py             |       64 |        0 |       18 |        0 |    100% |           |
 | custom\_components/home\_keeper\_media/library.py                  |      147 |        2 |       40 |        1 |     98% |  192, 236 |
-| custom\_components/home\_keeper\_media/loan\_sync.py               |      135 |        4 |       38 |        3 |     96% |107-\>exit, 114, 119-120, 150, 198-\>exit |
+| custom\_components/home\_keeper\_media/loan\_sync.py               |      152 |        3 |       40 |        3 |     97% |134-\>exit, 140, 175, 184, 227-\>exit |
 | custom\_components/home\_keeper\_media/media\_source.py            |       13 |        0 |        2 |        0 |    100% |           |
 | custom\_components/home\_keeper\_media/people.py                   |       25 |        0 |        2 |        0 |    100% |           |
 | custom\_components/home\_keeper\_media/runner.py                   |       60 |        1 |        6 |        0 |     98% |       100 |
@@ -56,8 +56,8 @@
 | custom\_components/home\_keeper\_media/texts.py                    |        8 |        0 |        0 |        0 |    100% |           |
 | custom\_components/home\_keeper\_media/todo.py                     |       75 |        0 |       10 |        0 |    100% |           |
 | custom\_components/home\_keeper\_media/websocket\_api.py           |       92 |        3 |        8 |        0 |     97% |   183-185 |
-| custom\_components/home\_keeper\_media/wishlist\_sync.py           |      134 |        6 |       24 |        1 |     96% |109-110, 166, 200-202 |
-| **TOTAL**                                                          | **4889** |  **126** | **1294** |   **57** | **97%** |           |
+| custom\_components/home\_keeper\_media/wishlist\_sync.py           |      160 |        5 |       36 |        2 |     96% |123-\>120, 181, 194, 228-230 |
+| **TOTAL**                                                          | **4975** |  **124** | **1324** |   **57** | **97%** |           |
 
 
 ## Setup coverage badge
