@@ -33,6 +33,10 @@ def with_link(state, row, key="n5"):
     return tr.remember(state, "todo", key, row).state
 
 
+def renamed(state, title="Dawn", key="n5"):
+    return tr.update_item(state, key, {"title": title}, context("z")).state
+
+
 def leaving(state, uid="u1", entity_id=A):
     row = {"entity_id": entity_id, "uid": uid}
     return tr.remember(state, "todo_remove", tr.todo_key(**row), row).state
@@ -42,7 +46,9 @@ def row(uid="u1", text="Night Ferry", status="needs_action"):
     return {"uid": uid, "summary": text, "status": status}
 
 
-NEW = link(uid=None)
+#: A link of an earlier version has no text.
+OLD = link(uid=None)
+NEW = OLD | {"text": "Night Ferry"}
 LATE = NEW | {"is_late": True}
 OPEN, DONE = row(), row(status="completed")
 
@@ -72,6 +78,23 @@ OPEN, DONE = row(), row(status="completed")
             [Step("again", "n5", A, text="Night Ferry", link=NEW)],
         ),
         (with_link(wished(), LATE), {A: [OPEN]}, [Step("link", "n5", A, link=link())]),
+        (with_link(wished(), OLD), {A: [OPEN]}, [Step("link", "n5", A, link=link())]),
+        (
+            with_link(wished(), OLD | {"is_late": True}),
+            {A: []},
+            [Step("again", "n5", A, text="Night Ferry", link=NEW)],
+        ),
+        # The item has another title now, but the list has the one of that day.
+        (
+            with_link(renamed(wished()), LATE),
+            {A: [row("u2", "Dawn"), OPEN]},
+            [Step("link", "n5", A, link=link())],
+        ),
+        (
+            with_link(renamed(wished()), LATE),
+            {A: [row("u2", "Dawn")]},
+            [Step("again", "n5", A, text="Night Ferry", link=NEW)],
+        ),
         # Bought.
         (
             with_link(wished(), link()),
@@ -162,6 +185,12 @@ def test_2_items_with_1_title_get_their_own_to_do_item():
     other = with_link(state, link("u2"), "n5")
     assert wishlist.plan(other, {A: [OPEN, row("u2")]}) == [
         Step("link", "m1", A, link=link("u1"))
+    ]
+    # The late link comes first by its id, but its to-do item can still be on its way.
+    late = with_link(with_link(state, LATE, "m1"), NEW, "n5")
+    assert [(s.do, s.key) for s in wishlist.plan(late, {A: [OPEN]})] == [
+        ("link", "n5"),
+        ("again", "m1"),
     ]
     # A to-do item with no uid cannot be a link.
     assert [s.do for s in wishlist.plan(wished(), {A: [OPEN | {"uid": None}]})] == [
@@ -475,7 +504,7 @@ class WishlistMachine(RuleBasedStateMachine):
         """Note the to-do items that stay, because nobody knows their id yet."""
         link = self.state["local"].get("todo", {}).get(item_id)
         if link and not link["uid"]:
-            text = wishlist.text_of(self.state["items"][item_id])
+            text = link["text"]
             known = {row["uid"] for row in self.links()}
             rows = [
                 *itertools.chain(*self.lists.values()),
@@ -502,6 +531,12 @@ class WishlistMachine(RuleBasedStateMachine):
     def change_wish(self, which, person, buy):
         self.wish(self.items[which], person, buy)
 
+    @rule(which=WHICH, title=st.sampled_from(["Night Ferry", "Dusk", "Dawn"]))
+    def rename(self, which, title):
+        item_id = self.items[which]
+        if item_id in self.state["items"]:
+            self.state = renamed(self.state, title, item_id)
+
     @rule(which=WHICH, how=st.sampled_from([tr.unwish, tr.delete_item]))
     def take_off(self, which, how):
         item_id = self.items[which]
@@ -523,14 +558,17 @@ class WishlistMachine(RuleBasedStateMachine):
     def change_to_do_item(self, entity_id, which, how):
         rows = [r for r in self.lists[entity_id] if r["status"] != "completed"]
         if which < len(rows) and self.mode[entity_id] == "on":
+            uid = rows[which]["uid"]
             if how == "done":
                 rows[which]["status"] = "completed"
             else:
                 self.lists[entity_id].remove(rows[which])
+            text, links = rows[which]["summary"], self.state["local"].get("todo", {})
             self.in_doubt |= {
                 key
                 for key, item in self.state["items"].items()
-                if item["title"] == rows[which]["summary"]
+                if text in (item["title"], links.get(key, {}).get("text"))
+                or links.get(key, {}).get("uid") == uid
             }
 
     @rule()
@@ -768,3 +806,17 @@ def test_a_second_slow_add_has_its_own_time():
     assert len(model.coming) == 2
     model.run_passes()
     assert len(model.coming) == 2
+
+
+def test_a_new_title_while_the_list_adds_the_item():
+    model = WishlistMachine()
+    model.start(title="Dusk")
+    model.take_off(how=tr.unwish, which=0)
+    model.settle()
+    model.change_list(entity_id=A, mode="slow")
+    model.change_wish(buy=True, person="alex", which=0)
+    model.run_passes()
+    model.rename(which=0, title="Dawn")
+    model.the_new_items_come()
+    model.settle()
+    assert [r["summary"] for r in model.lists[A]] == ["Night Ferry"]

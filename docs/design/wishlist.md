@@ -5,7 +5,7 @@ implements:
   - custom_components/home_keeper_media/core/wishlist.py
   - custom_components/home_keeper_media/wishlist_sync.py
 related: [store-and-services, entities]
-source_hash: d32e94af1a92
+source_hash: 99486d7d7f68
 ---
 
 # Wishlist and to-do lists
@@ -63,12 +63,18 @@ only if the to-do item is not there. Each try has its own 10 minutes. The passes
 a request during a call adds no second to-do item. With 2 items of the same title, a new to-do item
 goes to the link that surely has one before it goes to a late link.
 
+**A new title.** The item can get another title before its to-do item has an id. So the link has the
+`text` of the day of the add until the id is known, and each next try uses that text again. A link
+of version 0.1.0b4 or earlier has no `text`, and the title of now is used.
+
 **A list that is gone.** 2 minutes after the first miss, 1 repair issue names the lists that should
 have a to-do item and are not there. A list counts only for a thing that is not bought yet, and only
 if its person is in Home Assistant. The issue goes away with the next pass that finds the lists.
 
 A new link uses only an open to-do item, because a done one is from an earlier purchase. A step that
-fails leaves the other steps as they are, and the next pass comes 60 seconds later.
+fails leaves the other steps as they are, and the next pass comes 60 seconds later, with 1 warning
+in the log until all steps work. A new entity id of a list that the disk refuses is saved in that
+pass too.
 
 Our own list "Up next" cannot be the list of the wishlist, because each change would come back. A
 list of Home Keeper Library cannot be it either, because each new to-do item there is a book.
@@ -90,3 +96,4 @@ list of Home Keeper Library cannot be it either, because each new to-do item the
 ## One-way doors
 
 - `local.todo` and `local.todo_remove` in the document, and the setting `wishlist_todo` of a person.
+- `text` in a row of `local.todo`, only while `uid` is empty. Versions from 0.1.0b2 read such a row.

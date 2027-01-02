@@ -82,9 +82,9 @@ class LoopSteps:
     chance when other programs keep the machine busy. A step that only waits is a
     blocking call, which the ``blockbuster`` fixture finds.
 
-    The time of the garbage collection in a step does not count. A full collection walks
-    all objects of Home Assistant and of the tests, and it comes in any step. So its
-    time says nothing about that step.
+    The time of a full garbage collection in a step does not count. It walks all objects
+    of Home Assistant and of the tests, and it comes in any step. So its time says
+    nothing about that step. The other collections walk only new objects and count.
     """
 
     def __init__(self) -> None:
@@ -121,9 +121,9 @@ class LoopSteps:
         thread = threading.get_ident()
         collected = collection = 0.0
 
-        def note_collection(phase: str, _info: dict[str, int]) -> None:
+        def note_collection(phase: str, info: dict[str, int]) -> None:
             nonlocal collected, collection
-            if threading.get_ident() != thread:
+            if info["generation"] != 2 or threading.get_ident() != thread:
                 return
             if phase == "start":
                 collection = time.thread_time()

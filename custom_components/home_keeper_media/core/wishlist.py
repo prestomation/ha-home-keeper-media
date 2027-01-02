@@ -10,7 +10,8 @@ When an item leaves the wishlist, the same change moves its link to
 the to-do item is off the list.
 
 ``todo.add_item`` of Home Assistant gives no uid, so a new link has None until the next
-plan finds the to-do item by its text. A link without a uid never adds a second to-do
+plan finds the to-do item by its text. Until then, the link has the ``"text"`` too,
+because the title of the item can change. A link without a uid never adds a second to-do
 item, also if the list changed the text.
 
 A call that fails, needs too long or is cancelled can still add the to-do item. So the
@@ -188,7 +189,8 @@ def plan(state: State, lists: Lists) -> list[Step]:
             continue
         uid = link["uid"] if link else None
         if uid is None and key in state["items"]:
-            text = text_of(state["items"][key])
+            # A link of an earlier version has no text.
+            text = (link or {}).get("text") or text_of(state["items"][key])
             uid = _find_text(rows, text, entity_id, used)
             if uid:
                 used.add((entity_id, uid))
@@ -200,7 +202,7 @@ def plan(state: State, lists: Lists) -> list[Step]:
             if new != link:
                 steps.append(Step("link", key, entity_id, link=new))
         elif link is None or link.get("is_late"):
-            new = {"entity_id": entity_id, "uid": None, "bought": False}
+            new = {"entity_id": entity_id, "uid": None, "bought": False, "text": text}
             do = "again" if link else "add"
             steps.append(Step(do, key, entity_id, text=text, link=new))
         elif link["uid"]:

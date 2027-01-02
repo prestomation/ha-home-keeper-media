@@ -17,6 +17,7 @@ from hypothesis.stateful import RuleBasedStateMachine, rule
 from custom_components.home_keeper_media.core import loan_tasks, rules
 from custom_components.home_keeper_media.core import transitions as tr
 from custom_components.home_keeper_media.core.loan_tasks import Deleted, Step
+from custom_components.home_keeper_media.core.models import empty_state
 
 DUE = "2026-11-01"
 
@@ -240,7 +241,7 @@ def test_a_step_needs_the_loan_and_the_link_of_the_plan(change, due):
     assert loan_tasks.is_due(NEW_DUE, planned, now) is due
     for do in ("link", "take", "return", "forget"):
         step = Step(do, "n7", "t2", "2026-12-01")
-        result = loan_tasks.apply(step, planned, Deleted(), now, context("z"))
+        result = loan_tasks.apply(step, planned, now, context("z"))
         assert (result.state is now) is not due
 
 
@@ -256,7 +257,7 @@ def test_a_step_needs_the_loan_and_the_link_of_the_plan(change, due):
 def test_the_change_of_a_step(do, loan, link):
     state = linked(lent())
     step = Step(do, "n7", "t2", "2026-12-01")
-    new = loan_tasks.apply(step, state, Deleted(), state, context("z")).state
+    new = loan_tasks.apply(step, state, state, context("z")).state
     assert new["loans"]["n7"] == state["loans"]["n7"] | loan
     assert new["local"]["tasks"] == ({"n7": link} if link else {})
 
@@ -274,10 +275,7 @@ REFUSED = {"task_id": None}
 def is_refusal(state, event, deleted=None):
     deleted = deleted or Deleted()
     deleted.note(state, event, ENTRY)
-    is_noted = "n7" in deleted.refused
-    link = deleted.link("n7", "t5", DUE)
-    assert link == (REFUSED if is_noted else {"task_id": "t5", "due": DUE})
-    return is_noted
+    return "n7" in deleted.refused
 
 
 @pytest.mark.parametrize(
@@ -340,6 +338,9 @@ def test_a_refusal_in_memory_stays_until_the_loan_ends():
         deleted.refused = {"n7"}
         deleted.changed(state)
         assert refuse(state).state is state
+    # The document is the one of a new installation, and it gets its loans later.
+    deleted.refused = {"n7"}
+    assert refuse(small(context())).state == small(context())
 
 
 def test_a_refusal_stays_until_the_loan_ends():
@@ -382,6 +383,8 @@ class LoanMachine(RuleBasedStateMachine):
         self.is_off = False
         #: The deletions that Home Keeper still has to save before their event.
         self.events: list[dict] = []
+        #: The document from before the removal of the integration.
+        self.backup = None
         #: The loans that the user refused a task for, ended, or must see ended.
         self.refused: set[str] = set()
         self.ended: set[str] = set()
@@ -467,17 +470,17 @@ class LoanMachine(RuleBasedStateMachine):
             case "due":
                 row = {"due": due, "next_due": due}
                 yield from self.call(lambda: self.change_task(key, row))
-                yield from self.link(loan_id, deleted.link(loan_id, key, due))
+                yield from self.link(loan_id, {"task_id": key, "due": due})
             case "add":
                 yield
                 self.save()
                 if not loan_tasks.is_due(step, planned, self.state):
                     return
                 new = yield from self.call(lambda: self.add_task(loan_id, due))
-                yield from self.link(loan_id, deleted.link(loan_id, new, due))
+                yield from self.link(loan_id, {"task_id": new, "due": due})
             case _:
                 yield from self.store(
-                    lambda s: loan_tasks.apply(step, planned, deleted, s, self.ctx)
+                    lambda s: loan_tasks.apply(step, planned, s, self.ctx)
                 )
 
     def next_step(self, error=None):
@@ -533,6 +536,28 @@ class LoanMachine(RuleBasedStateMachine):
         self.refused -= {key for key in lost if not rules.is_refused(links.get(key))}
         self.events = []
         self.deleted = Deleted()
+
+    @rule()
+    def remove(self):
+        """Remove the integration with its tasks, and install it again."""
+        if not self.is_on or self.backup:
+            return
+        self.stop()
+        self.is_off = True
+        self.saves = False
+        self.events = []
+        self.deleted = Deleted()
+        self.tasks = {}
+        self.refused, self.must_end = set(), set()
+        self.backup, self.state = self.state, empty_state()
+
+    @rule()
+    def import_the_backup(self):
+        if self.backup and not self.is_off:
+            self.state = self.backup | {"local": {}}
+            self.deleted.changed(self.state)
+            self.backup = None
+            self.is_calm = False
 
     @rule()
     def a_save_ends(self):
@@ -840,3 +865,16 @@ def test_the_due_date_goes_before_the_refusal_is_saved():
     model.set_due(which=0, due=DUE)
     model.settle()
     assert len(model.tasks) == 1
+
+
+@pytest.mark.parametrize("steps", [0, 20])
+def test_a_removal_forgets_each_refusal(steps):
+    """The import comes before or after the first pass of the new installation."""
+    model = LoanMachine()
+    model.delete_open_task(which=0)
+    model.remove()
+    model.next_step()
+    model.go_on(steps=steps)
+    model.import_the_backup()
+    model.settle()
+    assert len(model.tasks) == 2

@@ -8,7 +8,7 @@ from unittest.mock import patch
 
 import pytest
 from conftest import settle
-from ha_harness import async_fire_time_changed
+from ha_harness import MockConfigEntry, async_fire_time_changed
 from homeassistant.core import HomeAssistant, SupportsResponse, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
@@ -340,6 +340,31 @@ async def test_remove_deletes_the_tasks(hass, media_entry, loan) -> None:
     assert await hass.config_entries.async_remove(media_entry.entry_id)
     await settle(hass)
     assert [task["name"] for task in tasks(hass).values()] == ["Water the plants"]
+
+
+@pytest.mark.parametrize("passes", [0, 1])
+async def test_a_removal_is_no_refusal(
+    hass, media_entry, loan, home, call, passes
+) -> None:
+    """The loans get their tasks after a new installation and an import."""
+    copy_id = await second_copy(call, home)
+    await call("lend_copy", copy_id=copy_id, party="Kim", due="2030-06-01")
+    await settle(hass)
+    document = await call("export_data")
+    assert await hass.config_entries.async_remove(media_entry.entry_id)
+    assert tasks(hass) == {}
+    entry = MockConfigEntry(domain=DOMAIN, title="Home Keeper Media")
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await settle(hass, passes)
+    store = entry.runtime_data.store
+    assert not store.state["local"].get("tasks")
+    assert (await call("import_data", document=document))["ok"]
+    await settle(hass)
+    assert sorted(day(task) for task in tasks(hass).values()) == [
+        "2030-05-01",
+        "2030-06-01",
+    ]
 
 
 @pytest.mark.allowed_log(WARNING, reason="a Home Keeper that fails is the case")
@@ -724,6 +749,15 @@ async def test_only_the_linked_task_is_a_refusal_after_a_pass(
     assert list(tasks(hass)) == [task_id]
 
 
+async def test_an_old_task_that_the_user_opens_again(hass, loan, old_task) -> None:
+    """The pass saw that it was done, so its deletion is no refusal."""
+    await settle(hass)
+    tasks(hass)[old_task]["next_due"] = "2030-01-01T00:00:00+00:00"
+    await hk(hass, "delete_task", task_id=old_task)
+    await settle(hass)
+    assert is_open(hass) == [True]
+
+
 @pytest.fixture
 def slow_delete(hass):
     """Home Keeper needs long for its file, and its event comes only after that."""
@@ -767,6 +801,35 @@ async def test_the_event_of_a_deletion_comes_during_a_reload(
     await call("update_loan", loan_id=loan["id"], due="2030-07-01")
     await settle(hass)
     assert tasks(hass) == {}
+
+
+async def test_the_event_of_a_deletion_comes_before_the_next_task(
+    hass, loan, call, slow_delete
+) -> None:
+    """The pass has planned the task already, and the disk needs long."""
+
+    async def event_and_data(self, loan) -> dict:
+        saved.set()
+        await job
+        hass.loop.call_later(0.05, gate.set)
+        return await data(self, loan)
+
+    async def wait_and_save(self, document) -> None:
+        await gate.wait()
+        await save(self, document)
+
+    save, gate = Store.async_save, asyncio.Event()
+    data = loan_sync.LoanSync._async_task_data
+    delete, saved = slow_delete
+    job = await delete(next(iter(tasks(hass))))
+    await call("update_loan", loan_id=loan["id"], due="2030-07-01")
+    with (
+        patch.object(Store, "async_save", wait_and_save),
+        patch.object(loan_sync.LoanSync, "_async_task_data", event_and_data),
+    ):
+        await settle(hass)
+    assert tasks(hass) == {}
+    assert calls(hass).count("add_task") == 1
 
 
 async def test_a_loan_opens_again_before_the_first_pass(

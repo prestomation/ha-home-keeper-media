@@ -5,7 +5,7 @@ implements:
   - custom_components/home_keeper_media/core/loan_tasks.py
   - custom_components/home_keeper_media/loan_sync.py
 related: [store-and-services, architecture]
-source_hash: 120bd9b92ea0
+source_hash: 21e12e5e74d6
 ---
 
 # Loan tasks
@@ -89,7 +89,7 @@ A step causes an event of Home Keeper, and that event causes 1 more pass. The pl
 the loop ends.
 
 The removal of the config entry deletes the tasks, because Home Keeper cannot do it for a managed
-task.
+task. It first forgets each refusal and ends the listener, so the next installation starts new.
 
 ## Trade-offs
 

@@ -221,20 +221,12 @@ class Deleted:
 
     def refuse(self, loan_id: str, state: State, _ctx: Context) -> Change:
         """Store the refusal of a loan, if the loan did not end since."""
-        if loan_id not in self.refused:
+        if loan_id not in self.refused or loan_id not in state["loans"]:
             return Change(state, {}, ())
         return remember(state, "tasks", loan_id, {"task_id": None})
 
-    def link(self, loan_id: str, task_id: str | None, due: str | None) -> Record:
-        """The link to a task after a call, or the refusal if the task is gone."""
-        if loan_id in self.refused:
-            return {"task_id": None}
-        return {"task_id": task_id, "due": due}
 
-
-def apply(
-    step: Step, planned: State, deleted: Deleted, state: State, ctx: Context
-) -> Change:
+def apply(step: Step, planned: State, state: State, ctx: Context) -> Change:
     """The change of the document for a step that needs no call of Home Keeper."""
     change = Change(state, {}, ())
     if not is_due(step, planned, state):
@@ -242,10 +234,10 @@ def apply(
     loan_id, row = step.loan_id, None
     match step.do:
         case "link":
-            row = deleted.link(loan_id, step.task_id, state["loans"][loan_id]["due"])
+            row = {"task_id": step.task_id, "due": state["loans"][loan_id]["due"]}
         case "take":
             change = update_loan(state, loan_id, {"due": step.due})
-            row = deleted.link(loan_id, step.task_id, step.due)
+            row = {"task_id": step.task_id, "due": step.due}
         case "return":
             change = return_loan(state, loan_id, ctx)
     return change.then(lambda new, _: store_link(new, loan_id, row))
