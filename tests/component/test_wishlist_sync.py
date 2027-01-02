@@ -492,7 +492,8 @@ async def test_an_item_that_goes_while_its_link_is_saved(
         if data["local"].get("todo") and not jobs:
             job = call("delete_item", item_id=home["item"])
             jobs.append(hass.loop.create_task(job))
-            await asyncio.sleep(0.02)
+        # The disk needs some time for each write, also for the one of the deletion.
+        await asyncio.sleep(0.02)
         await save(self, data)
 
     jobs, save = [], Store.async_save
