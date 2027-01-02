@@ -648,12 +648,13 @@ class LoanMachine(RuleBasedStateMachine):
     def settle(self):
         """Home Keeper is there, and no one does anything for a time."""
         self.is_on = True
-        self.is_off = False
         while self.events:
             self.an_event_comes()
         self.save()
         for _ in range(200):
-            if self.run is None and not plan(self.state, [*self.tasks.values()]):
+            # The load of the entry does a pass.
+            is_idle = self.run is None and not self.is_off
+            if is_idle and not plan(self.state, [*self.tasks.values()]):
                 break
             self.next_step()
         else:
@@ -782,3 +783,14 @@ def test_a_refusal_during_a_reload(is_slow):
     assert not rules.is_refused(loan_tasks.link_of(model.state, model.pick(0)))
     model.settle()
     assert model.tasks == {}
+
+
+def test_a_reload_after_the_link_to_the_next_task():
+    """The refusal is only in memory, and the link and the task of the loan agree."""
+    model = LoanMachine()
+    model.delete_open_task(which=0, is_slow=True)
+    model.go_on(steps=7)
+    model.an_event_comes()
+    model.unload()
+    model.settle()
+    assert len(model.tasks) == 1
