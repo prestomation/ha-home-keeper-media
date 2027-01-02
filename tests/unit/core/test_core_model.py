@@ -320,7 +320,16 @@ class MediaMachine(RuleBasedStateMachine):
         }
         assert shelves <= set(result.state["shelves"])
         assert copies <= set(result.state["copies"])
-        assert {row["id"] for row in self.backup["items"]} <= set(result.state["items"])
+        # An item that the user added again has another id, and the title finds it.
+        ids = {row["id"] for row in self.backup["items"]}
+        others = [
+            fold(item["title"])
+            for key, item in self.state["items"].items()
+            if key not in ids
+        ]
+        for row in self.backup["items"]:
+            if row["id"] not in result.state["items"]:
+                others.remove(fold(row["title"]))
         # A merge can give a shelf another id, but each one has its own shelf here.
         assert len(result.state["shelves"]) >= len(self.backup["shelves"])
         self.state = result.state
@@ -532,3 +541,16 @@ MediaMachine.TestCase.settings = settings(
     max_examples=examples(300), stateful_step_count=30, deadline=None
 )
 TestMedia = MediaMachine.TestCase
+
+
+def test_a_backup_finds_an_item_that_the_user_added_again():
+    """The model found this sequence. The import makes no second item."""
+    model = MediaMachine()
+    model.furnish(shelves=["A"], formats=["dvd"])
+    model.add_item(data={}, kind="movie", title="Night Ferry")
+    model.make_a_backup()
+    model.delete_item(n=1)
+    model.add_item(data={}, kind="movie", title="Night Ferry")
+    before = set(model.state["items"])
+    model.import_the_backup()
+    assert set(model.state["items"]) == before
