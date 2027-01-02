@@ -63,6 +63,8 @@ _LOGGER = logging.getLogger(__name__)
 TICK = timedelta(hours=6)
 BATCH = 20
 PACE = 300.0
+#: The time after a batch that had all items, so a new link gets its content soon.
+QUICK = 10.0
 #: The time to the next try if the source gives no answer.
 RETRY = 900.0
 CLEAN = 24 * 60 * 60.0
@@ -295,7 +297,7 @@ class Lookups:
             return
         # This stays if the batch stops with an error, such as a full disk.
         self._next_read = loop.time() + RETRY
-        pace = PACE
+        pace = PACE if len(due) > BATCH else QUICK
         start = self._store.state
         readings: dict[str, content.Reading] = {}
         missing: dict[str, Ref] = {}

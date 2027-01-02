@@ -71,8 +71,8 @@ def test_a_collection_is_1_item_with_the_list_of_its_movies():
         "genres": [],
         "movie": {"original_title": "", "runtime": None, "directors": [], "cast": []},
     }
-    del COLLECTION["overview"]
-    assert tmdb.content(COLLECTION).values["description"].startswith("Lantern 1 (2001)")
+    bare = tmdb.content(COLLECTION | {"overview": None})
+    assert bare.values["description"].startswith("Lantern 1 (2001)")
 
 
 @pytest.mark.parametrize("lost", ["", None, 3])

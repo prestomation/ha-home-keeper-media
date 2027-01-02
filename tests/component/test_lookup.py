@@ -421,8 +421,11 @@ async def test_the_background_reads_in_small_batches(
     # The clock of the event loop did not move, so this pass waits again.
     assert tmdb.calls == []
     for _ in range(2):
+        assert lookups.QUICK < work._next_read - hass.loop.time() <= lookups.PACE
         await run(hass, work)
     assert len(writes) == 3
+    # The last batch had all items, so the next link waits only some seconds.
+    assert 0 < work._next_read - hass.loop.time() <= lookups.QUICK
     await run(hass, work)
     assert len(writes) == 3
 
@@ -564,9 +567,7 @@ async def test_a_cancelled_call_leaves_no_half_item(
     assert await poster_files(hass) == []
 
 
-async def test_a_refusal_after_the_removal_asks_nobody(
-    hass, keyed, tmdb, call
-) -> None:
+async def test_a_refusal_after_the_removal_asks_nobody(hass, keyed, tmdb, call) -> None:
     tmdb.hold = asyncio.Event()
     tmdb.token = "x"
     tmdb.answer = {"/3/": (401, b"")}

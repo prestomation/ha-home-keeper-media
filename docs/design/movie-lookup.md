@@ -10,7 +10,7 @@ implements:
   - custom_components/home_keeper_media/posters.py
   - custom_components/home_keeper_media/poster_view.py
 related: [core, store-and-services, architecture]
-source_hash: ec32b8142886
+source_hash: 55ccdc3b4b48
 ---
 
 # Movie lookup
@@ -116,6 +116,8 @@ hundred pictures. The backup of Home Assistant has them. `skipped` in the reply 
   user who types the same value as TMDB does not own that value.
 - **A slow background.** 5000 new links take about 1 day. In return, TMDB and the disk see little
   work. The items of a user who waits are read at once.
+- **The backup gets larger.** A poster of TMDB has about 25 KB, so 1000 items add about 25 MB. In
+  return, a screen needs no connection to TMDB.
 - **A removal needs Home Assistant to run.** Content gets too old while the integration is off. The
   first pass after the next start removes it.
 - **The title and the year stay after the token is gone.** Without them, the list has items with no
