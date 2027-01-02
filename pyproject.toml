@@ -47,7 +47,7 @@ also_copy = [
     "tests/unit",
     "tests/noise",
     "tests/integration/ha_config",
-    "website/scripts/doc-map.mjs",
+    "website/scripts",
 ]
 # The pure core. The rest of the integration imports Home Assistant, and only the slower
 # tiers run it. A new core module goes in this list (tests/unit/test_mutation_surface.py).
