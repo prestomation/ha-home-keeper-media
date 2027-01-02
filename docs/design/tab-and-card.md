@@ -104,11 +104,10 @@ keeps the focus, the caret and the typed text. The dialogs of `tab-dialogs.ts` a
 so a change of the data clears no form. The layers behind the top one are `inert`, so the keyboard
 stays in it. The inputs for a file are outside the page, so a render keeps the open file chooser.
 
-**Forms.** Only the changed fields go out, also for a move and the notes, so 2 users can edit 1
-record. A number that is not clear, such as `1,234`, stops the form with a text at its field. If
-an item has the typed title, the user selects it or a new one. If a selected record goes away, the
-choice is empty and says why. If another user deletes the record of a form, the form closes with a
-message.
+**Forms.** Only the changed fields go out, also in a move and the notes, so 2 users can edit 1
+record. A number that is not clear, such as `1,234`, stops the form with a text. If an item has the
+typed title, the user selects it or a new one. If a selected record goes away, the choice is empty
+and says why. If another user deletes the record of a form, the form closes with a message.
 
 **Books on a shelf.** A shelf can have `library_books`. Then the drawing of the shelf and the page
 of the shelf show a link such as "12 books" to the library.
