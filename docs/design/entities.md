@@ -5,8 +5,9 @@ implements:
   - custom_components/home_keeper_media/entity.py
   - custom_components/home_keeper_media/sensor.py
   - custom_components/home_keeper_media/todo.py
+  - custom_components/home_keeper_media/core/up_next.py
 related: [store-and-services, wishlist]
-source_hash: b8251ea17e54
+source_hash: 3daceec7dabf
 ---
 
 # Entities
@@ -53,6 +54,10 @@ delete many to-do items, and they are 1 change of the document.
 
 Each user can call the `todo` services on each list. So `todo.py` takes a change only from the
 person or from an admin. A call with no user is an automation, and it can change each list.
+
+**Assist.** The sentences of Assist for to-do lists call the entity directly, and give no user. So
+`todo.py` refuses each change that comes from no service call. It keeps the context of a call for
+the task of that call, because 2 calls can run at the same time.
 
 ## Trade-offs
 
