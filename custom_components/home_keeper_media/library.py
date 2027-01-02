@@ -12,12 +12,10 @@ here. With equal places it changes nothing, so the loop ends after 1 refresh.
 
 from __future__ import annotations
 
-import asyncio
 from functools import partial
 from time import monotonic
 from typing import Any
 
-import voluptuous as vol
 from homeassistant.config_entries import (
     SIGNAL_CONFIG_ENTRY_CHANGED,
     ConfigEntry,
@@ -25,7 +23,6 @@ from homeassistant.config_entries import (
     ConfigEntryState,
 )
 from homeassistant.core import Context, Event, HomeAssistant, callback
-from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.dispatcher import (
     async_dispatcher_connect,
     async_dispatcher_send,
@@ -34,9 +31,10 @@ from homeassistant.loader import IntegrationNotFound, async_get_integration
 
 from .const import LIBRARY_DOMAIN, SIGNAL_BOOKS, SIGNAL_CHANGED
 from .core import places
+from .core.fields import MediaError
 from .core.models import PLACE_SECTIONS, Record, State
 from .core.transitions import NOUNS, Change
-from .runner import Runner
+from .runner import FAILURES, Runner, async_call
 from .shelf_items import ShelfItems
 from .store import MediaStore
 
@@ -60,15 +58,10 @@ REMOVED_EVENTS = {
     f"{LIBRARY_DOMAIN}_{NOUNS[section]}_removed" for section in PLACE_SECTIONS
 }
 SERVICES = ("list_locations", "import_data")
-# The library has this many seconds for an answer.
-CALL_TIMEOUT = 60.0
 # The library can save a deletion for some seconds before it fires the event.
 LOST_DELAY = 10.0
 # A place that the user adds during a merge needs 1 more round.
 MERGE_ROUNDS = 3
-
-#: What a call of the library, or a reply with another shape, can raise.
-_FAILURES = (HomeAssistantError, LookupError, TimeoutError, TypeError, vol.Invalid)
 
 
 def _places(reply: Any) -> places.Places:
@@ -216,7 +209,9 @@ class LibraryLink:
             elif library.entry_id and step in ("merge", "mirror"):
                 await self._items.async_register()
                 await self._async_share(library.entry_id)
-        except _FAILURES as err:
+        except MediaError:
+            raise
+        except FAILURES as err:
             self._runner.async_try_later(
                 "Cannot use the rooms and shelves of Home Keeper Library", err
             )
@@ -283,10 +278,7 @@ class LibraryLink:
             async_dispatcher_send(self._hass, SIGNAL_BOOKS)
 
     async def _async_call(self, service: str, data: dict[str, Any]) -> Any:
-        async with asyncio.timeout(CALL_TIMEOUT):
-            return await self._hass.services.async_call(
-                LIBRARY_DOMAIN, service, data, blocking=True, return_response=True
-            )
+        return await async_call(self._hass, LIBRARY_DOMAIN, service, data, reply=True)
 
     # ── Changes of a place ───────────────────────────────────────────────────
 

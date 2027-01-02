@@ -5,7 +5,7 @@ implements:
   - custom_components/home_keeper_media/core/wishlist.py
   - custom_components/home_keeper_media/wishlist_sync.py
 related: [store-and-services, entities]
-source_hash: 58bf8621dd6e
+source_hash: d849bfab7a11
 ---
 
 # Wishlist and to-do lists

@@ -9,13 +9,14 @@ from unittest.mock import patch
 import pytest
 from conftest import settle
 from ha_harness import async_fire_time_changed
-from homeassistant.core import HomeAssistant, SupportsResponse
+from homeassistant.core import HomeAssistant, SupportsResponse, callback
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
-from custom_components.home_keeper_media import loan_sync
-from custom_components.home_keeper_media.const import DOMAIN
+from custom_components.home_keeper_media import loan_sync, runner
+from custom_components.home_keeper_media.const import DOMAIN, SIGNAL_CHANGED
 from custom_components.home_keeper_media.runner import RETRY_DELAY
 
 HK = "home_keeper"
@@ -366,3 +367,167 @@ async def test_a_loan_that_changes_during_a_pass(hass, media, home, call) -> Non
         await settle(hass)
     assert tasks(hass) == {}
     assert media.store.state["local"].get("tasks", {}) == {}
+
+
+async def reopen_and_return(hass, call, loan) -> None:
+    """The user does both before the next pass."""
+    await call("update_loan", loan_id=loan["id"], returned=None)
+    await call("return_loan", loan_id=loan["id"])
+
+
+async def test_a_loan_that_ends_2_times_while_home_keeper_is_off(
+    hass, hk_entry, media, loan, call
+) -> None:
+    assert await hass.config_entries.async_unload(hk_entry.entry_id)
+    await call("return_loan", loan_id=loan["id"])
+    await settle(hass)
+    await reopen_and_return(hass, call, loan)
+    await settle(hass)
+    assert await hass.config_entries.async_setup(hk_entry.entry_id)
+    await settle(hass)
+    (task,) = tasks(hass).values()
+    assert task["last_completed"]
+    assert media.store.state["local"]["tasks"] == {}
+
+
+def service(hass, name: str, before=None, after=None) -> None:
+    """Do something before or after a service of Home Keeper does its work."""
+    old = hass.services.async_services_internal()[HK][name]
+
+    async def handler(call_):
+        if before:
+            await before(call_)
+        reply = await old.job.target(call_)
+        if after:
+            await after(call_, reply)
+        return reply
+
+    hass.services.async_register(
+        HK, name, handler, supports_response=old.supports_response
+    )
+
+
+async def test_an_unload_after_the_task_is_there(
+    hass, media_entry, media, home, call
+) -> None:
+    """The reply with the id of the task never comes, and then the loan ends."""
+    added = asyncio.Event()
+
+    async def hang(*_) -> None:
+        added.set()
+        await asyncio.Event().wait()
+
+    old = hass.services.async_services_internal()[HK]["add_task"]
+    service(hass, "add_task", after=hang)
+    data = {"party": "Robin", "due": "2030-05-01"}
+    loan = (await call("lend_copy", copy_id=home["copy"], **data))["loan"]
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=2))
+    async with asyncio.timeout(5):
+        await added.wait()
+    assert await hass.config_entries.async_reload(media_entry.entry_id)
+    optional = SupportsResponse.OPTIONAL
+    hass.services.async_register(
+        HK, "add_task", old.job.target, supports_response=optional
+    )
+    await call("return_loan", loan_id=loan["id"])
+    await settle(hass)
+    (task,) = tasks(hass).values()
+    assert task["last_completed"]
+
+
+async def test_the_user_deletes_a_new_task_at_once(
+    hass, media, home, call, media_entry
+) -> None:
+    """The event comes before the reply with the id of the task."""
+
+    async def delete(_call, reply) -> None:
+        await hk(hass, "delete_task", task_id=reply["task_id"])
+
+    service(hass, "add_task", after=delete)
+    data = {"party": "Robin", "due": "2030-05-01"}
+    await call("lend_copy", copy_id=home["copy"], **data)
+    await settle(hass)
+    assert calls(hass).count("add_task") == 1
+    assert await hass.config_entries.async_reload(media_entry.entry_id)
+    await settle(hass)
+    assert calls(hass).count("add_task") == 1
+
+
+async def test_a_refusal_between_the_plan_and_the_step(
+    hass, media, loan, home, call
+) -> None:
+    """A pass plans 2 tasks, and the document has the refusal after the first one."""
+    data = {"party": "Kim", "due": "2030-05-01"}
+    await call("lend_copy", copy_id=await second_copy(call, home), **data)
+    await settle(hass)
+    first, second = tasks(hass)
+    assert tasks(hass)[first]["source"] == {DOMAIN: {"loan_id": loan["id"]}}
+
+    async def delete(_call) -> None:
+        if second in tasks(hass):
+            del tasks(hass)[first]
+            slow.start()
+            hass.loop.call_later(0.05, gate.set)
+            await hk(hass, "delete_task", task_id=second)
+
+    async def go_on(_call) -> None:
+        async with asyncio.timeout(5):
+            await refused.wait()
+
+    @callback
+    def changed(change) -> None:
+        if {"task_id": None} in change.state["local"]["tasks"].values():
+            refused.set()
+
+    save, gate, refused = Store.async_save, asyncio.Event(), asyncio.Event()
+    async_dispatcher_connect(hass, SIGNAL_CHANGED, changed)
+
+    async def wait_and_save(self, data) -> None:
+        await gate.wait()
+        await save(self, data)
+
+    slow = patch.object(Store, "async_save", wait_and_save)
+    service(hass, "list_tasks", before=delete)
+    service(hass, "add_task", before=go_on)
+    await call("update_loan", loan_id=loan["id"], note="x")
+    await settle(hass)
+    slow.stop()
+    (task,) = tasks(hass).values()
+    assert task["source"] == {DOMAIN: {"loan_id": loan["id"]}}
+
+
+async def test_a_new_due_date_while_the_task_goes(hass, media, loan, call) -> None:
+    """This integration deletes the task, so the event is no refusal of the user."""
+
+    async def set_due(_call) -> None:
+        if media.store.state["loans"][loan["id"]]["due"] is None:
+            await call("update_loan", loan_id=loan["id"], due="2030-08-01")
+
+    service(hass, "delete_task", before=set_due)
+    await call("update_loan", loan_id=loan["id"], due=None)
+    await settle(hass)
+    (task,) = tasks(hass).values()
+    assert day(task) == "2030-08-01"
+
+
+@pytest.mark.allowed_log(WARNING, reason="a Home Keeper that hangs is the case")
+async def test_a_home_keeper_that_hangs(hass, media, home, call) -> None:
+    good = hass.services.async_services_internal()[HK]["list_tasks"]
+
+    async def hang(_call) -> None:
+        await asyncio.Event().wait()
+
+    service(hass, "list_tasks", before=hang)
+    data = {"party": "Robin", "due": "2030-05-01"}
+    with patch.object(runner, "CALL_TIMEOUT", 0.01):
+        await call("lend_copy", copy_id=home["copy"], **data)
+        await settle(hass, 1)
+    assert tasks(hass) == {}
+    only = SupportsResponse.ONLY
+    hass.services.async_register(
+        HK, "list_tasks", good.job.target, supports_response=only
+    )
+    when = dt_util.utcnow() + timedelta(seconds=RETRY_DELAY + 1)
+    async_fire_time_changed(hass, when)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert len(tasks(hass)) == 1

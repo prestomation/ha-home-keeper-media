@@ -427,8 +427,7 @@ class _Import:
         else:
             self.lent_copy(data, new, old)
         if old and rules.is_open(new) and not rules.is_open(old):
-            # The task of the time before is done.
-            self.draft.drop_local("tasks", row.key)
+            self.draft.reopen_task(row.key)
         self.store(row, new)
 
     def lent_copy(self, row: Record, new: Record, old: Record | None) -> None:

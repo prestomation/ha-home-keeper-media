@@ -121,6 +121,17 @@ class Draft:
             kept = {key: row for key, row in rows.items() if key != record_id}
             self.section("local")[purpose] = kept
 
+    def reopen_task(self, loan_id: str) -> None:
+        """Keep the link of a loan that opens again, because its task can be open.
+
+        The link then has no date, see ``loan_tasks.py``. The user can have refused a
+        task only for the time before.
+        """
+        link = self.state["local"].get("tasks", {}).get(loan_id)
+        self.drop_local("tasks", loan_id)
+        if link and link.get("task_id", "") is not None:
+            self.section("local")["tasks"] |= {loan_id: link | {"due": None}}
+
     def leave_list(self, item_id: str) -> None:
         """Forget the to-do item of an item, and remember to remove it from its list."""
         link = self.state["local"].get("todo", {}).get(item_id)
@@ -467,8 +478,7 @@ def update_loan(state: State, loan_id: str, data: Record) -> Change:
     if rules.is_open(loan) and not rules.is_open(old):
         if loan["copy_id"] is not None:
             _check_free(state, get(state, "copies", loan["copy_id"]))
-        # The task of the time before is done.
-        draft.drop_local("tasks", loan_id)
+        draft.reopen_task(loan_id)
     if changed:
         draft.put("loans", loan)
         if rules.is_open(old) and not rules.is_open(loan):
