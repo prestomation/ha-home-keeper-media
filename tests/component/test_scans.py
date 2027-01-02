@@ -876,6 +876,18 @@ async def test_an_unload_waits_for_a_confirm(
     assert photos(hass) == {"a"}
 
 
+async def test_a_scan_again_while_it_is_deleted(hass, fake, call, scan, rows) -> None:
+    """A client sends it again after a bad connection. Its photo is there or refused."""
+    await scan(on_phone=True)
+    await asyncio.gather(
+        call("delete_scan", scan_id=A),
+        call("add_scan", scan_id=A, file=f"{A}.jpg", side="cover", on_phone=True),
+        return_exceptions=True,
+    )
+    await idle(hass)
+    assert {p["file"][0] for row in await rows() for p in row["photos"]} == photos(hass)
+
+
 async def test_2_taps_add_1_item(hass, call, scan) -> None:
     await scan()
     done = await asyncio.gather(

@@ -105,18 +105,25 @@ async def test_a_file_that_is_no_storage_file(
     "cannot be read|Error setting up|scan photos are now|no stored data",
     reason="a newer scan queue",
 )
-@pytest.mark.parametrize("gone", [False, True])
+@pytest.mark.parametrize(
+    ("rows", "key"),
+    [
+        ({"queue": {"format": 99}}, "document_newer"),
+        ({"settings": [1]}, "document_damaged"),
+        (None, "document_missing"),
+    ],
+)
 async def test_the_photos_stay_with_data_that_cannot_be_read(
-    hass, storage, hk_entry, caplog, gone
+    hass, storage, hk_entry, caplog, rows, key
 ) -> None:
     """A new installation deletes each photo that it does not know."""
     state = empty_state()
-    state["local"] = {"scan": {"queue": {"format": 99}}}
+    state["local"] = {"scan": rows}
     text = json.dumps({"version": 1, "data": state})
     photo = storage / PHOTO_FOLDER / f"{'a' * 32}.jpg"
 
     def prepare() -> None:
-        if not gone:
+        if rows:
             (storage / DOMAIN).write_text(text)
         photo.parent.mkdir()
         photo.write_bytes(b"picture")
@@ -125,11 +132,10 @@ async def test_the_photos_stay_with_data_that_cannot_be_read(
     entry = MockConfigEntry(domain=DOMAIN, data={"has_document": True})
     entry.add_to_hass(hass)
     assert not await hass.config_entries.async_setup(entry.entry_id)
-    key = "document_missing" if gone else "document_newer"
     assert entry.error_reason_translation_key == key
     await hass.config_entries.async_remove(entry.entry_id)
     kept = await files(hass, storage)
-    assert [name.split(".")[0] for name in kept] == [DOMAIN, PHOTO_FOLDER][gone:]
+    assert [name.split(".")[0] for name in kept] == [DOMAIN, PHOTO_FOLDER][not rows :]
     folder = storage / kept[-1]
     assert str(folder) in caplog.text
     assert await hass.async_add_executor_job((folder / photo.name).is_file)

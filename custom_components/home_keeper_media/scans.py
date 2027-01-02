@@ -64,10 +64,12 @@ def _now() -> float:
 
 
 def read_queue(state: State) -> q.Queue:
-    """The stored queue. Raise ``MediaError`` if this version cannot read it."""
-    raw = state["local"].get(scan.LOCAL, {}).get(scan.QUEUE)
+    """The stored queue. Raise ``MediaError`` if this version cannot read the scans."""
+    rows = state["local"].get(scan.LOCAL, {})
     try:
-        return store.load(raw)
+        if not isinstance(rows.get(scan.SETTINGS, {}), dict):
+            raise TypeError("settings")
+        return store.load(rows.get(scan.QUEUE))
     except store.NewerFormat as err:
         raise MediaError("document_newer", format=err, known=store.FORMAT) from err
     except Exception as err:
@@ -304,17 +306,16 @@ class Scans:
 
     # ── What the user does ───────────────────────────────────────────────────
 
-    async def _async_change(self, make: Callable[[q.Queue, float], q.Queue]) -> None:
-        """Do 1 action on the queue, and save it."""
+    async def _async_change(
+        self, make: Callable[[q.Queue, float], q.Queue], file: str | None = None
+    ) -> None:
+        """Do 1 action on the queue, and save it. *file* is a photo that must exist."""
         async with self._lock:
+            # Under the lock, so that no delete of a scan takes the photo away.
+            if file and not await self.files.async_exists(file):
+                raise MediaError("photo_not_found", id=file)
             await self._runner.put(make(self._runner.queue, _now()))
-        await self._async_tidy()
-
-    async def _async_photo(self, file: str, side: str) -> q.Photo:
-        _check_side(side)
-        if not await self.files.async_exists(file):
-            raise MediaError("photo_not_found", id=file)
-        return q.Photo(file=file, side=side)
+            await self._async_tidy()
 
     @_whole
     async def async_add(
@@ -338,7 +339,8 @@ class Scans:
         """
         if shelf_id is not None:
             transitions.get(self._store.state, "shelves", shelf_id)
-        photos = (await self._async_photo(file, side),) if file else ()
+        _check_side(side)
+        photos = (q.Photo(file=file, side=side),) if file else ()
         typed = typed_title(title)
         if not file and not typed:
             raise MediaError("field_required", field="title")
@@ -373,7 +375,7 @@ class Scans:
                 return q.read_on_phone(queue, scan_id, {}, None, now)
             return queue
 
-        await self._async_change(add)
+        await self._async_change(add, file)
 
     @_whole
     async def async_add_photo(
@@ -387,7 +389,8 @@ class Scans:
         reader_id: str | None,
     ) -> None:
         """Add a photo of another side. An AI then reads all photos."""
-        photo = await self._async_photo(file, side)
+        _check_side(side)
+        photo = q.Photo(file=file, side=side)
         await self._async_change(
             lambda queue, now: q.add_photo(
                 queue,
@@ -396,7 +399,8 @@ class Scans:
                 text,
                 self._reader_for(on_phone, reader_id),
                 now,
-            )
+            ),
+            file,
         )
 
     @_whole
@@ -438,7 +442,7 @@ class Scans:
         """Stop the request of a scan. The scan keeps its photos."""
         async with self._lock:
             await self._async_end(q.find(self._runner.queue, scan_id).request)
-        await self._async_tidy()
+            await self._async_tidy()
 
     async def _async_end(self, request: q.Request | None) -> None:
         if request is not None:
@@ -455,7 +459,7 @@ class Scans:
             finally:
                 # Nobody waits for the answer, so the next scan can go.
                 await self._async_end(request)
-        await self._async_tidy()
+            await self._async_tidy()
 
     @_whole
     async def async_read_again(
@@ -543,7 +547,7 @@ class Scans:
                         self._runner.queue, scan_id, item["id"], _now(), readings
                     )
                 )
-        await self._async_tidy()
+            await self._async_tidy()
         return str(item["id"])
 
     def _add_item(
@@ -605,7 +609,7 @@ class Scans:
             )
             with suppress(HomeAssistantError, MediaError):
                 await self._runner.put(bare(self._runner.queue))
-        await self._async_tidy()
+            await self._async_tidy()
         return int(change.record["items"])
 
     # ── The photos ───────────────────────────────────────────────────────────
@@ -620,7 +624,10 @@ class Scans:
         return files.union(*self._sent.values())
 
     async def _async_tidy(self) -> None:
-        """Delete the photos that neither an item nor a scan has now."""
+        """Delete the photos that neither an item nor a scan has now.
+
+        The caller has the lock, so no action can take such a photo in that time.
+        """
         before, self._used = self._used, self._used_files()
         await self.files.async_delete(before - self._used)
 
@@ -629,7 +636,8 @@ class Scans:
         await self._async_follow()
         with suppress(HomeAssistantError, MediaError):
             await self._async_change(lambda queue, now: q.expire(queue, now)[0])
-        await self.files.async_sweep(self._used)
+        async with self._lock:
+            await self.files.async_sweep(self._used_files())
 
     @callback
     def _library_changed(self, _change: Change) -> None:
@@ -658,7 +666,7 @@ class Scans:
                     finally:
                         for request in open_now:
                             await self._async_end(request)
-        await self._async_tidy()
+            await self._async_tidy()
 
     # ── The runner ───────────────────────────────────────────────────────────
 
@@ -687,7 +695,7 @@ class Scans:
         finally:
             if self._sent.pop(request.id, None) and self._used - self._used_files():
                 self._entry.async_create_background_task(
-                    self.hass, self._async_tidy(), "home_keeper_media scan photos"
+                    self.hass, self._async_follow(), "home_keeper_media scan photos"
                 )
 
     async def _async_save(self, _queue: q.Queue) -> None:
