@@ -29,13 +29,6 @@ Each change that a user can see is in this file. The format is
 
 - **Loan formats and dates.** A new loan takes only a format of the kind of its item. Each date that
   you set needs a year from 1000 to 2200, and your stored data stays as it is.
-- **New kind for a movie.** A movie that gets another kind loses its link to TMDB and all that came
-  with it. What you typed and your own poster stay.
-
-### Fixed
-
-- **Lost posters.** A poster stays if TMDB sends something that is not a picture, and the next try
-  comes soon.
 
 ## [0.1.0b5]
 
