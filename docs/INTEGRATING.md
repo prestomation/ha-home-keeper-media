@@ -24,12 +24,15 @@ The storage file and the websocket commands can change with each version. The ta
 | Loans | `lend_copy`, `borrow_item`, `return_loan`, `update_loan`, `delete_loan` |
 | People | `set_status`, `clear_status`, `set_person_settings` |
 | Wishlist | `add_to_wishlist`, `remove_from_wishlist` |
+| Title search | `lookup`, `refresh_item`, `unlink_item`, `remove_poster` |
 | Scans | `add_scan`, `add_scan_photo`, `update_scan`, `read_scan`, `stop_scan`, `confirm_scan`, `delete_scan`, `read_again`, `list_scans`, `set_scan_settings`, `delete_scan_photos` |
 | Files | `export_data`, `import_data` |
 | Reads | `list_items`, `get_item`, `list_places`, `list_loans`, `list_people` |
 
 A service that changes a record gives the record back if the call asks for a response. A delete
-gives `{"deleted": "<id>"}`. **Developer tools → Actions** in Home Assistant shows each field.
+gives `{"deleted": "<id>"}`. The first copy of an item takes it off the wishlist. With
+`off_wishlist: true`, `add_copy` also does this for an item that had a copy. **Developer tools →
+Actions** in Home Assistant shows each field.
 
 ### Add an item with its copy
 
@@ -52,6 +55,52 @@ response_variable: added
 
 `added.item.id` is the id of the item. If the shelf does not exist, the call adds nothing.
 
+### Search for a movie
+
+`lookup` searches TMDB for a title, and `add_item` takes the `ref` of a result. The item then gets
+its details and its poster. Each value that the call gives wins.
+
+```yaml
+- action: home_keeper_media.lookup
+  data:
+    kind: movie
+    query: glass harbor
+  response_variable: found
+- action: home_keeper_media.add_item
+  data:
+    ref: "{{ found.results[0].ref }}"
+    copy:
+      format: bluray
+  response_variable: added
+```
+
+- The results have `ref`, `title`, `year`, `overview`, `poster` and `box_set`. Add a box set as 1
+  item.
+- `refresh_item` reads the details again. With `ref`, it links the item to another record.
+- `unlink_item` removes the link and the details that came with it. A new `kind` in `update_item`
+  does the same.
+- The link is for a movie. For another kind, a call with a link fails with the key `lookup_kind`,
+  and an import leaves the link out.
+- An item has `ref`, `poster` and `poster_source`. `poster_source` is `tmdb`, `own` or null.
+- `poster` is a path that needs a login. For an `<img>`, ask Home Assistant for a signed path.
+- To give an item its own poster, send a JPEG, PNG or WebP file as the body of a `POST` to
+  `/api/home_keeper_media/posters/<id of the item>`. `remove_poster` removes the poster that shows.
+
+**The token.** The search needs the API read access token of your own TMDB account. Add it in
+**Settings → Devices & services → Home Keeper Media → Reconfigure**. Without a token, the
+library keeps the links, the titles, the years and your own values, but no details or posters from
+TMDB.
+
+**The terms of TMDB.** The [design doc](design/movie-lookup.md#terms-of-tmdb) has their source.
+
+- Your use must not be commercial.
+- An AI agent can read the details through the services. Do not train a model with
+  them.
+- A screen of your own that shows the details also needs the notice below.
+
+*This product uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by
+TMDB.*
+
 ### Set a status
 
 ```yaml
@@ -70,7 +119,10 @@ Without it, the call is for the person of the user. `status: null` removes only 
 ### End a loan or open it again
 
 `return_loan` ends a loan today. `update_loan` with `returned` sets another day, and
-`returned: null` opens the loan again. A copy can have only 1 open loan.
+`returned: null` opens the loan again. A copy can have only 1 open loan. The `format` of a loan must
+be a format of the kind of the item.
+
+Each date needs a year from 1000 to 2200.
 
 ### Find an item
 
@@ -84,7 +136,8 @@ response_variable: found
 
 Each item has its `copies` with the place, and `statuses` by person. A copy has `where`: `shelf`,
 `loan`, `digital` or `none`. With `person_id` and no `status`, the reply has the items with a
-status of that person that the caller can read.
+status of that person that the caller can read. `made_by` of an item has the directors of a movie
+or the creators. A loan has `overdue` and `days_left`, which is below 0 for an overdue loan.
 
 ### Scan a cover
 
@@ -125,6 +178,12 @@ not have also stays out. `problems` names both with the level `warning`.
 A row can use the id of a record that is already in the library, such as `item_id`. The first copy
 of an item takes it off the wishlist, as with `add_copy`. To keep it there, put its `wishlist` in
 the document.
+
+An export has the links of the items, but not their details from TMDB. After an import, a home
+with a token reads them again. The field `lookup_marks` of an item says which details the user
+changed or emptied, so keep it as it is. `skipped` has the number of items without these
+details, of own posters and of private notes that the document lacks. The backup of Home
+Assistant has all of them.
 
 ### Errors
 

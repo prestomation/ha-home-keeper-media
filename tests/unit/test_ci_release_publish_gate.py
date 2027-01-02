@@ -290,7 +290,13 @@ def test_only_the_publish_jobs_can_write_contents() -> None:
         for name, job in jobs.items()
         if job.get("permissions", {}).get("contents") == "write"
     }
-    assert writers == {"publish"}
+    assert writers == {"publish", "deploy-docs"}
+    # The docs workflow builds in a job with no write token too.
+    called = yaml.safe_load((_WORKFLOW.parent / "docs-deploy.yml").read_text("utf-8"))
+    assert jobs["deploy-docs"]["uses"] == "./.github/workflows/docs-deploy.yml"
+    assert called["permissions"] == {"contents": "read"}
+    assert "permissions" not in called["jobs"]["build"]
+    assert not any("run" in step for step in called["jobs"]["deploy"]["steps"])
     # The publish job runs no build step: it attaches what the build job uploaded.
     for step in jobs["publish"]["steps"]:
         assert "npm" not in step.get("run", ""), step
@@ -309,7 +315,9 @@ def test_the_comments_come_from_the_script() -> None:
     assert "--comments" in collect
     assert '--prerelease "$PRERELEASE"' in collect
     assert 'SITE="https://${OWNER,,}.github.io/${REPO}/"' in collect
-    assert 'DOCS_BASE="${SITE}next/"' in collect
+    # Nothing publishes a site for a beta, so its links go to the files at the tag.
+    assert 'then DOCS_BASE="$SERVER/$OWNER/$REPO/blob/v$VERSION/"; else' in collect
+    assert "next/" not in collect
     # The bodies go through a file, so no output size limit applies.
     assert "> /tmp/comments.json" in collect
     assert "issues=" not in collect

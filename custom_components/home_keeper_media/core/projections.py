@@ -15,14 +15,26 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
-from . import rules, transfer
-from .fields import barcode, fold
+from . import content, marks, rules, transfer
+from .fields import (
+    MAX_LONG,
+    MAX_NAME,
+    MAX_NOTE,
+    MAX_SHORT,
+    MAX_TITLE,
+    barcode,
+    fold,
+)
 from .models import (
+    CONDITIONS,
     COPY_FIELDS,
     FORMAT_DIGITAL,
     KIND_MOVIE,
+    KINDS,
     PLACE_SECTIONS,
+    RANGES,
     STATUS_FIELDS,
+    STATUSES,
     Record,
     State,
     blank_kind,
@@ -42,6 +54,32 @@ _NOT_IN_A_REPLY = ("kinds",)
 _NOT_IN_A_PHOTO = ("text",)
 #: The name of the AI entity of the home.
 ADMIN_READ_FIELDS = ("name",)
+#: The address of a poster, with the name of its file after it.
+POSTERS_URL = "/api/home_keeper_media/posters/"
+
+
+def choices() -> Record:
+    """The values that a caller can select, each list in its display order.
+
+    The first format of a kind is for a new copy.
+    """
+    return {
+        "kinds": {name: list(kind.formats) for name, kind in KINDS.items()},
+        "statuses": list(STATUSES),
+        "conditions": list(CONDITIONS),
+    }
+
+
+def limits() -> Record:
+    """The most characters of each type of text, and the range of each number."""
+    return {
+        "name": MAX_NAME,
+        "short": MAX_SHORT,
+        "title": MAX_TITLE,
+        "note": MAX_NOTE,
+        "long": MAX_LONG,
+        **{name: {"min": low, "max": high} for name, (low, high) in RANGES.items()},
+    }
 
 
 def _without(record: Record, names: tuple[str, ...]) -> Record:
@@ -76,13 +114,13 @@ class View:
         self._copies = rules.copies_by_item(state)
         self._loans = rules.open_loans(state)
         #: The people whose status the caller can read.
-        self._people = [
-            person
-            for person in state["statuses"]
-            if is_admin
-            or person == viewer
-            or rules.settings_of(state, person)["share_status"]
-        ]
+        self._people = [person for person in state["statuses"] if self._reads(person)]
+
+    def _reads(self, person_id: str) -> bool:
+        """Whether the caller can read the status and the goal of a person."""
+        if self._is_admin or person_id == self._viewer:
+            return True
+        return bool(rules.settings_of(self._state, person_id)["share_status"])
 
     # ── Records ──────────────────────────────────────────────────────────────
 
@@ -98,6 +136,13 @@ class View:
             return row
         hidden = () if row["share_status"] else SHARED_PERSON_FIELDS
         return _without(row, ADMIN_PERSON_FIELDS + hidden)
+
+    def progress(self, person_id: str) -> Record:
+        """What a person finished this year, if the caller can read their status."""
+        if not self._reads(person_id):
+            return {}
+        year = int(self._today[:4])
+        return {"done_this_year": rules.done_in_year(self._state, person_id, year)}
 
     def copy(self, copy: Record) -> Record:
         """A copy, with where it is now.
@@ -119,22 +164,32 @@ class View:
         return row | {
             "title": self._state["items"][loan["item_id"]]["title"],
             "overdue": rules.is_overdue(loan, self._today),
+            "days_left": rules.days_left(loan, self._today),
         }
 
     def item(self, item: Record) -> Record:
         """An item with its copies and the status of each person.
 
         ``bought`` of a wishlist entry is True after the to-do item is done.
+        ``made_by`` has the directors of a movie, or the creators. ``ref`` is the link
+        to a source. ``poster`` is the address of the picture, which needs a login, and
+        ``poster_source`` is ``own`` or the name of the source.
         """
         kind = item["kind"]
         sections = {kind: blank_kind(kind)} | item["kinds"]
         out: Record = _copy(_without(item, _NOT_IN_A_REPLY) | sections)
+        ref = marks.ref_of(item)
+        poster = content.poster_of(self._state, item)
+        out["ref"] = {"source": ref.source, "id": ref.id} if ref else None
+        out["poster"] = POSTERS_URL + poster[0] if poster else None
+        out["poster_source"] = poster[1] if poster else None
         out["photos"] = [_without(photo, _NOT_IN_A_PHOTO) for photo in out["photos"]]
         if out["read"] and not self._is_admin:
             out["read"] = _without(out["read"], ADMIN_READ_FIELDS)
         if out["wishlist"]:
             row = self._state["local"].get("todo", {}).get(item["id"]) or {}
             out["wishlist"]["bought"] = bool(row.get("bought"))
+        out["made_by"] = rules.creators_of(item)
         out["copies"] = [self.copy(c) for c in self._copies.get(item["id"], ())]
         out["statuses"] = self._statuses(item["id"])
         return out
@@ -271,15 +326,26 @@ class View:
             ),
         }
 
-    def export(self) -> tuple[Record, int]:
-        """The data for a file, and how many private notes of other people it lacks."""
+    def export(self) -> tuple[Record, dict[str, int]]:
+        """The data for a file, and the number of things that it lacks.
+
+        These are the private notes of other people, the items with content of a source,
+        and the own posters.
+        """
         data = transfer.build_export(self._state)
-        left_out = 0
+        notes = 0
         for index, row in enumerate(data["statuses"]):
             shown = self.status(row["person_id"], row)
-            left_out += bool(row["private_notes"]) and "private_notes" not in shown
+            notes += bool(row["private_notes"]) and "private_notes" not in shown
             data["statuses"][index] = shown
-        return _copy(data), left_out
+        rows = self._state["local"].get(marks.LOCAL, {}).values()
+        return _copy(data), {
+            "private_notes": notes,
+            "lookup_content": sum(bool(row["at"]) for row in rows),
+            "own_posters": sum(
+                bool(i["poster"]) for i in self._state["items"].values()
+            ),
+        }
 
 
 def _search_text(item: Record) -> str:

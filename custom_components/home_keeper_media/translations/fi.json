@@ -4,11 +4,48 @@
       "user": {
         "title": "Home Keeper Media",
         "description": "Lisää Home Keeper Media kotiisi."
+      },
+      "reconfigure": {
+        "title": "Nimihaku",
+        "description": "Elokuvien nimihaku käyttää TMDB:tä omalla tunnuksellasi.",
+        "menu_options": {
+          "token": "Käytä toista tunnusta",
+          "remove_token": "Poista tunnus"
+        }
+      },
+      "token": {
+        "title": "TMDB:n tunnus",
+        "description": "Home Keeper Media voi hakea elokuvia nimellä TMDB:stä. Se tarvitsee oman TMDB-tilisi API-lukutunnuksen: {url}",
+        "data": {
+          "tmdb_token": "API-lukutunnus"
+        }
+      },
+      "remove_token": {
+        "title": "Poista tunnus",
+        "description": "Tämä poistaa tunnuksen sekä TMDB:stä tulleet tiedot ja julisteet. Nimet, vuodet, linkit ja kaikki, mitä olet kirjoittanut tai muuttanut, säilyvät."
+      },
+      "reauth_confirm": {
+        "title": "TMDB hylkää tunnuksen",
+        "description": "Anna TMDB-tilisi uusi API-lukutunnus: {url}",
+        "data": {
+          "tmdb_token": "API-lukutunnus"
+        }
       }
+    },
+    "error": {
+      "use_read_token": "Tämä on API-avain. Käytä pidempää API-lukutunnusta.",
+      "invalid_token": "Tämä ei ole API-lukutunnus. Kopioi se uudelleen.",
+      "lookup_refused": "TMDB hylkää tämän tunnuksen.",
+      "lookup_offline": "TMDB ei vastaa nyt. Yritä myöhemmin uudelleen.",
+      "lookup_bad_reply": "TMDB antoi vastauksen, jota ei voi käyttää. Yritä myöhemmin uudelleen.",
+      "lookup_busy": "TMDB saa nyt liikaa pyyntöjä. Yritä uudelleen muutaman minuutin kuluttua."
     },
     "abort": {
       "home_keeper_missing": "Home Keeper Media vaatii Home Keeperin. Asenna Home Keeper, käynnistä Home Assistant uudelleen ja lisää sitten Home Keeper Media uudelleen. Asennusohjeet: {url}",
-      "home_keeper_not_set_up": "Lisää ensin Home Keeper -integraatio."
+      "home_keeper_not_set_up": "Lisää ensin Home Keeper -integraatio.",
+      "token_saved": "Nimihaku on valmis.",
+      "token_removed": "Tunnus on poistettu. TMDB:n tiedot poistuvat pian.",
+      "home_keeper_too_old": "Tässä Home Keeperissä ei ole paikkaa Media-välilehdelle. Päivitä Home Keeper, käynnistä Home Assistant uudelleen ja lisää sitten Home Keeper Media uudelleen."
     }
   },
   "issues": {
@@ -23,6 +60,10 @@
     "todo_list_missing": {
       "title": "Tehtävälista puuttuu",
       "description": "Home Keeper Media lisää ostettavat asiat tälle tehtävälistalle: {lists}. Home Assistantissa ei ole sitä nyt. Lisää lista uudelleen tai valitse toinen toiminnolla `home_keeper_media.set_person_settings`."
+    },
+    "home_keeper_too_old": {
+      "title": "Home Keeper on liian vanha",
+      "description": "Tässä Home Keeperissä ei ole paikkaa Media-välilehdelle. Päivitä Home Keeper ja käynnistä Home Assistant uudelleen. Siihen asti kortti, palvelut ja entiteetit toimivat edelleen."
     }
   },
   "entity": {
@@ -55,6 +96,12 @@
         "out": "Hae {title} takaisin: {party}",
         "in": "Palauta {title}: {party}",
         "prompt": "Tehtävän suorittaminen palauttaa lainan."
+      }
+    },
+    "panel": {
+      "options": {
+        "tab": "Media",
+        "companion": "Elokuvat ja muu media hyllyineen, lainoineen ja toivelistoineen."
       }
     }
   },
@@ -193,6 +240,42 @@
     },
     "import_other_item": {
       "message": "Tietue {id} kuuluu toiseen kohteeseen."
+    },
+    "lookup_no_key": {
+      "message": "Nimihaku tarvitsee TMDB:n tunnuksen. Lisää se määrittämällä Home Keeper Media uudelleen."
+    },
+    "lookup_refused": {
+      "message": "TMDB hylkää tunnuksen. Anna uusi määrittämällä Home Keeper Media uudelleen."
+    },
+    "lookup_offline": {
+      "message": "TMDB ei vastaa nyt. Yritä myöhemmin uudelleen."
+    },
+    "lookup_bad_reply": {
+      "message": "TMDB antoi vastauksen, jota ei voi käyttää. Yritä myöhemmin uudelleen."
+    },
+    "lookup_busy": {
+      "message": "TMDB saa nyt liikaa pyyntöjä. Yritä uudelleen muutaman minuutin kuluttua."
+    },
+    "lookup_kind": {
+      "message": "Lajille ”{kind}” ei ole nimihakua."
+    },
+    "lookup_not_found": {
+      "message": "Lähteessä {source} ei ole tietuetta, jonka tunniste on {id}."
+    },
+    "lookup_no_barcode": {
+      "message": "{source} ei voi hakea viivakoodilla. Hae nimellä."
+    },
+    "lookup_no_link": {
+      "message": "Kohteella ei ole linkkiä. Valitse ensin tietue."
+    },
+    "lookup_changed": {
+      "message": "Kohteen linkki muuttui haun aikana. Yritä uudelleen."
+    },
+    "poster_unreadable": {
+      "message": "Home Keeper Media ei voi lukea tätä kuvaa. Käytä JPEG-, PNG- tai WebP-tiedostoa."
+    },
+    "poster_too_large": {
+      "message": "Kuva on liian suuri. Enimmäiskoko on {mb} Mt."
     },
     "scan_gone": {
       "message": "Skannausta ei enää ole."
@@ -445,6 +528,10 @@
         "copy": {
           "name": "Uusi kappale",
           "description": "Kohteen mukana lisättävän kappaleen kentät, esimerkiksi shelf_id ja format."
+        },
+        "ref": {
+          "name": "Linkki",
+          "description": "Tietueen lähde ja tunniste nimihaun vastauksesta."
         }
       }
     },
@@ -559,6 +646,10 @@
         "note": {
           "name": "Muistiinpano",
           "description": "Lyhyt muistiinpano."
+        },
+        "off_wishlist": {
+          "name": "Poisto toivelistalta",
+          "description": "Poista kohde toivelistalta, vaikka siitä oli jo kappale."
         }
       }
     },
@@ -767,7 +858,7 @@
           "description": "Henkilön ID tai entiteetti. Oletus on käyttäjän henkilö."
         },
         "buy": {
-          "name": "Osta",
+          "name": "Suunniteltu osto",
           "description": "Lisää kohde henkilön toiveiden tehtävälistalle."
         }
       }
@@ -843,7 +934,7 @@
           "description": "Henkilön ID tai entiteetti. Oletus on käyttäjän henkilö."
         },
         "share_status": {
-          "name": "Jaa tila",
+          "name": "Jaettu tila",
           "description": "Muut käyttäjät näkevät tilan. Kun asetus on pois päältä, henkilön anturit ja tehtävälista eivät ole käytettävissä."
         },
         "yearly_goal": {
@@ -857,6 +948,62 @@
         "scan_auto": {
           "name": "Automaattiset kuvat",
           "description": "Skanneri ottaa kuvan itse, kun se pystyy lukemaan nimen."
+        }
+      }
+    },
+    "lookup": {
+      "name": "Hae nimeä",
+      "description": "Hae nimeä tai viivakoodia lähteestä, kuten TMDB:stä.",
+      "fields": {
+        "kind": {
+          "name": "Laji",
+          "description": "Kohteen laji. Käytä arvoa \"other\" musiikille, peleille ja kaikelle muulle."
+        },
+        "query": {
+          "name": "Hakuteksti",
+          "description": "Nimi tai sen osa."
+        },
+        "year": {
+          "name": "Vuosi",
+          "description": "Ensimmäisen julkaisun vuosi."
+        },
+        "barcode": {
+          "name": "Viivakoodi",
+          "description": "EAN- tai UPC-koodi."
+        }
+      }
+    },
+    "refresh_item": {
+      "name": "Lue kohde uudelleen",
+      "description": "Lue linkitetyn kohteen tiedot uudelleen. Muuttamasi arvot säilyvät.",
+      "fields": {
+        "item_id": {
+          "name": "Kohde",
+          "description": "Kohteen ID."
+        },
+        "ref": {
+          "name": "Linkki",
+          "description": "Tietueen lähde ja tunniste nimihaun vastauksesta."
+        }
+      }
+    },
+    "unlink_item": {
+      "name": "Poista kohteen linkki",
+      "description": "Poista linkki ja sen mukana tulleet tiedot. Nimi säilyy.",
+      "fields": {
+        "item_id": {
+          "name": "Kohde",
+          "description": "Kohteen ID."
+        }
+      }
+    },
+    "remove_poster": {
+      "name": "Poista juliste",
+      "description": "Poista juliste, jonka kohde näyttää.",
+      "fields": {
+        "item_id": {
+          "name": "Kohde",
+          "description": "Kohteen ID."
         }
       }
     },

@@ -5,6 +5,7 @@
     "ai_task",
     "home_keeper",
     "home_keeper_library",
+    "lovelace",
     "media_source"
   ],
   "codeowners": [
@@ -12,6 +13,7 @@
   ],
   "config_flow": true,
   "dependencies": [
+    "frontend",
     "http"
   ],
   "documentation": "https://github.com/prestomation/ha-home-keeper-media",
@@ -20,5 +22,5 @@
   "issue_tracker": "https://github.com/prestomation/ha-home-keeper-media/issues",
   "requirements": [],
   "single_config_entry": true,
-  "version": "0.1.0b5"
+  "version": "0.1.0b6"
 }

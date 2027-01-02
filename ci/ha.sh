@@ -11,6 +11,7 @@
 #   HA_CONFIG         config directory. Default: a new copy of the committed fixture, so
 #                     no run changes tests/integration/ha_config.
 #   HA_PROJECT        compose project name, for 2 containers side by side
+#   HA_COMPOSE        one more compose file, such as the one of the browser tests
 #   HOME_KEEPER_SRC   a checkout of Home Keeper. Default: the release in
 #                     ci/companions.env.
 set -euo pipefail
@@ -18,6 +19,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 export HA_TAG="${HA_TAG:-stable}" HA_PORT="${HA_PORT:-8123}"
 COMPOSE=(docker compose --project-name "${HA_PROJECT:-hkm-integration}"
   -f "$ROOT/tests/integration/docker-compose.yml")
+if [ -n "${HA_COMPOSE:-}" ]; then COMPOSE+=(-f "$HA_COMPOSE"); fi
 
 case "${1:-}" in
   up)
@@ -31,6 +33,7 @@ case "${1:-}" in
       HOME_KEEPER_SRC="$(bash "$ROOT/ci/fetch-companion.sh" home-keeper "$HOME_KEEPER_REF")"
     fi
     export HA_CONFIG HOME_KEEPER_SRC
+    bash "$ROOT/ci/build-frontend.sh" --if-old
     "${COMPOSE[@]}" up -d
     echo "[ha] Home Assistant $HA_TAG starts on port $HA_PORT with $HA_CONFIG"
     for _ in $(seq 1 90); do

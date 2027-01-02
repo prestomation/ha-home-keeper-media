@@ -19,9 +19,11 @@ so the change back gives the same item. ``KINDS`` names the kinds of this versio
 later version adds a kind with 1 more entry.
 
 ``local`` has 1 map for each purpose: ``tasks`` by loan id, ``todo`` by item id,
-``todo_remove`` for the to-do items that must go, and ``lookup`` by item id for the
-content that a title search keeps for some time. ``scan`` has the queue of the scans and
+``todo_remove`` for the to-do items that must go, ``lookup`` by item id for what a
+lookup filled in the item (``marks.py``), and ``scan`` for the queue of the scans and
 the settings of the scanner.
+
+``poster`` of an item is the file of the picture that the user gave, or None.
 
 ``read`` of an item tells how a scan read it: the reader, its certainty, the time, and
 the fields that the user typed. It is None for an item with no scan.
@@ -50,6 +52,7 @@ from .fields import (
     MediaError,
     barcode,
     boolean,
+    choice,
     choice_of,
     choice_or_none,
     count_of,
@@ -89,6 +92,13 @@ DIRECTIONS = ("out", "in")
 SIDES = ("cover", "spine", "back")
 
 _NAME = text_of(MAX_NAME, required=True)
+#: The lowest and the highest value of a number. ``get_state`` sends them to a client.
+RANGES = {
+    "year": (1000, 2200),
+    "runtime": (1, 100_000),
+    "times": (0, MAX_TIMES),
+    "yearly_goal": (1, 10_000),
+}
 
 PLACE_FIELDS: dict[str, dict[str, Check]] = {
     "rooms": {"name": _NAME, "area_id": id_or_none, "order": count_of(MAX_ORDER)},
@@ -107,7 +117,7 @@ PLACE_FIELDS: dict[str, dict[str, Check]] = {
 ITEM_FIELDS: dict[str, Check] = {
     "title": text_of(MAX_TITLE, required=True),
     "creators": str_list,
-    "year": int_of(1000, 2200),
+    "year": int_of(*RANGES["year"]),
     "barcode": barcode,
     "description": text_of(MAX_LONG),
     "genres": str_list,
@@ -135,7 +145,7 @@ KINDS: dict[str, Kind] = {
     KIND_MOVIE: Kind(
         fields={
             "original_title": text_of(MAX_TITLE),
-            "runtime": int_of(1, 100_000),
+            "runtime": int_of(*RANGES["runtime"]),
             "directors": str_list,
             "cast": str_list,
         },
@@ -174,14 +184,14 @@ STATUS_FIELDS: dict[str, Check] = {
     "rating": int_of(1, 5),
     "started": iso_date,
     "finished": iso_date,
-    "times": count_of(MAX_TIMES),
+    "times": count_of(RANGES["times"][1]),
     "private_notes": text_of(MAX_LONG),
 }
 PERSON_FIELDS: dict[str, Check] = {
     "share_status": boolean,
     "scan_auto": boolean,
     "wishlist_todo": id_or_none,
-    "yearly_goal": int_of(1, 10_000),
+    "yearly_goal": int_of(*RANGES["yearly_goal"]),
 }
 
 _BLANK_PLACE: dict[str, Record] = {
@@ -205,6 +215,26 @@ def check_fields(checks: dict[str, Check], data: Record, *, prefix: str = "") ->
     return {
         name: checks[name](value, f"{prefix}{name}") for name, value in data.items()
     }
+
+
+def check_input(checks: dict[str, Check], data: Record) -> Record:
+    """Like :func:`check_fields`, for what a caller types.
+
+    The year of a date must be in ``RANGES``, because a browser sends the year 0002
+    while a user types 2024. A document and an export with such a date still load.
+    """
+    values = check_fields(checks, data)
+    first, last = f"{RANGES['year'][0]}-01-01", f"{RANGES['year'][1]}-12-31"
+    for name, value in values.items():
+        if checks[name] is iso_date and not first <= (value or first) <= last:
+            raise MediaError("out_of_range", field=name, low=first, high=last)
+    return values
+
+
+def check_loan_format(kind: str, value: str | None) -> None:
+    """Refuse a borrowed item in a format that its kind does not have."""
+    if value is not None:
+        choice(value, "format", KINDS[kind].formats)
 
 
 def check_kind(value: Any) -> str:
@@ -239,6 +269,7 @@ def blank_item(now: str) -> Record:
         "refs": {},
         "kinds": {},
         "photos": [],
+        "poster": None,
         "read": None,
         "wishlist": None,
         "created_at": now,
@@ -309,6 +340,21 @@ def blank_person() -> Record:
         "scan_auto": True,
         "wishlist_todo": None,
         "yearly_goal": None,
+    }
+
+
+def blank_lookup() -> Record:
+    """The values of a new row in ``local.lookup``, see ``content.py``."""
+    return {
+        "source": "",
+        "id": "",
+        "language": "",
+        "at": "",
+        "tried": "",
+        "fails": 0,
+        "filled": {},
+        "poster": "",
+        "poster_due": False,
     }
 
 

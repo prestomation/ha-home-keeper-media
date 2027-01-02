@@ -208,6 +208,17 @@ def test_an_older_format_gets_the_new_number(monkeypatch):
     assert document.load({"format": 1})["format"] == 2
 
 
+@pytest.mark.parametrize("gone", [("poster", "read"), ("poster",), ("read",)])
+def test_a_document_of_a_beta(gone):
+    """0.1.0b2 had no poster and no reading, and 0.1.0b4 had no poster."""
+    state = small(context())
+    want = copy.deepcopy(state)
+    for item in state["items"].values():
+        for name in gone:
+            del item[name]
+    assert document.load(state) == want
+
+
 def test_a_document_keeps_its_photos():
     state = small(context())
     item = state["items"]["n5"]

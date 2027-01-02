@@ -216,6 +216,22 @@ async def test_the_wishlist(hass, media, home, alex, sam, call) -> None:
     assert reply["item"]["wishlist"] is None
 
 
+async def test_a_copy_and_the_wishlist(hass, media, home, alex, call) -> None:
+    """A second copy leaves the entry, and `off_wishlist` takes it away."""
+
+    async def wished() -> bool:
+        reply = await call("get_item", item_id=home["item"])
+        return reply["item"]["wishlist"] is not None
+
+    await call("add_copy", item_id=home["item"])
+    await call("add_to_wishlist", alex, item_id=home["item"])
+    await call("add_copy", item_id=home["item"])
+    assert await wished()
+    copy = (await call("add_copy", item_id=home["item"], off_wishlist=True))["copy"]
+    assert not await wished()
+    assert "off_wishlist" not in copy
+
+
 async def test_person_settings(hass, media, alex, sam, call) -> None:
     hass.states.async_set("todo.shop", "0", {"friendly_name": "Shop"})
     reply = await call("set_person_settings", sam, yearly_goal=12)
@@ -247,7 +263,7 @@ async def test_export_and_import(hass, media_entry, home, alex, call) -> None:
     await call("set_status", alex, item_id=home["item"], private_notes="secret")
     export = await call("export_data")
     assert export["format"] == 1
-    assert export["skipped"] == {"private_notes": 1}
+    assert export["skipped"]["private_notes"] == 1
     before = store.state
     same = await call("import_data", document=export)
     assert same == {"ok": True, "dry_run": False, "counts": {}, "problems": []}

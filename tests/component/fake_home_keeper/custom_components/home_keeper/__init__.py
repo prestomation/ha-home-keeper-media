@@ -1,4 +1,4 @@
-"""A small fake of Home Keeper for the component tier: a config entry and the tasks.
+"""A small fake of Home Keeper for the component tier: entry, tasks and tabs.
 
 It has the service names, the fields and the events that Home Keeper documents, and it
 keeps the tasks in memory. The real Home Keeper has its own storage, frontend and entity
@@ -20,8 +20,12 @@ DOMAIN = "home_keeper"
 DATA = "home_keeper_fake"
 
 
+def _data(hass: HomeAssistant) -> dict[str, Any]:
+    return hass.data.setdefault(DATA, {"tasks": {}, "companions": {}, "calls": []})
+
+
 def _tasks(hass: HomeAssistant) -> dict[str, dict[str, Any]]:
-    return hass.data.setdefault(DATA, {"tasks": {}, "calls": []})["tasks"]
+    return _data(hass)["tasks"]
 
 
 def _due(text: str) -> str:
@@ -45,7 +49,7 @@ def _event_data(task: dict[str, Any], origin: str | None = None) -> dict[str, An
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     """Register the fake services."""
-    data = hass.data.setdefault(DATA, {"tasks": {}, "calls": []})
+    data = _data(hass)
 
     def _record(name: str, call: ServiceCall) -> None:
         data["calls"].append((name, dict(call.data)))
@@ -94,12 +98,16 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     async def list_tasks(call: ServiceCall) -> dict[str, Any]:
         return {"tasks": [dict(t) for t in _tasks(hass).values()]}
 
+    async def register_companion(call: ServiceCall) -> None:
+        data["companions"][call.data["domain"]] = dict(call.data)
+
     for name, handler, response in (
         ("add_task", add_task, SupportsResponse.OPTIONAL),
         ("update_task", update_task, SupportsResponse.NONE),
         ("complete_task", complete_task, SupportsResponse.NONE),
         ("delete_task", delete_task, SupportsResponse.NONE),
         ("list_tasks", list_tasks, SupportsResponse.ONLY),
+        ("register_companion", register_companion, SupportsResponse.NONE),
     ):
         hass.services.async_register(DOMAIN, name, handler, supports_response=response)
     return True
@@ -107,6 +115,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
 
 async def async_setup_entry(hass: HomeAssistant, entry: Any) -> bool:
     """Load the config entry. The services exist without it, as in Home Keeper."""
+    hass.bus.async_fire("home_keeper_register_companions")
     return True
 
 

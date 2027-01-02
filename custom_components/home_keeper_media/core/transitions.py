@@ -11,7 +11,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
-from . import rules
+from . import marks, rules
 from .fields import (
     MAX_SHORT,
     MAX_TIMES,
@@ -42,7 +42,9 @@ from .models import (
     blank_place,
     blank_status,
     check_fields,
+    check_input,
     check_item,
+    check_loan_format,
 )
 
 #: The word for 1 record of a section, in the event names and the error keys.
@@ -308,6 +310,7 @@ def _with_item_data(item: Record, data: Record) -> Record:
     out["kinds"] = kinds
     if out["kind"] == KIND_OTHER and not rules.label_of(out):
         raise MediaError("field_required", field="other.label")
+    marks.check_new_ids(item["refs"], out)
     return out
 
 
@@ -322,16 +325,33 @@ def add_item(state: State, data: Record, ctx: Context) -> Change:
 
 
 def update_item(state: State, item_id: str, data: Record, ctx: Context) -> Change:
-    """Change an item. A new kind keeps the fields of the old kind in the document."""
+    """Change an item. A new kind keeps the fields of the old kind in the document.
+
+    The link belongs to the old kind. So a new kind also does what
+    :func:`~.content.unlink_item` does, and what the user typed stays.
+    """
     old = get(state, "items", item_id)
-    item, changed = _merge(old, _with_item_data(old, data))
+    typed = item = _with_item_data(old, data)
     draft = Draft(state)
+    gone = []
+    if item["kind"] != old["kind"]:
+        row = marks.touched(state, old, item) or marks.row_of(state, item_id)
+        item = marks.unlinked(item, row, data.get("refs") or ())
+        typed = typed | {"refs": item["refs"]}
+        gone = [marks.POSTER] if marks.sees_poster_go(old, row) else []
+        draft.drop_local(marks.LOCAL, item_id)
+    item, changed = _merge(old, item)
     if changed:
         item["updated_at"] = ctx.now
         if item["read"]:
-            item["read"] = _typed(item["read"], old, item)
+            item["read"] = _typed(item["read"], old, typed)
         draft.put("items", item)
-        draft.fire("item_updated", id=item_id, kind=item["kind"], changed=changed)
+        if new := marks.touched(draft.state, old, typed):
+            rows = draft.state["local"].get(marks.LOCAL, {})
+            draft.section("local")[marks.LOCAL] = rows | {item_id: new}
+        draft.fire(
+            "item_updated", id=item_id, kind=item["kind"], changed=changed + gone
+        )
     return draft.done(item)
 
 
@@ -356,7 +376,7 @@ def delete_item(state: State, item_id: str) -> Change:
             _put_rows(draft, person, {k: v for k, v in rows.items() if k != item_id})
     del draft.section("items")[item_id]
     draft.leave_list(item_id)
-    draft.drop_local("lookup", item_id)
+    draft.drop_local(marks.LOCAL, item_id)
     draft.fire("item_removed", id=item_id, kind=item["kind"])
     return draft.done(item)
 
@@ -420,16 +440,26 @@ def check_copy(state: State, copy: Record) -> None:
         raise MediaError("digital_no_loan")
 
 
-def add_copy(state: State, item_id: str, data: Record, ctx: Context) -> Change:
-    """Add a copy. The first copy of an item takes it off the wishlist."""
+def add_copy(
+    state: State,
+    item_id: str,
+    data: Record,
+    ctx: Context,
+    *,
+    off_wishlist: bool = False,
+) -> Change:
+    """Add a copy. The first copy of an item takes it off the wishlist.
+
+    With *off_wishlist*, a later copy does that too.
+    """
     item = get(state, "items", item_id)
     copy = blank_copy(ctx.now) | {"item_id": item_id}
     copy["format"] = KINDS[item["kind"]].formats[0]
-    copy |= check_fields(COPY_FIELDS, data)
+    copy |= check_input(COPY_FIELDS, data)
     check_copy(state, copy)
     copy["id"] = ctx.new_id()
     draft = Draft(state)
-    if item["wishlist"] and not rules.copies_of(state, item_id):
+    if item["wishlist"] and (off_wishlist or not rules.copies_of(state, item_id)):
         clear_wishlist(draft, item)
     draft.put("copies", copy)
     draft.fire("copy_added", id=copy["id"], item_id=item_id)
@@ -439,7 +469,7 @@ def add_copy(state: State, item_id: str, data: Record, ctx: Context) -> Change:
 def update_copy(state: State, copy_id: str, data: Record) -> Change:
     """Change a copy. A new ``shelf_id`` moves it. A digital copy leaves its shelf."""
     old = get(state, "copies", copy_id)
-    values = check_fields(COPY_FIELDS, data)
+    values = check_input(COPY_FIELDS, data)
     if values.get("format") == FORMAT_DIGITAL:
         values.setdefault("shelf_id", None)
     copy, changed = _merge(old, values)
@@ -484,9 +514,10 @@ def check_loan(loan: Record) -> None:
 
 def _start_loan(state: State, base: Record, data: Record, ctx: Context) -> Change:
     loan = blank_loan(ctx.today) | base
-    loan |= check_fields(LOAN_FIELDS, {"party": None} | data)
+    loan |= check_input(LOAN_FIELDS, {"party": None} | data)
     loan["started"] = loan["started"] or ctx.today
     check_loan(loan)
+    check_loan_format(get(state, "items", loan["item_id"])["kind"], loan["format"])
     loan["id"] = ctx.new_id()
     draft = Draft(state)
     draft.put("loans", loan)
@@ -530,11 +561,13 @@ def update_loan(state: State, loan_id: str, data: Record) -> Change:
     A date for ``returned`` ends the loan, and None opens it again.
     """
     old = get(state, "loans", loan_id)
-    values = check_fields(LOAN_FIELDS | {"returned": iso_date}, data)
+    values = check_input(LOAN_FIELDS | {"returned": iso_date}, data)
     if "started" in values and values["started"] is None:
         raise MediaError("field_required", field="started")
     loan, changed = _merge(old, values)
     check_loan(loan)
+    if "format" in changed:
+        check_loan_format(state["items"][loan["item_id"]]["kind"], loan["format"])
     draft = Draft(state)
     opens = rules.is_open(loan) and not rules.is_open(old)
     if opens and loan["copy_id"] is not None:
@@ -557,7 +590,8 @@ def return_loan(
     old = get(state, "loans", loan_id)
     if not rules.is_open(old):
         raise MediaError("loan_already_returned")
-    when = iso_date(returned, "returned") or max(ctx.today, old["started"])
+    typed = check_input({"returned": iso_date}, {"returned": returned})["returned"]
+    when = typed or max(ctx.today, old["started"])
     loan = old | {"returned": when}
     check_loan(loan)
     draft = Draft(state)
@@ -601,7 +635,7 @@ def set_status(
     """
     get(state, "items", item_id)
     person = text(person_id, "person_id", MAX_SHORT, required=True)
-    values = check_fields(STATUS_FIELDS, data)
+    values = check_input(STATUS_FIELDS, data)
     rows = state["statuses"].get(person, {})
     old = rows.get(item_id)
     base = old or blank_status(ctx.now)

@@ -7,7 +7,6 @@ import io
 import json
 import os
 import re
-import shutil
 import time
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -28,7 +27,7 @@ from homeassistant.util import dt as dt_util
 from homeassistant.util.file import WriteError
 from PIL import Image
 
-from custom_components.home_keeper_media import scan_kit, scans
+from custom_components.home_keeper_media import api_surface, scan_kit, scans
 from custom_components.home_keeper_media.const import DOMAIN, PHOTO_FOLDER
 from custom_components.home_keeper_media.scan_kit.files import KEEP_SECONDS, PhotoFiles
 
@@ -73,15 +72,6 @@ class FakeAI(ai_task.AITaskEntity):
         if self.error:
             raise self.error
         return ai_task.GenDataTaskResult(chat_log.conversation_id, self.answer)
-
-
-@pytest.fixture(autouse=True)
-def no_old_photos(hass) -> Iterator[None]:
-    """The harness of an old Home Assistant has 1 folder for all tests."""
-    folder = hass.config.path(".storage", PHOTO_FOLDER)
-    shutil.rmtree(folder, ignore_errors=True)
-    yield
-    shutil.rmtree(folder, ignore_errors=True)
 
 
 @pytest.fixture
@@ -846,7 +836,7 @@ async def test_who_sees_a_photo(
     hass, call, scan, hass_client, hass_read_only_access_token, hass_client_no_auth
 ) -> None:
     await scan()
-    url = f"/api/{DOMAIN}/scan_photos/{A}.jpg"
+    url = api_surface.SCAN_PHOTO_PATH.format(file=f"{A}.jpg")
     admin, user = await hass_client(), await hass_client(hass_read_only_access_token)
     nobody = await hass_client_no_auth()
     assert (await admin.get(url)).status == 200

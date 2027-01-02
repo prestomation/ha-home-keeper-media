@@ -41,7 +41,6 @@ def task_count(hass) -> int:
 @pytest.fixture
 async def storage(hass, tmp_path) -> Path:
     """The real storage directory of the test. It comes before each config entry."""
-    hass.config.config_dir = str(tmp_path)
     path = tmp_path / ".storage"
     await hass.async_add_executor_job(path.mkdir)
     return path

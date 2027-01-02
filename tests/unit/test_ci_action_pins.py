@@ -72,3 +72,13 @@ def test_a_job_with_no_permissions_block_counts_as_a_write_job() -> None:
     assert _writes({"contents": "read", "issues": "write"})
     assert not _writes({"contents": "read"})
     assert not _writes("read-all")
+
+
+def test_each_third_party_action_has_1_pin() -> None:
+    pins: dict[str, set[str]] = {}
+    for path in _WORKFLOWS.glob("*.yml"):
+        for job in yaml.safe_load(path.read_text(encoding="utf-8"))["jobs"].values():
+            for step in job.get("steps") or []:
+                name, _, pin = step.get("uses", "").partition("@")
+                pins.setdefault(name, set()).add(pin)
+    assert {name: found for name, found in pins.items() if len(found) > 1} == {}

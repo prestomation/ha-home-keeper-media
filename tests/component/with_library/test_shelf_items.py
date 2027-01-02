@@ -7,6 +7,9 @@ from __future__ import annotations
 
 import importlib
 import json
+import os
+import re
+from pathlib import Path
 from types import ModuleType
 from typing import Any
 
@@ -176,3 +179,22 @@ async def test_each_library_shares_its_places(hass, book, media, call) -> None:
     assert places["status"] == "shared"
     if _shelf_users() is None:
         assert _shelves(places, "library_books") == {"Top": None, "Low": None}
+
+
+def test_the_links_to_the_library_go_to_its_pages() -> None:
+    """The addresses in this frontend, and the router of the library."""
+    here = (
+        Path(__file__).parents[3] / "custom_components/home_keeper_media/frontend/src"
+    )
+    there = Path(os.environ["LIBRARY_SRC"]) / "custom_components/home_keeper_library"
+    tab = re.search(r'^TAB_ID.*= "(.+)"$', (there / "const.py").read_text(), re.M)
+    assert tab
+    markup = (here / "markup.ts").read_text()
+    assert f"LIBRARY_BASE = '/home-keeper/{tab[1]}';" in markup
+    router = (there / "frontend/src/utils.ts").read_text()
+    assert "`${LIBRARY_BASE}/books;shelf=${" in markup
+    filters = re.search(r"^  books: \[(.+)\],$", router, re.M)
+    assert filters
+    assert "'shelf'" in filters[1]
+    assert "`${LIBRARY_BASE}/shelves${" in (here / "tab-shelves.ts").read_text()
+    assert "head === 'shelves'" in router

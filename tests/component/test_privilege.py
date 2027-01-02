@@ -19,6 +19,7 @@ NEEDED = {
     "update_shelf": {"shelf_id": "x"},
     "delete_shelf": {"shelf_id": "x"},
     "import_data": {"document": {}},
+    "lookup": {"kind": "movie"},
     "move_copy": {"copy_id": "x", "shelf_id": "x"},
     "add_copy": {"item_id": "x"},
     "add_scan_photo": {"scan_id": "x", "file": "x", "side": "cover"},
@@ -47,6 +48,9 @@ NEEDED = {
             "set_status",
             "clear_status",
             "get_item",
+            "refresh_item",
+            "unlink_item",
+            "remove_poster",
         )
     },
 }

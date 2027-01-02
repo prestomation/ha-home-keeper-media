@@ -4,11 +4,48 @@
       "user": {
         "title": "Home Keeper Media",
         "description": "Aggiungi Home Keeper Media alla tua casa."
+      },
+      "reconfigure": {
+        "title": "Ricerca di titoli",
+        "description": "La ricerca di titoli di film usa TMDB con il tuo token.",
+        "menu_options": {
+          "token": "Usa un altro token",
+          "remove_token": "Rimuovi il token"
+        }
+      },
+      "token": {
+        "title": "Token di TMDB",
+        "description": "Home Keeper Media può trovare i film per titolo su TMDB. Serve il token di accesso in lettura all'API del tuo account TMDB: {url}",
+        "data": {
+          "tmdb_token": "Token di accesso in lettura all'API"
+        }
+      },
+      "remove_token": {
+        "title": "Rimuovi il token",
+        "description": "Questo rimuove il token, i dettagli e le locandine arrivati da TMDB. Restano i titoli, gli anni, i collegamenti e tutto ciò che hai scritto o modificato."
+      },
+      "reauth_confirm": {
+        "title": "TMDB rifiuta il token",
+        "description": "Inserisci un nuovo token di accesso in lettura all'API del tuo account TMDB: {url}",
+        "data": {
+          "tmdb_token": "Token di accesso in lettura all'API"
+        }
       }
+    },
+    "error": {
+      "use_read_token": "Questa è la chiave API. Usa il token di accesso in lettura all'API, che è più lungo.",
+      "invalid_token": "Questo non è un token di accesso in lettura all'API. Copialo di nuovo.",
+      "lookup_refused": "TMDB rifiuta questo token.",
+      "lookup_offline": "TMDB ora non risponde. Riprova più tardi.",
+      "lookup_bad_reply": "TMDB dà una risposta che non si può usare. Riprova più tardi.",
+      "lookup_busy": "TMDB riceve troppe richieste ora. Riprova tra qualche minuto."
     },
     "abort": {
       "home_keeper_missing": "Home Keeper Media richiede Home Keeper. Installa Home Keeper, riavvia Home Assistant e poi aggiungi di nuovo Home Keeper Media. Passi di installazione: {url}",
-      "home_keeper_not_set_up": "Aggiungi prima l'integrazione Home Keeper."
+      "home_keeper_not_set_up": "Aggiungi prima l'integrazione Home Keeper.",
+      "token_saved": "La ricerca di titoli è pronta.",
+      "token_removed": "Il token è stato rimosso. I dettagli di TMDB spariranno presto.",
+      "home_keeper_too_old": "Questo Home Keeper non ha posto per la scheda Media. Aggiorna Home Keeper, riavvia Home Assistant e poi aggiungi di nuovo Home Keeper Media."
     }
   },
   "issues": {
@@ -23,6 +60,10 @@
     "todo_list_missing": {
       "title": "Manca un elenco di cose da fare",
       "description": "Home Keeper Media mette le cose da comprare in questo elenco di cose da fare: {lists}. Al momento non è presente in Home Assistant. Aggiungi di nuovo l'elenco o scegline un altro con l'azione `home_keeper_media.set_person_settings`."
+    },
+    "home_keeper_too_old": {
+      "title": "Home Keeper è troppo vecchio",
+      "description": "Questo Home Keeper non ha posto per la scheda Media. Aggiorna Home Keeper e riavvia Home Assistant. Fino ad allora la scheda della dashboard, i servizi e le entità funzionano ancora."
     }
   },
   "entity": {
@@ -55,6 +96,12 @@
         "out": "Riavere {title} da {party}",
         "in": "Restituire {title} a {party}",
         "prompt": "Completare l'attività restituisce il prestito."
+      }
+    },
+    "panel": {
+      "options": {
+        "tab": "Media",
+        "companion": "Film e altri media, con scaffali, prestiti e liste dei desideri."
       }
     }
   },
@@ -193,6 +240,42 @@
     },
     "import_other_item": {
       "message": "Il record {id} appartiene a un altro elemento."
+    },
+    "lookup_no_key": {
+      "message": "La ricerca di titoli ha bisogno di un token di TMDB. Riconfigura Home Keeper Media per aggiungerne uno."
+    },
+    "lookup_refused": {
+      "message": "TMDB rifiuta il token. Riconfigura Home Keeper Media per inserirne uno nuovo."
+    },
+    "lookup_offline": {
+      "message": "TMDB ora non risponde. Riprova più tardi."
+    },
+    "lookup_bad_reply": {
+      "message": "TMDB dà una risposta che non si può usare. Riprova più tardi."
+    },
+    "lookup_busy": {
+      "message": "TMDB riceve troppe richieste ora. Riprova tra qualche minuto."
+    },
+    "lookup_kind": {
+      "message": "Non c'è una ricerca di titoli per il tipo \"{kind}\"."
+    },
+    "lookup_not_found": {
+      "message": "{source} non ha schede con l'ID {id}."
+    },
+    "lookup_no_barcode": {
+      "message": "{source} non può cercare un codice a barre. Cerca il titolo."
+    },
+    "lookup_no_link": {
+      "message": "L'elemento non ha un collegamento. Seleziona prima una scheda."
+    },
+    "lookup_changed": {
+      "message": "Il collegamento dell'elemento è cambiato durante la ricerca. Riprova."
+    },
+    "poster_unreadable": {
+      "message": "Home Keeper Media non può leggere questa immagine. Usa un file JPEG, PNG o WebP."
+    },
+    "poster_too_large": {
+      "message": "L'immagine è troppo grande. Il massimo è {mb} MB."
     },
     "scan_gone": {
       "message": "La scansione non c'è più."
@@ -445,6 +528,10 @@
         "copy": {
           "name": "Nuova copia",
           "description": "I campi di una copia da aggiungere con l'elemento, per esempio shelf_id e format."
+        },
+        "ref": {
+          "name": "Collegamento",
+          "description": "La fonte e l'ID di una scheda, dalla risposta della ricerca di titoli."
         }
       }
     },
@@ -559,6 +646,10 @@
         "note": {
           "name": "Nota",
           "description": "Una nota breve."
+        },
+        "off_wishlist": {
+          "name": "Rimozione dalla lista dei desideri",
+          "description": "Toglie l'elemento dalla lista dei desideri, anche se aveva già una copia."
         }
       }
     },
@@ -767,7 +858,7 @@
           "description": "L'ID o l'entità della persona. Il valore predefinito è la persona dell'utente."
         },
         "buy": {
-          "name": "Compra",
+          "name": "Acquisto previsto",
           "description": "Metti l'elemento nell'elenco di cose da fare dei desideri della persona."
         }
       }
@@ -843,7 +934,7 @@
           "description": "L'ID o l'entità della persona. Il valore predefinito è la persona dell'utente."
         },
         "share_status": {
-          "name": "Condividi stato",
+          "name": "Stato condiviso",
           "description": "Gli altri utenti vedono lo stato. Se disattivato, i sensori e l'elenco di cose da fare della persona non sono disponibili."
         },
         "yearly_goal": {
@@ -857,6 +948,62 @@
         "scan_auto": {
           "name": "Foto automatiche",
           "description": "Lo scanner scatta una foto da solo quando riesce a leggere un titolo."
+        }
+      }
+    },
+    "lookup": {
+      "name": "Cerca titolo",
+      "description": "Cerca un titolo o un codice a barre in una fonte come TMDB.",
+      "fields": {
+        "kind": {
+          "name": "Tipo",
+          "description": "Il tipo dell'elemento. Usa «other» per musica, giochi e tutto il resto."
+        },
+        "query": {
+          "name": "Testo di ricerca",
+          "description": "Il titolo o una parte di esso."
+        },
+        "year": {
+          "name": "Anno",
+          "description": "L'anno della prima uscita."
+        },
+        "barcode": {
+          "name": "Codice a barre",
+          "description": "Il codice EAN o UPC."
+        }
+      }
+    },
+    "refresh_item": {
+      "name": "Rileggi elemento",
+      "description": "Legge di nuovo i dettagli di un elemento collegato. I valori che hai modificato restano.",
+      "fields": {
+        "item_id": {
+          "name": "Elemento",
+          "description": "L'ID dell'elemento."
+        },
+        "ref": {
+          "name": "Collegamento",
+          "description": "La fonte e l'ID di una scheda, dalla risposta della ricerca di titoli."
+        }
+      }
+    },
+    "unlink_item": {
+      "name": "Scollega elemento",
+      "description": "Rimuove il collegamento e i dettagli arrivati con esso. Il titolo resta.",
+      "fields": {
+        "item_id": {
+          "name": "Elemento",
+          "description": "L'ID dell'elemento."
+        }
+      }
+    },
+    "remove_poster": {
+      "name": "Rimuovi locandina",
+      "description": "Rimuove la locandina che l'elemento mostra.",
+      "fields": {
+        "item_id": {
+          "name": "Elemento",
+          "description": "L'ID dell'elemento."
         }
       }
     },

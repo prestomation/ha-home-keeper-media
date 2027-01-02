@@ -21,9 +21,10 @@ from hypothesis.stateful import (
 )
 
 from custom_components.home_keeper_media import scan_rows
-from custom_components.home_keeper_media.core import rules, scan
+from custom_components.home_keeper_media.core import content, marks, rules, scan
 from custom_components.home_keeper_media.core import transitions as tr
 from custom_components.home_keeper_media.core.fields import MediaError
+from custom_components.home_keeper_media.core.lookup import Content, Ref
 from custom_components.home_keeper_media.scan_form import SCAN_FORM
 from custom_components.home_keeper_media.scan_kit import queue as q
 from custom_components.home_keeper_media.scan_kit import store, view
@@ -123,6 +124,66 @@ def test_a_scan_with_no_reading(state, ctx):
     assert (read["by"], read["name"], read["certainty"]) == ("", "", 0)
     with pytest.raises(MediaError, match="field_required"):
         add(state, ctx, scanned(readings=(), shown=-1, state=q.FAILED))
+
+
+# ── A scan and a title search ────────────────────────────────────────────────
+
+REF = Ref("tmdb", "7")
+FILM = {
+    "title": "Night Ferry",
+    "year": 1998,
+    "description": "A ferry leaves late.",
+    "movie": {"runtime": 104, "directors": ["Mira Voss"]},
+}
+NEWER = {
+    "title": "The Night Ferry",
+    "year": 1999,
+    "description": "New text.",
+    "movie": {"runtime": 105, "directors": ["Ada Lund"]},
+}
+
+
+def looked_up(values, poster="tmdb-a.jpg"):
+    return content.Reading(REF, Content(values), "en", poster)
+
+
+def shown_values(item):
+    movie = item["kinds"]["movie"]
+    return (item["title"], item["year"], movie["directors"], movie["runtime"])
+
+
+def test_a_search_keeps_the_values_of_a_scan(state, ctx):
+    change = add(state, ctx)
+    key, photos = change.record["id"], change.record["photos"]
+    change = content.fill(change.state, key, looked_up(FILM), ctx, link=True)
+    assert shown_values(change.record) == ("Heat", 1995, ["Michael Mann"], 104)
+    change = content.fill(change.state, key, looked_up(NEWER), ctx)
+    assert shown_values(change.record) == ("Heat", 1995, ["Michael Mann"], 105)
+    assert change.record["description"] == "New text."
+    assert change.record["photos"] == photos
+    assert change.record["read"]["by_hand"] == []
+
+
+def test_a_renewal_keeps_the_accepted_values_of_a_new_reading(state, ctx):
+    change = content.add_item(state, {}, looked_up(FILM), ctx)
+    key = change.record["id"]
+    row = scanned(HEAT | {"title": "NIGHT FERRY II"}, key)
+    change = add(change.state, ctx, row, fields=["year", "creator"])
+    assert shown_values(change.record) == ("Night Ferry", 1995, ["Michael Mann"], 104)
+    filled = marks.row_of(change.state, key)["filled"]
+    assert (filled["year"], filled["movie.directors"]) == ("", "")
+    assert filled["title"]
+    change = content.fill(change.state, key, looked_up(NEWER, "tmdb-b.jpg"), ctx)
+    assert shown_values(change.record) == (
+        "The Night Ferry",
+        1995,
+        ["Michael Mann"],
+        105,
+    )
+    assert content.poster_of(change.state, change.record) == ("tmdb-b.jpg", "tmdb")
+    assert len(change.record["photos"]) == 2
+    unlinked = content.unlink_item(change.state, key).record
+    assert shown_values(unlinked)[1:] == (1995, ["Michael Mann"], None)
 
 
 # ── What the user saw ────────────────────────────────────────────────────────

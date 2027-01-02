@@ -5,7 +5,8 @@
 #   source .venv/bin/activate
 #
 # The Python packages go in .venv, which git ignores. Vale goes in BIN_DIR (default:
-# ~/.local/bin). A second run updates what is there. The Docker tiers also need Docker.
+# ~/.local/bin). The npm packages go in node_modules. A second run updates what is there.
+# The Docker tiers also need Docker.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 PYTHON="${PYTHON:-python3.14}"
@@ -25,8 +26,7 @@ MUTMUT="$(grep -oE 'mutmut==[0-9.]+' .github/workflows/mutation.yml | head -1)"
 [ -x .venv/bin/python ] || "$PYTHON" -m venv .venv
 .venv/bin/python -m pip install --quiet --upgrade pip
 .venv/bin/python -m pip install --quiet -r requirements-test.txt \
-  -r requirements-ha-test.txt -r requirements-typing.txt \
-  home-assistant-frontend "$MUTMUT"
+  -r requirements-ha-test.txt -r requirements-typing.txt "$MUTMUT"
 PYTHON=.venv/bin/python bash ci/install-ai-deps.sh
 
 if [ "$("$BIN_DIR/vale" --version 2>/dev/null)" != "vale version $VALE_VERSION" ]; then
@@ -41,4 +41,12 @@ if [ "$("$BIN_DIR/vale" --version 2>/dev/null)" != "vale version $VALE_VERSION" 
     | tar -xz -C "$BIN_DIR" vale
 fi
 "$BIN_DIR/vale" sync
+
+# The frontend: vitest and Stryker in the root, Rollup and TypeScript in the frontend,
+# Playwright with its browser in tests/e2e, and Docusaurus in website.
+for DIR in . custom_components/home_keeper_media/frontend tests/e2e website; do
+  npm ci --ignore-scripts --no-audit --no-fund --prefix "$DIR"
+done
+(cd tests/e2e && npx playwright install --with-deps chromium) \
+  || echo "[setup] No browser. Set CHROMIUM_EXEC to one that is here." >&2
 echo "[setup] Done. Run: source .venv/bin/activate"

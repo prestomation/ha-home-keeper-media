@@ -37,7 +37,8 @@ PANEL = "docs/guide/start/panel.md"
 CARD = "docs/guide/views/dashboard-card.md"
 TRACKED = {PANEL, CARD}
 LIVE = "https://prestomation.github.io/ha-home-keeper-media/"
-NEXT = "https://prestomation.github.io/ha-home-keeper-media/next/"
+#: The repository at the tag of a beta. No site has the guide of a beta.
+TAG = "https://github.com/prestomation/ha-home-keeper-media/blob/v0.2.0b1/"
 RELEASE = "https://github.com/prestomation/ha-home-keeper-media/releases/tag/v0.2.0b1"
 
 
@@ -193,11 +194,12 @@ class TestIssuesDocs:
             }
         ]
 
-    def test_next_links_with_or_without_a_slash(self):
+    def test_links_at_a_tag_with_or_without_a_slash(self):
         text = f"- **Lead.** (Fixes #4)\n  Docs: {PANEL}\n"
-        for base in (NEXT, NEXT.rstrip("/")):
+        for base in (TAG, TAG.rstrip("/")):
             [entry] = _mod.issues(text, base)
-            assert entry["docs"] == [{"path": PANEL, "url": f"{NEXT}docs/guide/panel"}]
+            assert entry["docs"] == [{"path": PANEL, "url": f"{TAG}{PANEL}"}]
+        assert _mod.docs_links(["README.md"], TAG) == []
 
     def test_several_fixes_share_the_docs(self):
         found = _mod.issues(f"- **Lead.** (Fixes #4, fixes #5)\n  Docs: {PANEL}\n")
@@ -270,8 +272,8 @@ class TestComment:
         entry = {
             **self.entry,
             "docs": [
-                {"path": PANEL, "url": f"{NEXT}docs/guide/panel"},
-                {"path": CARD, "url": f"{NEXT}docs/guide/dashboard-card"},
+                {"path": PANEL, "url": f"{TAG}{PANEL}"},
+                {"path": CARD, "url": f"{TAG}{CARD}"},
             ],
         }
         titles = {PANEL: "The panel"}
@@ -280,8 +282,8 @@ class TestComment:
             "(Fixes #4)\n\nTo try",
             "(Fixes #4)\n"
             "\n**Docs for this change:**\n\n"
-            f"- [The panel]({NEXT}docs/guide/panel)\n"
-            f"- [{CARD}]({NEXT}docs/guide/dashboard-card)\n"
+            f"- [The panel]({TAG}{PANEL})\n"
+            f"- [{CARD}]({TAG}{CARD})\n"
             "\nTo try",
         )
 
@@ -464,14 +466,14 @@ class TestCommandLine:
 
     def test_json_has_the_docs(self, changelog):
         result = _run(
-            "--version", "0.2.0b1", "--json", "--docs-base", NEXT, changelog=changelog
+            "--version", "0.2.0b1", "--json", "--docs-base", TAG, changelog=changelog
         )
         assert result.returncode == 0, result.stderr
         assert json.loads(result.stdout) == [
             {
                 "number": 4,
                 "summary": "**Lead.** (Fixes #4)",
-                "docs": [{"path": PANEL, "url": f"{NEXT}docs/guide/panel"}],
+                "docs": [{"path": PANEL, "url": f"{TAG}{PANEL}"}],
             }
         ]
 
@@ -487,7 +489,7 @@ class TestCommandLine:
             "0.2.0b1",
             "--comments",
             "--docs-base",
-            NEXT,
+            TAG,
             "--release-url",
             RELEASE,
             "--prerelease",
@@ -500,7 +502,7 @@ class TestCommandLine:
         assert entry["body"] == _beta_without_docs().replace(
             "(Fixes #4)\n\nTo try",
             "(Fixes #4)\n\n**Docs for this change:**\n\n"
-            f"- [{PANEL}]({NEXT}docs/guide/panel)\n\nTo try",
+            f"- [{PANEL}]({TAG}{PANEL})\n\nTo try",
         )
         # One line of JSON, so the file is a clean input for the next step.
         assert result.stdout.count("\n") == 1

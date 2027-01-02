@@ -36,6 +36,8 @@ source_paths = ["custom_components/home_keeper_media"]
 # a PR that changes no mutable code. A bare file needs its directory earlier in the list.
 also_copy = [
     "ci",
+    "custom_components/home_keeper_media/frontend/src",
+    "custom_components/home_keeper_media/frontend/rollup.config.mjs",
     ".github/workflows",
     "CHANGELOG.md",
     "README.md",
@@ -46,20 +48,25 @@ also_copy = [
     "tests/unit",
     "tests/noise",
     "tests/integration/ha_config",
+    "website/scripts",
 ]
 # The pure core. The rest of the integration imports Home Assistant, and only the slower
 # tiers run it. A new pure module goes in this list (tests/unit/test_mutation_surface.py).
 only_mutate = [
+    "custom_components/home_keeper_media/core/batch.py",
+    "custom_components/home_keeper_media/core/content.py",
     "custom_components/home_keeper_media/core/document.py",
     "custom_components/home_keeper_media/core/fields.py",
     "custom_components/home_keeper_media/core/loan_tasks.py",
     "custom_components/home_keeper_media/core/lookup.py",
+    "custom_components/home_keeper_media/core/marks.py",
     "custom_components/home_keeper_media/core/models.py",
     "custom_components/home_keeper_media/core/places.py",
     "custom_components/home_keeper_media/core/projections.py",
     "custom_components/home_keeper_media/core/rules.py",
     "custom_components/home_keeper_media/core/scan.py",
     "custom_components/home_keeper_media/core/schedule.py",
+    "custom_components/home_keeper_media/core/tmdb.py",
     "custom_components/home_keeper_media/core/transfer.py",
     "custom_components/home_keeper_media/core/transitions.py",
     "custom_components/home_keeper_media/core/up_next.py",
@@ -82,22 +89,34 @@ line_width = 100
 max_exceptions = 2
 duplicate_min_words = 12
 # Every file here must be in at least one design doc's `implements`.
-coverage = ["custom_components/home_keeper_media/**/*.py"]
+coverage = [
+    "custom_components/home_keeper_media/**/*.py",
+    "custom_components/home_keeper_media/frontend/src/**/*.ts",
+]
 uncovered = []
 link_scan = ["**/*.md"]
-link_skip = ["CHANGELOG.md", "**/node_modules/**"]
+link_skip = [
+    "CHANGELOG.md",
+    "**/node_modules/**",
+    "website/docs/**",
+    "website/developer/**",
+]
 # Where a backticked file or `module.func` reference may live.
 code_dirs = [
     "custom_components/home_keeper_media",
     "custom_components/home_keeper_media/core",
+    "custom_components/home_keeper_media/frontend",
+    "custom_components/home_keeper_media/frontend/src",
+    "custom_components/home_keeper_media/frontend/test",
     "ci",
     "tests",
     "docs",
 ]
-code_ref_ignore = []
+code_ref_ignore = ["media-tab.js", "media-card.js", "tab-scan.ts"]
 # Files whose text is searched for a `docs/...md` path that must exist.
 # Test fixtures name docs that do not exist on purpose.
 doc_ref_skip = [
+    "tests/frontend/**",
     "tests/unit/test_docs_cli.py",
     # Wrong `Docs:` paths, on purpose.
     "tests/unit/test_release_docs.py",

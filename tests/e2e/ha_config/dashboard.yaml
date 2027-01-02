@@ -1,0 +1,11 @@
+
+# The dashboard with the card. ci/e2e-up.sh puts this at the end of configuration.yaml.
+lovelace:
+  mode: storage
+  dashboards:
+    home-keeper-media-e2e:
+      mode: yaml
+      title: Media
+      icon: mdi:movie-open
+      show_in_sidebar: true
+      filename: home-keeper-media-e2e.yaml

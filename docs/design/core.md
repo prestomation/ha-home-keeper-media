@@ -9,9 +9,8 @@ implements:
   - custom_components/home_keeper_media/core/transitions.py
   - custom_components/home_keeper_media/core/document.py
   - custom_components/home_keeper_media/core/transfer.py
-  - custom_components/home_keeper_media/core/lookup.py
 related: [architecture, shared-places, store-and-services, cover-scan]
-source_hash: 3830f9d1039b
+source_hash: 3a6183ca66a2
 ---
 
 # Pure core
@@ -60,6 +59,8 @@ the genres, the tags, the notes and `refs`. `refs` has the id of the item at eac
 has the label that the user typed, such as "Vinyl". `photos` and `read` come from a
 [scan](cover-scan.md). `rules.group_key` gives the group of an item
 in a list, with the label in a loose form, so "vinyl" and "Vinyl" are 1 group.
+A new kind keeps each section, but the link and the content of a lookup go away
+([movie-lookup.md](movie-lookup.md)).
 
 **Copy and loan.** A copy on loan keeps its `shelf_id`. `rules.where_is` looks for an open loan
 first, then for the shelf. A return thus gives the place from before the loan. A digital copy has
@@ -72,16 +73,20 @@ open loan.
 `transitions.Change`: a new document, the record and the events. The new document shares each
 untouched section with the old one. An error comes before any change, so a refused call leaves the
 document as it was. `transitions.Context` gives the time, the date and the ids. `Change.then` joins
-2 transitions to 1 change, such as a new item with its copy.
+2 transitions to 1 change, such as a new item with its copy. The first copy of an item takes it off
+the wishlist. With `off_wishlist`, `add_copy` does this for each copy, in the same change.
 
 **Lists.** `rules.copies_by_item` and `rules.open_loans` read a section 1 time. A caller that shows
 many items gives this index to `rules.where_is`.
 
 **Export and import.** `transfer.build_export` gives lists of records with the fields that this
-version knows. It leaves out `local` and `shelf_owner`, which are for 1 installation, and the
-photos with `read`. `transfer.plan_import` checks each record with the same field checks as a
-service call. A wrong record gives a problem with its section and its index, and the other records
-go on. The same import again changes nothing.
+version knows. It leaves out `local` and `shelf_owner`, which are for 1 installation, the photos
+with `read`, the posters and the content of a lookup. `transfer.plan_import` checks each record with
+the same field checks as a service call. A wrong record gives a problem with its section and its
+index, and the other records go on. The same import again changes nothing.
+
+Only a service call also checks the year of a date (`models.check_input`) and that the kind of the
+item has the format of a loan. A document or a file from before these checks still loads.
 
 An import finds a record by its id. A row without a good id gets an id from its text, which is the
 same each time. A second row for the same record is a problem.
@@ -90,6 +95,9 @@ A row with a new id can also match an item by its title, its kind, its year and 
 place by its name. The import uses this match only if 1 row and 1 free record fit. A record that
 another row finds by its id is not free. In each other case the row is a new record. After such a
 match, the import only fills the empty fields of the record, its `refs` and its statuses.
+
+`models.RANGES` has the lowest and the highest value of each number, and `projections.limits` gives
+them to the screens.
 
 The checks of a copy and of a loan are the ones of the services. The first copy of an item takes it
 off the wishlist, unless the file has the wishlist of that item.
@@ -101,10 +109,11 @@ caller does not know.
 A copy can need its loan first, and a loan its copy. The import thus reads the rows of both
 sections again, until no more rows fit.
 
-**Lookup and scan.** `lookup.LookupProvider` is the interface of a title search for 1 kind.
-`lookup.RecognizedItem` is the result of a scan of a cover. `item_data` and `copy_data` turn it
-into the input of `transitions.add_item` and `transitions.add_copy`. A word for a kind that this
-version does not know becomes the label of an item of the kind `other`.
+**Lookup and scan.** The [movie lookup](movie-lookup.md) has the interface of a title search, and
+the rules for what it fills in an item. `lookup.RecognizedItem` is the result of a scan of a cover.
+`item_data` and `copy_data` turn it into the input of `transitions.add_item` and
+`transitions.add_copy`. A word for a kind that this version does not know becomes the label of an
+item of the kind `other`.
 
 ## Trade-offs
 

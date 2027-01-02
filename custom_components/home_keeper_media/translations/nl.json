@@ -4,11 +4,48 @@
       "user": {
         "title": "Home Keeper Media",
         "description": "Voeg Home Keeper Media toe aan je huis."
+      },
+      "reconfigure": {
+        "title": "Titels zoeken",
+        "description": "Het zoeken naar filmtitels gebruikt TMDB met je eigen token.",
+        "menu_options": {
+          "token": "Een ander token gebruiken",
+          "remove_token": "Het token verwijderen"
+        }
+      },
+      "token": {
+        "title": "Token van TMDB",
+        "description": "Home Keeper Media kan films op titel vinden bij TMDB. Daarvoor is het API-leestoken van je eigen TMDB-account nodig: {url}",
+        "data": {
+          "tmdb_token": "API-leestoken"
+        }
+      },
+      "remove_token": {
+        "title": "Het token verwijderen",
+        "description": "Dit verwijdert het token, en de details en posters die van TMDB kwamen. De titels, de jaren, de koppelingen en alles wat je hebt getypt of gewijzigd blijven."
+      },
+      "reauth_confirm": {
+        "title": "TMDB weigert het token",
+        "description": "Voer een nieuw API-leestoken van je TMDB-account in: {url}",
+        "data": {
+          "tmdb_token": "API-leestoken"
+        }
       }
+    },
+    "error": {
+      "use_read_token": "Dit is de API-sleutel. Gebruik het langere API-leestoken.",
+      "invalid_token": "Dit is geen API-leestoken. Kopieer het opnieuw.",
+      "lookup_refused": "TMDB weigert dit token.",
+      "lookup_offline": "TMDB geeft nu geen antwoord. Probeer het later opnieuw.",
+      "lookup_bad_reply": "TMDB geeft een antwoord dat niet bruikbaar is. Probeer het later opnieuw.",
+      "lookup_busy": "TMDB krijgt nu te veel verzoeken. Probeer het over enkele minuten opnieuw."
     },
     "abort": {
       "home_keeper_missing": "Home Keeper Media heeft Home Keeper nodig. Installeer Home Keeper, start Home Assistant opnieuw en voeg Home Keeper Media daarna opnieuw toe. Installatiestappen: {url}",
-      "home_keeper_not_set_up": "Voeg eerst de Home Keeper-integratie toe."
+      "home_keeper_not_set_up": "Voeg eerst de Home Keeper-integratie toe.",
+      "token_saved": "Titels zoeken is klaar voor gebruik.",
+      "token_removed": "Het token is verwijderd. De details van TMDB verdwijnen binnenkort.",
+      "home_keeper_too_old": "Deze Home Keeper heeft geen plaats voor het tabblad Media. Werk Home Keeper bij, start Home Assistant opnieuw en voeg Home Keeper Media daarna opnieuw toe."
     }
   },
   "issues": {
@@ -23,6 +60,10 @@
     "todo_list_missing": {
       "title": "Er ontbreekt een takenlijst",
       "description": "Home Keeper Media zet dingen om te kopen op deze takenlijst: {lists}. Home Assistant heeft die nu niet. Voeg de lijst opnieuw toe, of kies een andere met de actie `home_keeper_media.set_person_settings`."
+    },
+    "home_keeper_too_old": {
+      "title": "Home Keeper is te oud",
+      "description": "Deze Home Keeper heeft geen plaats voor het tabblad Media. Werk Home Keeper bij en start Home Assistant opnieuw. Tot dan werken de kaart, de diensten en de entiteiten nog."
     }
   },
   "entity": {
@@ -55,6 +96,12 @@
         "out": "{title} terugkrijgen van {party}",
         "in": "{title} teruggeven aan {party}",
         "prompt": "Het voltooien van de taak sluit de uitlening af."
+      }
+    },
+    "panel": {
+      "options": {
+        "tab": "Media",
+        "companion": "Films en andere media, met hun planken, uitleningen en verlanglijsten."
       }
     }
   },
@@ -193,6 +240,42 @@
     },
     "import_other_item": {
       "message": "Het record {id} hoort bij een ander item."
+    },
+    "lookup_no_key": {
+      "message": "Titels zoeken heeft een token van TMDB nodig. Configureer Home Keeper Media opnieuw om er een toe te voegen."
+    },
+    "lookup_refused": {
+      "message": "TMDB weigert het token. Configureer Home Keeper Media opnieuw om een nieuw token in te voeren."
+    },
+    "lookup_offline": {
+      "message": "TMDB geeft nu geen antwoord. Probeer het later opnieuw."
+    },
+    "lookup_bad_reply": {
+      "message": "TMDB geeft een antwoord dat niet bruikbaar is. Probeer het later opnieuw."
+    },
+    "lookup_busy": {
+      "message": "TMDB krijgt nu te veel verzoeken. Probeer het over enkele minuten opnieuw."
+    },
+    "lookup_kind": {
+      "message": "Voor de soort \"{kind}\" kun je geen titels zoeken."
+    },
+    "lookup_not_found": {
+      "message": "{source} heeft geen record met de ID {id}."
+    },
+    "lookup_no_barcode": {
+      "message": "{source} kan niet op een barcode zoeken. Zoek op de titel."
+    },
+    "lookup_no_link": {
+      "message": "Het item heeft geen koppeling. Selecteer eerst een record."
+    },
+    "lookup_changed": {
+      "message": "De koppeling van het item is tijdens het zoeken gewijzigd. Probeer het opnieuw."
+    },
+    "poster_unreadable": {
+      "message": "Home Keeper Media kan deze afbeelding niet lezen. Gebruik een JPEG-, PNG- of WebP-bestand."
+    },
+    "poster_too_large": {
+      "message": "De afbeelding is te groot. Het maximum is {mb} MB."
     },
     "scan_gone": {
       "message": "De scan is er niet meer."
@@ -445,6 +528,10 @@
         "copy": {
           "name": "Nieuw exemplaar",
           "description": "De velden van een exemplaar om met het item toe te voegen, zoals shelf_id en format."
+        },
+        "ref": {
+          "name": "Koppeling",
+          "description": "De bron en de ID van een record, uit het antwoord van het zoeken naar titels."
         }
       }
     },
@@ -559,6 +646,10 @@
         "note": {
           "name": "Notitie",
           "description": "Een korte notitie."
+        },
+        "off_wishlist": {
+          "name": "Verwijdering van de verlanglijst",
+          "description": "Haalt het item van de verlanglijst, ook als het al een exemplaar had."
         }
       }
     },
@@ -767,7 +858,7 @@
           "description": "De ID of de entiteit van de persoon. De standaard is de persoon van de gebruiker."
         },
         "buy": {
-          "name": "Kopen",
+          "name": "Geplande aankoop",
           "description": "Het item op de takenlijst voor de verlanglijst van de persoon zetten."
         }
       }
@@ -843,7 +934,7 @@
           "description": "De ID of de entiteit van de persoon. De standaard is de persoon van de gebruiker."
         },
         "share_status": {
-          "name": "Status delen",
+          "name": "Gedeelde status",
           "description": "Andere gebruikers zien de status. Als dit uit staat, zijn de sensoren en de takenlijst van de persoon niet beschikbaar."
         },
         "yearly_goal": {
@@ -857,6 +948,62 @@
         "scan_auto": {
           "name": "Automatische foto's",
           "description": "De scanner maakt zelf een foto wanneer hij een titel kan lezen."
+        }
+      }
+    },
+    "lookup": {
+      "name": "Titel zoeken",
+      "description": "Zoek een titel of een barcode bij een bron zoals TMDB.",
+      "fields": {
+        "kind": {
+          "name": "Soort",
+          "description": "De soort van het item. Gebruik \"other\" voor muziek, spellen en al het andere."
+        },
+        "query": {
+          "name": "Zoektekst",
+          "description": "De titel of een deel ervan."
+        },
+        "year": {
+          "name": "Jaar",
+          "description": "Het jaar van de eerste uitgave."
+        },
+        "barcode": {
+          "name": "Streepjescode",
+          "description": "De EAN- of UPC-code."
+        }
+      }
+    },
+    "refresh_item": {
+      "name": "Item opnieuw lezen",
+      "description": "Lees de details van een gekoppeld item opnieuw. Waarden die je hebt gewijzigd blijven.",
+      "fields": {
+        "item_id": {
+          "name": "Media-item",
+          "description": "De ID van het item."
+        },
+        "ref": {
+          "name": "Koppeling",
+          "description": "De bron en de ID van een record, uit het antwoord van het zoeken naar titels."
+        }
+      }
+    },
+    "unlink_item": {
+      "name": "Item ontkoppelen",
+      "description": "Verwijder de koppeling en de details die ermee kwamen. De titel blijft.",
+      "fields": {
+        "item_id": {
+          "name": "Media-item",
+          "description": "De ID van het item."
+        }
+      }
+    },
+    "remove_poster": {
+      "name": "Poster verwijderen",
+      "description": "Verwijder de poster die het item toont.",
+      "fields": {
+        "item_id": {
+          "name": "Media-item",
+          "description": "De ID van het item."
         }
       }
     },

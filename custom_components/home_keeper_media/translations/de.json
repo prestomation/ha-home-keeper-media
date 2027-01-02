@@ -4,11 +4,48 @@
       "user": {
         "title": "Home Keeper Media",
         "description": "Füge Home Keeper Media zu deinem Zuhause hinzu."
+      },
+      "reconfigure": {
+        "title": "Titelsuche",
+        "description": "Die Titelsuche für Filme nutzt TMDB mit deinem eigenen Token.",
+        "menu_options": {
+          "token": "Anderes Token verwenden",
+          "remove_token": "Token entfernen"
+        }
+      },
+      "token": {
+        "title": "Token von TMDB",
+        "description": "Home Keeper Media kann Filme bei TMDB nach Titel finden. Dafür ist das API-Lesezugriffstoken deines eigenen TMDB-Kontos nötig: {url}",
+        "data": {
+          "tmdb_token": "API-Lesezugriffstoken"
+        }
+      },
+      "remove_token": {
+        "title": "Token entfernen",
+        "description": "Das entfernt das Token sowie die Details und Poster von TMDB. Titel, Jahre, Verknüpfungen und alles, was du eingegeben oder geändert hast, bleiben."
+      },
+      "reauth_confirm": {
+        "title": "TMDB lehnt das Token ab",
+        "description": "Gib ein neues API-Lesezugriffstoken deines TMDB-Kontos ein: {url}",
+        "data": {
+          "tmdb_token": "API-Lesezugriffstoken"
+        }
       }
+    },
+    "error": {
+      "use_read_token": "Das ist der API-Schlüssel. Verwende das längere API-Lesezugriffstoken.",
+      "invalid_token": "Das ist kein API-Lesezugriffstoken. Kopiere es noch einmal.",
+      "lookup_refused": "TMDB lehnt dieses Token ab.",
+      "lookup_offline": "TMDB antwortet gerade nicht. Versuche es später noch einmal.",
+      "lookup_bad_reply": "TMDB hat eine Antwort gegeben, die nicht verwendet werden kann. Versuche es später noch einmal.",
+      "lookup_busy": "TMDB erhält gerade zu viele Anfragen. Versuche es in einigen Minuten noch einmal."
     },
     "abort": {
       "home_keeper_missing": "Home Keeper Media braucht Home Keeper. Installiere Home Keeper, starte Home Assistant neu und füge dann Home Keeper Media erneut hinzu. Installationsschritte: {url}",
-      "home_keeper_not_set_up": "Füge zuerst die Home-Keeper-Integration hinzu."
+      "home_keeper_not_set_up": "Füge zuerst die Home-Keeper-Integration hinzu.",
+      "token_saved": "Die Titelsuche ist bereit.",
+      "token_removed": "Das Token ist entfernt. Die Details von TMDB verschwinden bald.",
+      "home_keeper_too_old": "Dieser Home Keeper hat keinen Platz für den Tab „Medien“. Aktualisiere Home Keeper, starte Home Assistant neu und füge dann Home Keeper Media erneut hinzu."
     }
   },
   "issues": {
@@ -23,6 +60,10 @@
     "todo_list_missing": {
       "title": "Eine To-do-Liste fehlt",
       "description": "Home Keeper Media setzt Dinge zum Kaufen auf diese To-do-Liste: {lists}. In Home Assistant ist sie derzeit nicht vorhanden. Füge die Liste wieder hinzu oder wähle mit der Aktion `home_keeper_media.set_person_settings` eine andere."
+    },
+    "home_keeper_too_old": {
+      "title": "Home Keeper ist zu alt",
+      "description": "Dieser Home Keeper hat keinen Platz für den Tab „Medien“. Aktualisiere Home Keeper und starte Home Assistant neu. Bis dahin funktionieren die Karte, die Dienste und die Entitäten weiter."
     }
   },
   "entity": {
@@ -55,6 +96,12 @@
         "out": "{title} von {party} zurückholen",
         "in": "{title} an {party} zurückgeben",
         "prompt": "Das Erledigen der Aufgabe gibt die Ausleihe zurück."
+      }
+    },
+    "panel": {
+      "options": {
+        "tab": "Medien",
+        "companion": "Filme und andere Medien mit Regalen, Ausleihen und Wunschlisten."
       }
     }
   },
@@ -108,7 +155,7 @@
       "message": "Kein Raum hat die ID {id}."
     },
     "bookcase_not_found": {
-      "message": "Kein Bücherregal hat die ID {id}."
+      "message": "Kein Regal hat die ID {id}."
     },
     "shelf_not_found": {
       "message": "Kein Regalboden hat die ID {id}."
@@ -135,10 +182,10 @@
       "message": "Home Keeper Library verwaltet die Räume und Regalböden. Versuche es noch einmal, sobald Home Keeper Library gestartet ist."
     },
     "room_not_empty": {
-      "message": "Der Raum hat {count} Bücherregale. Verwende force, um sie auch zu löschen."
+      "message": "Der Raum hat {count} Regale. Verwende force, um sie auch zu löschen."
     },
     "bookcase_not_empty": {
-      "message": "Das Bücherregal hat {count} Regalböden. Verwende force, um sie auch zu löschen."
+      "message": "Das Regal hat {count} Regalböden. Verwende force, um sie auch zu löschen."
     },
     "shelf_not_empty": {
       "message": "Der Regalboden hat {count} Exemplare. Verwende force, um sie auf keinen Regalboden zu verschieben."
@@ -193,6 +240,42 @@
     },
     "import_other_item": {
       "message": "Der Datensatz {id} gehört zu einem anderen Medium."
+    },
+    "lookup_no_key": {
+      "message": "Die Titelsuche braucht ein Token von TMDB. Konfiguriere Home Keeper Media neu, um eines hinzuzufügen."
+    },
+    "lookup_refused": {
+      "message": "TMDB lehnt das Token ab. Konfiguriere Home Keeper Media neu, um ein neues einzugeben."
+    },
+    "lookup_offline": {
+      "message": "TMDB antwortet gerade nicht. Versuche es später noch einmal."
+    },
+    "lookup_bad_reply": {
+      "message": "TMDB hat eine Antwort gegeben, die nicht verwendet werden kann. Versuche es später noch einmal."
+    },
+    "lookup_busy": {
+      "message": "TMDB erhält gerade zu viele Anfragen. Versuche es in einigen Minuten noch einmal."
+    },
+    "lookup_kind": {
+      "message": "Für die Art „{kind}“ gibt es keine Titelsuche."
+    },
+    "lookup_not_found": {
+      "message": "{source} hat keinen Datensatz mit der ID {id}."
+    },
+    "lookup_no_barcode": {
+      "message": "{source} kann nicht nach einem Barcode suchen. Suche nach dem Titel."
+    },
+    "lookup_no_link": {
+      "message": "Das Medium hat keine Verknüpfung. Wähle zuerst einen Datensatz."
+    },
+    "lookup_changed": {
+      "message": "Die Verknüpfung des Mediums hat sich während der Suche geändert. Versuche es noch einmal."
+    },
+    "poster_unreadable": {
+      "message": "Home Keeper Media kann dieses Bild nicht lesen. Verwende eine JPEG-, PNG- oder WebP-Datei."
+    },
+    "poster_too_large": {
+      "message": "Das Bild ist zu groß. Das Maximum ist {mb} MB."
     },
     "scan_gone": {
       "message": "Der Scan ist nicht mehr da."
@@ -262,7 +345,7 @@
     },
     "delete_room": {
       "name": "Raum löschen",
-      "description": "Einen Raum löschen. Ein Raum mit Bücherregalen braucht force.",
+      "description": "Einen Raum löschen. Ein Raum mit Regalen braucht force.",
       "fields": {
         "room_id": {
           "name": "Raum",
@@ -275,8 +358,8 @@
       }
     },
     "add_bookcase": {
-      "name": "Bücherregal hinzufügen",
-      "description": "Ein Bücherregal zu einem Raum hinzufügen.",
+      "name": "Regal hinzufügen",
+      "description": "Ein Regal zu einem Raum hinzufügen.",
       "fields": {
         "room_id": {
           "name": "Raum",
@@ -297,12 +380,12 @@
       }
     },
     "update_bookcase": {
-      "name": "Bücherregal ändern",
-      "description": "Ein Bücherregal ändern oder in einen anderen Raum verschieben.",
+      "name": "Regal ändern",
+      "description": "Ein Regal ändern oder in einen anderen Raum verschieben.",
       "fields": {
         "bookcase_id": {
-          "name": "Bücherregal",
-          "description": "Die ID des Bücherregals."
+          "name": "Regal",
+          "description": "Die ID des Regals."
         },
         "room_id": {
           "name": "Raum",
@@ -323,12 +406,12 @@
       }
     },
     "delete_bookcase": {
-      "name": "Bücherregal löschen",
-      "description": "Ein Bücherregal löschen. Ein Bücherregal mit Regalböden braucht force.",
+      "name": "Regal löschen",
+      "description": "Ein Regal löschen. Ein Regal mit Regalböden braucht force.",
       "fields": {
         "bookcase_id": {
-          "name": "Bücherregal",
-          "description": "Die ID des Bücherregals."
+          "name": "Regal",
+          "description": "Die ID des Regals."
         },
         "force": {
           "name": "Erzwingen",
@@ -338,11 +421,11 @@
     },
     "add_shelf": {
       "name": "Regalboden hinzufügen",
-      "description": "Einen Regalboden zu einem Bücherregal hinzufügen.",
+      "description": "Einen Regalboden zu einem Regal hinzufügen.",
       "fields": {
         "bookcase_id": {
-          "name": "Bücherregal",
-          "description": "Die ID des Bücherregals."
+          "name": "Regal",
+          "description": "Die ID des Regals."
         },
         "name": {
           "name": "Name",
@@ -356,15 +439,15 @@
     },
     "update_shelf": {
       "name": "Regalboden ändern",
-      "description": "Einen Regalboden ändern oder in ein anderes Bücherregal verschieben.",
+      "description": "Einen Regalboden ändern oder in ein anderes Regal verschieben.",
       "fields": {
         "shelf_id": {
           "name": "Regalboden",
           "description": "Die ID des Regalbodens."
         },
         "bookcase_id": {
-          "name": "Bücherregal",
-          "description": "Die ID des Bücherregals."
+          "name": "Regal",
+          "description": "Die ID des Regals."
         },
         "name": {
           "name": "Name",
@@ -445,6 +528,10 @@
         "copy": {
           "name": "Neues Exemplar",
           "description": "Die Felder eines Exemplars, das mit dem Medium hinzukommt, zum Beispiel shelf_id und format."
+        },
+        "ref": {
+          "name": "Verknüpfung",
+          "description": "Die Quelle und die ID eines Datensatzes aus der Antwort der Titelsuche."
         }
       }
     },
@@ -559,6 +646,10 @@
         "note": {
           "name": "Notiz",
           "description": "Eine kurze Notiz."
+        },
+        "off_wishlist": {
+          "name": "Entfernung von der Wunschliste",
+          "description": "Nimmt das Medium von der Wunschliste, auch wenn es schon ein Exemplar hatte."
         }
       }
     },
@@ -767,7 +858,7 @@
           "description": "Die ID oder die Entität der Person. Standard ist die Person des Benutzers."
         },
         "buy": {
-          "name": "Kaufen",
+          "name": "Geplanter Kauf",
           "description": "Das Medium auf die To-do-Liste für die Wunschliste der Person setzen."
         }
       }
@@ -843,7 +934,7 @@
           "description": "Die ID oder die Entität der Person. Standard ist die Person des Benutzers."
         },
         "share_status": {
-          "name": "Status teilen",
+          "name": "Geteilter Status",
           "description": "Andere Benutzer sehen den Status. Wenn aus, sind die Sensoren und die To-do-Liste der Person nicht verfügbar."
         },
         "yearly_goal": {
@@ -857,6 +948,62 @@
         "scan_auto": {
           "name": "Automatische Aufnahmen",
           "description": "Der Scanner macht selbst eine Aufnahme, wenn er einen Titel lesen kann."
+        }
+      }
+    },
+    "lookup": {
+      "name": "Titel suchen",
+      "description": "Sucht einen Titel oder einen Barcode bei einer Quelle wie TMDB.",
+      "fields": {
+        "kind": {
+          "name": "Art",
+          "description": "Die Art des Mediums. Verwende „other“ für Musik, Spiele und alles andere."
+        },
+        "query": {
+          "name": "Suchtext",
+          "description": "Der Titel oder ein Teil davon."
+        },
+        "year": {
+          "name": "Jahr",
+          "description": "Das Jahr der Erstveröffentlichung."
+        },
+        "barcode": {
+          "name": "Barcode",
+          "description": "Der EAN- oder UPC-Code."
+        }
+      }
+    },
+    "refresh_item": {
+      "name": "Medium neu einlesen",
+      "description": "Liest die Details eines verknüpften Mediums noch einmal. Werte, die du geändert hast, bleiben.",
+      "fields": {
+        "item_id": {
+          "name": "Medium",
+          "description": "Die ID des Mediums."
+        },
+        "ref": {
+          "name": "Verknüpfung",
+          "description": "Die Quelle und die ID eines Datensatzes aus der Antwort der Titelsuche."
+        }
+      }
+    },
+    "unlink_item": {
+      "name": "Verknüpfung lösen",
+      "description": "Entfernt die Verknüpfung und die Details, die damit kamen. Der Titel bleibt.",
+      "fields": {
+        "item_id": {
+          "name": "Medium",
+          "description": "Die ID des Mediums."
+        }
+      }
+    },
+    "remove_poster": {
+      "name": "Poster entfernen",
+      "description": "Entfernt das Poster, das das Medium zeigt.",
+      "fields": {
+        "item_id": {
+          "name": "Medium",
+          "description": "Die ID des Mediums."
         }
       }
     },
@@ -940,7 +1087,7 @@
     },
     "list_places": {
       "name": "Orte auflisten",
-      "description": "Die Räume, Bücherregale und Regalböden zurückgeben."
+      "description": "Die Räume, Regale und Regalböden zurückgeben."
     },
     "list_loans": {
       "name": "Ausleihen auflisten",

@@ -18,6 +18,8 @@ Run the cheapest tier first.
 | Component | `tests/component` | `bash ci/test-python-component.sh` |
 | Component with the library | `tests/component` | `bash ci/test-with-library.sh main` |
 | Integration (Docker) | `tests/integration` | `bash ci/ha.sh up`, then `bash ci/test-python-integration.sh` |
+| Frontend | `frontend/test`, `tests/frontend` | `bash ci/test-frontend.sh` |
+| Browser (Docker) | `tests/e2e` | `bash ci/e2e-up.sh`, then `bash ci/test-e2e.sh` |
 | Noise budget (Docker) | `tests/noise` | `bash ci/test-noise.sh` |
 | Upgrade (Docker) | `tests/upgrade` | `bash ci/test-upgrade.sh` |
 | Mutation | the changed code | [ci-and-ha-versions.md](ci-and-ha-versions.md#mutation-testing) |
@@ -30,6 +32,8 @@ Run the cheapest tier first.
   served files.
 - **The tiers never share a pytest run.** `tests/unit/conftest.py` puts stub packages in place of
   the integration. `pytest-homeassistant` blocks the network that the Docker tier needs.
+- **No test reads the real TMDB.** `tests/fake_tmdb` has invented records, as a server for Docker
+  and as a function for the component tier. A test needs no real token.
 - The Docker tiers use the Home Keeper release in `ci/companions.env`.
 
 ## Write a test that can fail
@@ -49,8 +53,11 @@ Run the cheapest tier first.
 - Write a property test when the claim is about a whole domain. Write an ordinary test for 1 case.
 - `HKM_HYPOTHESIS_PROFILE` selects `dev` (default), `ci` (the same inputs in each run),
   `nightly` or `mutmut`. Run `bash ci/test-models.sh` after a change of a model: `ci` cannot find a
-  new sequence. Pin each sequence that it finds as a test of its own.
-  The scripts set it.
+  new sequence. Pin each sequence that it finds as a test of its own. The scripts set the profile.
+- The tests with `fast-check` have `HKM_FC_SEED` and `HKM_FC_RUNS`
+  (`frontend/test/fast-check-setup.js`). The scripts use 1 seed. The nightly job `models` uses new
+  inputs. Before you push a new model, run it with new inputs many times:
+  `HKM_FC_RUNS=20 npx vitest run model property`.
 - If a property fails for an input that cannot occur, limit its generator. Never weaken the
   assertion.
 
@@ -78,8 +85,8 @@ writes, entry reloads and changes of repair issues. `tests/noise/baseline.json` 
 ## Blocking calls and the log gate
 
 - **Each component test runs with 3 gates** (`tests/component/conftest.py`): Blockbuster for a
-  blocking call, `LOOP_STEP_BUDGET` for 1 step of the event loop, and the log for a warning. An
-  opt-out needs a reason and a row in `tests/component/test_opt_outs.py`.
+  blocking call, `LOOP_STEP_BUDGET` for the CPU time of 1 step of the event loop, and the log for a
+  warning. An opt-out needs a reason and a row in `tests/component/test_opt_outs.py`.
 - **The Docker jobs end with `ci/check_ha_log.py`**, also after a failed test. It fails on a warning
   or an error of this integration, a blocking call, a coroutine that nobody awaited, an unclosed
   resource, a deprecation and a slow callback.

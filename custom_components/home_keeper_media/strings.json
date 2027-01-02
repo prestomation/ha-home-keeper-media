@@ -4,11 +4,48 @@
       "user": {
         "title": "Home Keeper Media",
         "description": "Add Home Keeper Media to your home."
+      },
+      "reconfigure": {
+        "title": "Title search",
+        "description": "The title search for movies uses TMDB with your own token.",
+        "menu_options": {
+          "token": "Use another token",
+          "remove_token": "Remove the token"
+        }
+      },
+      "token": {
+        "title": "Token of TMDB",
+        "description": "Home Keeper Media can find movies by title at TMDB. It needs the API read access token of your own TMDB account: {url}",
+        "data": {
+          "tmdb_token": "API read access token"
+        }
+      },
+      "remove_token": {
+        "title": "Remove the token",
+        "description": "This removes the token, and the details and posters that came from TMDB. The titles, the years, the links and all that you typed or changed stay."
+      },
+      "reauth_confirm": {
+        "title": "TMDB refuses the token",
+        "description": "Enter a new API read access token of your TMDB account: {url}",
+        "data": {
+          "tmdb_token": "API read access token"
+        }
       }
+    },
+    "error": {
+      "use_read_token": "This is the API key. Use the longer API read access token.",
+      "invalid_token": "This is not an API read access token. Copy it again.",
+      "lookup_refused": "TMDB refuses this token.",
+      "lookup_offline": "TMDB gives no answer now. Try again later.",
+      "lookup_bad_reply": "TMDB gives an answer that cannot be used. Try again later.",
+      "lookup_busy": "TMDB gets too many requests now. Try again in some minutes."
     },
     "abort": {
       "home_keeper_missing": "Home Keeper Media needs Home Keeper. Install Home Keeper, restart Home Assistant, then add Home Keeper Media again. Installation steps: {url}",
-      "home_keeper_not_set_up": "Add the Home Keeper integration first."
+      "home_keeper_not_set_up": "Add the Home Keeper integration first.",
+      "token_saved": "The title search is ready.",
+      "token_removed": "The token is removed. The details from TMDB go away soon.",
+      "home_keeper_too_old": "This Home Keeper has no place for the Media tab. Update Home Keeper and restart Home Assistant, then add Home Keeper Media again."
     }
   },
   "issues": {
@@ -23,6 +60,10 @@
     "todo_list_missing": {
       "title": "A to-do list is gone",
       "description": "Home Keeper Media puts things to buy on a to-do list that is not in Home Assistant now: {lists}. Add the list again, or select another one with the action `home_keeper_media.set_person_settings`."
+    },
+    "home_keeper_too_old": {
+      "title": "Home Keeper is too old",
+      "description": "This Home Keeper has no place for the Media tab. Update Home Keeper and restart Home Assistant. Until then, the card, the services and the entities still work."
     }
   },
   "entity": {
@@ -55,6 +96,12 @@
         "out": "Get {title} back from {party}",
         "in": "Return {title} to {party}",
         "prompt": "Completing returns the loan."
+      }
+    },
+    "panel": {
+      "options": {
+        "tab": "Media",
+        "companion": "Movies and other media, with their shelves, loans and wishlists."
       }
     }
   },
@@ -193,6 +240,42 @@
     },
     "import_other_item": {
       "message": "The record {id} belongs to another item."
+    },
+    "lookup_no_key": {
+      "message": "The title search needs a token of TMDB. Reconfigure Home Keeper Media to add one."
+    },
+    "lookup_refused": {
+      "message": "TMDB refuses the token. Reconfigure Home Keeper Media to enter a new one."
+    },
+    "lookup_offline": {
+      "message": "TMDB gives no answer now. Try again later."
+    },
+    "lookup_bad_reply": {
+      "message": "TMDB gives an answer that cannot be used. Try again later."
+    },
+    "lookup_busy": {
+      "message": "TMDB gets too many requests now. Try again in some minutes."
+    },
+    "lookup_kind": {
+      "message": "There is no title search for the kind \"{kind}\"."
+    },
+    "lookup_not_found": {
+      "message": "{source} has no record with the ID {id}."
+    },
+    "lookup_no_barcode": {
+      "message": "{source} cannot search for a barcode. Search for the title."
+    },
+    "lookup_no_link": {
+      "message": "The item has no link. Select a record first."
+    },
+    "lookup_changed": {
+      "message": "The link of the item changed during the search. Try again."
+    },
+    "poster_unreadable": {
+      "message": "Home Keeper Media cannot read this picture. Use a JPEG, PNG or WebP file."
+    },
+    "poster_too_large": {
+      "message": "The picture is too large. The maximum is {mb} MB."
     },
     "scan_gone": {
       "message": "The scan is not there any more."
@@ -445,6 +528,10 @@
         "copy": {
           "name": "New copy",
           "description": "The fields of a copy to add with the item, such as shelf_id and format."
+        },
+        "ref": {
+          "name": "Link",
+          "description": "The source and the ID of a record, from the reply of the title search."
         }
       }
     },
@@ -559,6 +646,10 @@
         "note": {
           "name": "Note",
           "description": "A short note."
+        },
+        "off_wishlist": {
+          "name": "Wishlist removal",
+          "description": "Take the item off the wishlist, also if it had a copy before."
         }
       }
     },
@@ -767,7 +858,7 @@
           "description": "The ID or the entity of the person. The default is the person of the user."
         },
         "buy": {
-          "name": "Buy",
+          "name": "Planned purchase",
           "description": "Put the item on the wishlist to-do list of the person."
         }
       }
@@ -843,7 +934,7 @@
           "description": "The ID or the entity of the person. The default is the person of the user."
         },
         "share_status": {
-          "name": "Share status",
+          "name": "Shared status",
           "description": "Other users can see the status. When off, the sensors and the to-do list of the person are unavailable."
         },
         "yearly_goal": {
@@ -857,6 +948,62 @@
         "scan_auto": {
           "name": "Automatic pictures",
           "description": "The scanner takes a picture by itself when it can read a title."
+        }
+      }
+    },
+    "lookup": {
+      "name": "Search title",
+      "description": "Search for a title or a barcode at a source such as TMDB.",
+      "fields": {
+        "kind": {
+          "name": "Kind",
+          "description": "The kind of the item. Use \"other\" for music, games and all else."
+        },
+        "query": {
+          "name": "Search text",
+          "description": "The title, or a part of it."
+        },
+        "year": {
+          "name": "Year",
+          "description": "The year of the first release."
+        },
+        "barcode": {
+          "name": "Barcode",
+          "description": "The EAN or UPC code."
+        }
+      }
+    },
+    "refresh_item": {
+      "name": "Refresh item",
+      "description": "Read the details of a linked item again. Values that you changed stay.",
+      "fields": {
+        "item_id": {
+          "name": "Item",
+          "description": "The ID of the item."
+        },
+        "ref": {
+          "name": "Link",
+          "description": "The source and the ID of a record, from the reply of the title search."
+        }
+      }
+    },
+    "unlink_item": {
+      "name": "Unlink item",
+      "description": "Remove the link and the details that came with it. The title stays.",
+      "fields": {
+        "item_id": {
+          "name": "Item",
+          "description": "The ID of the item."
+        }
+      }
+    },
+    "remove_poster": {
+      "name": "Remove poster",
+      "description": "Remove the poster that the item shows.",
+      "fields": {
+        "item_id": {
+          "name": "Item",
+          "description": "The ID of the item."
         }
       }
     },

@@ -1,7 +1,10 @@
 """The export and the import of the document.
 
 The export is a dict of lists. It leaves out ``local`` and ``shelf_owner``, because
-only 1 installation can use them, and the photos, because their files come apart.
+only 1 installation can use them, and the photos and the posters, because their files
+come apart. It has the link of an item to a source, and not the content that came from
+there: the source lets nobody keep that for long, and a file can become old. It has the
+marks of ``marks.py``, which say what belongs to the user, also an emptied field.
 
 The export has the fields that this version knows.
 
@@ -32,7 +35,7 @@ from collections.abc import Callable, Collection
 from dataclasses import dataclass, field
 from typing import Any
 
-from . import rules
+from . import content, marks, rules
 from .fields import (
     MAX_SHORT,
     MediaError,
@@ -92,11 +95,13 @@ def build_export(state: State) -> Record:
     out: Record = {"format": FORMAT}
     for section in RECORD_SECTIONS:
         out[section] = [dict(row) for row in state[section].values()]
-    out["items"] = [
-        {name: item[name] for name in _ITEM_KEYS}
-        | {kind: dict(item["kinds"][kind]) for kind in KINDS if kind in item["kinds"]}
-        for item in state["items"].values()
-    ]
+    out["items"] = []
+    for key, item in state["items"].items():
+        row = {name: item[name] for name in _ITEM_KEYS} | {
+            kind: dict(item["kinds"][kind]) for kind in KINDS if kind in item["kinds"]
+        }
+        content.leave_out(item, marks.row_of(state, key), row)
+        out["items"].append(row)
     out["statuses"] = [
         {"person_id": person, "item_id": item_id, **row}
         for person, rows in state["statuses"].items()
@@ -137,6 +142,9 @@ class _Row:
     key: str
     values: Record = field(default_factory=dict)
     result: Record = field(default_factory=dict)
+    marks: dict[str, str] = field(default_factory=dict)
+    #: The fields of an item that the file has, such as ``movie.runtime``.
+    names: set[str] = field(default_factory=set)
 
 
 def _fill(record: Record, values: Record) -> Record:
@@ -158,6 +166,8 @@ class _Import:
         self.draft = Draft(state)
         self.ctx = ctx
         self.plan = ImportPlan(self.draft.state)
+        #: The new rows of ``local.lookup``.
+        self.marks: dict[str, Record] = {}
         self.shared = state["shelf_owner"] is not None
         #: ``{section: {id in the file: id here}}``.
         self.ids: dict[str, dict[str, str]] = {name: {} for name in RECORD_SECTIONS}
@@ -186,6 +196,9 @@ class _Import:
             rows, rules.item_key, lambda row, old: rules.can_be_same(row.result, old)
         )
         self.each(rows, self.item)
+        if self.marks:
+            old = self.draft.state["local"].get(marks.LOCAL, {})
+            self.draft.section("local")[marks.LOCAL] = old | self.marks
         self.copies_and_loans()
         self.each(self.rows("statuses"), self.status)
         self.each(self.rows("people"), self.person)
@@ -341,6 +354,7 @@ class _Import:
     def read_item(self, row: _Row) -> None:
         data = row.data
         known = {"kind", *ITEM_FIELDS, *KINDS}
+        row.marks = marks.from_export(data)
         kind, values, kinds = check_item({k: v for k, v in data.items() if k in known})
         if kind:
             values["kind"] = kind
@@ -353,6 +367,10 @@ class _Import:
         if old is None and data.get("created_at"):
             values["created_at"] = timestamp(data["created_at"], "created_at")
         base = old or blank_item(self.ctx.now)
+        values, row.marks = marks.without_foreign(
+            kind or base["kind"], values, row.marks
+        )
+        row.names = {*values, *(f"{k}.{n}" for k in kinds for n in kinds[k])}
         row.values = values | {
             "kinds": {
                 name: blank_kind(name) | base["kinds"].get(name, {}) | section
@@ -369,6 +387,14 @@ class _Import:
     def item(self, row: _Row) -> None:
         new = row.result
         old = self.draft.state["items"].get(row.key)
+        linked: Record | None = old
+        if old and old["kind"] != new["kind"]:
+            # As in update_item. The fields of the file are the ones of the user.
+            had = marks.row_of(self.draft.state, row.key)
+            had = had | {"filled": had["filled"] | dict.fromkeys(row.names, "")}
+            new = marks.unlinked(new, had, row.values.get("refs", ()))
+            self.draft.drop_local(marks.LOCAL, row.key)
+            linked = None
         if row.values.get("wishlist"):
             self.wishes.add(row.key)
         if new != old:
@@ -381,6 +407,10 @@ class _Import:
             if old["wishlist"] and old["wishlist"]["person_id"] != person:
                 self.draft.leave_list(row.key)
         self.store(row, new)
+        is_found = row.key in self.found
+        mine = marks.imported(self.draft.state, linked, new, row.marks, found=is_found)
+        if mine:
+            self.marks[row.key] = mine
 
     # ── Copies and loans ─────────────────────────────────────────────────────
 

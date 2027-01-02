@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import ast
 from pathlib import Path
 
 import pytest
 import surface_scan as scan
 
 from custom_components.home_keeper_media import api_surface
+from custom_components.home_keeper_media.core import projections
 
 
 def _names(rows) -> list[str]:
@@ -90,3 +92,38 @@ def test_a_name_that_the_scan_cannot_read_is_an_error(source: str) -> None:
     with pytest.raises(ValueError, match="use a literal name"):
         scan.services(source)
         scan.events(source)
+
+
+def test_the_address_of_a_poster() -> None:
+    """A reply has the address that the view listens on."""
+    assert projections.POSTERS_URL + "{name}" == api_surface.POSTER_PATH
+
+
+def test_the_declarations_need_no_other_file() -> None:
+    """The Docker tier loads the file alone."""
+    tree = ast.parse(Path(api_surface.__file__).read_text(encoding="utf-8"))
+    found = [n.module for n in ast.walk(tree) if isinstance(n, ast.ImportFrom)]
+    assert sorted(found) == ["__future__", "dataclasses"]
+
+
+def test_every_http_method_is_declared() -> None:
+    """Each view of Home Assistant has its methods as functions of the class."""
+    found = set()
+    for source in scan.sources():
+        for node in ast.walk(ast.parse(source)):
+            if isinstance(node, ast.ClassDef) and "HomeAssistantView" in map(
+                ast.unparse, node.bases
+            ):
+                body = {ast.unparse(line) for line in node.body}
+                assert "requires_auth = True" in body, node.name
+                found |= {
+                    (node.name, part.name.upper())
+                    for part in node.body
+                    if isinstance(part, ast.AsyncFunctionDef)
+                    and not part.name.startswith("_")
+                }
+    views = {
+        api_surface.POSTER_PATH: "PosterView",
+        api_surface.SCAN_PHOTO_PATH: "PhotoView",
+    }
+    assert found == {(views[c.path], c.method) for c in api_surface.HTTP_CALLS}

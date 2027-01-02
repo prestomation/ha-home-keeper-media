@@ -120,6 +120,10 @@ jobs:
             echo "::error::home_keeper_media.zip not found"
             exit 1
           fi
+          for FILE in media-tab.js media-card.js; do
+            unzip -l home_keeper_media.zip | grep -q " frontend/dist/$FILE$" \
+              || { echo "::error::home_keeper_media.zip has no $FILE"; exit 1; }
+          done
           echo "home_keeper_media.zip exists ($(du -h home_keeper_media.zip | cut -f1))"
 
       # The publish job runs no build step. It gets the zip and the notes from here.
@@ -206,6 +210,19 @@ jobs:
           draft: false
           prerelease: ${{ needs.release.outputs.prerelease == 'true' }}
           files: release-files/home_keeper_media.zip
+
+  # The docs site shows the newest stable release. This calls the workflow, because a
+  # release by the GITHUB_TOKEN starts no other workflow run.
+  deploy-docs:
+    needs: [release, publish]
+    if: >-
+      needs.publish.outputs.published == 'true' &&
+      needs.release.outputs.prerelease == 'false'
+    permissions:
+      contents: write
+    uses: ./.github/workflows/docs-deploy.yml
+    with:
+      ref: "v${{ needs.release.outputs.version }}"
 
   # Tell every issue this release fixes which version carries the fix. Merging a PR
   # doesn't put anything in a user's Home Assistant, and closing-on-merge is off for
@@ -301,12 +318,12 @@ jobs:
           REPO: ${{ github.event.repository.name }}
           SERVER: ${{ github.server_url }}
         run: |
-          # The docs links go to the rendered site. A stable links the live site. A
-          # beta links the prerelease build under next/, because the live site shows
-          # only the last stable. The comment text is built by render_comment() in
-          # ci/release-issues.py, so the unit tests pin the exact text.
+          # A stable links the live site. A beta links the guide in the repository at
+          # its tag, because the live site shows only the last stable. The comment text is
+          # built by render_comment() in ci/release-issues.py, so the unit tests pin the
+          # exact text.
           SITE="https://${OWNER,,}.github.io/${REPO}/"
-          if [ "$PRERELEASE" = "true" ]; then DOCS_BASE="${SITE}next/"; else DOCS_BASE="$SITE"; fi
+          if [ "$PRERELEASE" = "true" ]; then DOCS_BASE="$SERVER/$OWNER/$REPO/blob/v$VERSION/"; else DOCS_BASE="$SITE"; fi
           # The bodies go to a file, not to $GITHUB_OUTPUT, so their size has no
           # output limit. The next step of this job reads the file.
           python3 ci/release-issues.py --version "$VERSION" \

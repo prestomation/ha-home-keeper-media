@@ -4,11 +4,48 @@
       "user": {
         "title": "Home Keeper Media",
         "description": "Afegeix Home Keeper Media a casa teva."
+      },
+      "reconfigure": {
+        "title": "Cerca de títols",
+        "description": "La cerca de títols de pel·lícules fa servir TMDB amb el teu propi token.",
+        "menu_options": {
+          "token": "Fes servir un altre token",
+          "remove_token": "Elimina el token"
+        }
+      },
+      "token": {
+        "title": "Token de TMDB",
+        "description": "Home Keeper Media pot trobar pel·lícules pel títol a TMDB. Necessita el token d'accés de lectura de l'API del teu compte de TMDB: {url}",
+        "data": {
+          "tmdb_token": "Token d'accés de lectura de l'API"
+        }
+      },
+      "remove_token": {
+        "title": "Elimina el token",
+        "description": "Això elimina el token, i també els detalls i els pòsters que venien de TMDB. Es conserven els títols, els anys, els enllaços i tot el que has escrit o canviat."
+      },
+      "reauth_confirm": {
+        "title": "TMDB rebutja el token",
+        "description": "Introdueix un nou token d'accés de lectura de l'API del teu compte de TMDB: {url}",
+        "data": {
+          "tmdb_token": "Token d'accés de lectura de l'API"
+        }
       }
+    },
+    "error": {
+      "use_read_token": "Aquesta és la clau de l'API. Fes servir el token d'accés de lectura de l'API, que és més llarg.",
+      "invalid_token": "Això no és un token d'accés de lectura de l'API. Torna'l a copiar.",
+      "lookup_refused": "TMDB rebutja aquest token.",
+      "lookup_offline": "TMDB no respon ara. Torna-ho a provar més tard.",
+      "lookup_bad_reply": "TMDB dona una resposta que no es pot fer servir. Torna-ho a provar més tard.",
+      "lookup_busy": "TMDB rep massa peticions ara. Torna-ho a provar d'aquí a uns minuts."
     },
     "abort": {
       "home_keeper_missing": "Home Keeper Media necessita Home Keeper. Instal·la Home Keeper, reinicia Home Assistant i torna a afegir Home Keeper Media. Passos d'instal·lació: {url}",
-      "home_keeper_not_set_up": "Afegeix primer la integració Home Keeper."
+      "home_keeper_not_set_up": "Afegeix primer la integració Home Keeper.",
+      "token_saved": "La cerca de títols està a punt.",
+      "token_removed": "El token s'ha eliminat. Els detalls de TMDB desapareixeran aviat.",
+      "home_keeper_too_old": "Aquest Home Keeper no té lloc per a la pestanya Mitjans. Actualitza Home Keeper, reinicia Home Assistant i torna a afegir Home Keeper Media."
     }
   },
   "issues": {
@@ -23,6 +60,10 @@
     "todo_list_missing": {
       "title": "Falta una llista de tasques",
       "description": "Home Keeper Media posa les coses per comprar en aquesta llista de tasques: {lists}. Ara Home Assistant no la té. Torna a afegir la llista o tria'n una altra amb l'acció `home_keeper_media.set_person_settings`."
+    },
+    "home_keeper_too_old": {
+      "title": "Home Keeper és massa antic",
+      "description": "Aquest Home Keeper no té lloc per a la pestanya Mitjans. Actualitza Home Keeper i reinicia Home Assistant. Mentrestant, la targeta, els serveis i les entitats continuen funcionant."
     }
   },
   "entity": {
@@ -55,6 +96,12 @@
         "out": "Recupera {title} de {party}",
         "in": "Retorna {title} a {party}",
         "prompt": "Completar la tasca retorna el préstec."
+      }
+    },
+    "panel": {
+      "options": {
+        "tab": "Mitjans",
+        "companion": "Pel·lícules i altres mitjans, amb els seus prestatges, préstecs i llistes de desitjos."
       }
     }
   },
@@ -193,6 +240,42 @@
     },
     "import_other_item": {
       "message": "El registre {id} pertany a un altre element."
+    },
+    "lookup_no_key": {
+      "message": "La cerca de títols necessita un token de TMDB. Torna a configurar Home Keeper Media per afegir-ne un."
+    },
+    "lookup_refused": {
+      "message": "TMDB rebutja el token. Torna a configurar Home Keeper Media per introduir-ne un de nou."
+    },
+    "lookup_offline": {
+      "message": "TMDB no respon ara. Torna-ho a provar més tard."
+    },
+    "lookup_bad_reply": {
+      "message": "TMDB dona una resposta que no es pot fer servir. Torna-ho a provar més tard."
+    },
+    "lookup_busy": {
+      "message": "TMDB rep massa peticions ara. Torna-ho a provar d'aquí a uns minuts."
+    },
+    "lookup_kind": {
+      "message": "No hi ha cerca de títols per al tipus «{kind}»."
+    },
+    "lookup_not_found": {
+      "message": "{source} no té cap registre amb l'ID {id}."
+    },
+    "lookup_no_barcode": {
+      "message": "{source} no pot cercar un codi de barres. Cerca el títol."
+    },
+    "lookup_no_link": {
+      "message": "L'element no té cap enllaç. Primer selecciona un registre."
+    },
+    "lookup_changed": {
+      "message": "L'enllaç de l'element ha canviat durant la cerca. Torna-ho a provar."
+    },
+    "poster_unreadable": {
+      "message": "Home Keeper Media no pot llegir aquesta imatge. Fes servir un fitxer JPEG, PNG o WebP."
+    },
+    "poster_too_large": {
+      "message": "La imatge és massa gran. El màxim és de {mb} MB."
     },
     "scan_gone": {
       "message": "L'escaneig ja no existeix."
@@ -445,6 +528,10 @@
         "copy": {
           "name": "Exemplar nou",
           "description": "Els camps d'un exemplar que s'afegeix amb l'element, per exemple shelf_id i format."
+        },
+        "ref": {
+          "name": "Enllaç",
+          "description": "La font i l'ID d'un registre, de la resposta de la cerca de títols."
         }
       }
     },
@@ -559,6 +646,10 @@
         "note": {
           "name": "Nota",
           "description": "Una nota curta."
+        },
+        "off_wishlist": {
+          "name": "Retirada de la llista de desitjos",
+          "description": "Treu l'element de la llista de desitjos, encara que ja en tingués un exemplar."
         }
       }
     },
@@ -767,7 +858,7 @@
           "description": "L'ID o l'entitat de la persona. Per defecte és la persona de l'usuari."
         },
         "buy": {
-          "name": "Compra",
+          "name": "Compra prevista",
           "description": "Posa l'element a la llista de tasques de desitjos de la persona."
         }
       }
@@ -843,7 +934,7 @@
           "description": "L'ID o l'entitat de la persona. Per defecte és la persona de l'usuari."
         },
         "share_status": {
-          "name": "Comparteix l'estat",
+          "name": "Estat compartit",
           "description": "Els altres usuaris veuen l'estat. Si està desactivat, els sensors i la llista de tasques de la persona no estan disponibles."
         },
         "yearly_goal": {
@@ -857,6 +948,62 @@
         "scan_auto": {
           "name": "Fotos automàtiques",
           "description": "L'escàner fa una foto tot sol quan pot llegir un títol."
+        }
+      }
+    },
+    "lookup": {
+      "name": "Cerca un títol",
+      "description": "Cerca un títol o un codi de barres en una font com ara TMDB.",
+      "fields": {
+        "kind": {
+          "name": "Tipus",
+          "description": "El tipus de l'element. Fes servir «other» per a música, jocs i tota la resta."
+        },
+        "query": {
+          "name": "Text de cerca",
+          "description": "El títol o una part del títol."
+        },
+        "year": {
+          "name": "Any",
+          "description": "L'any de la primera publicació."
+        },
+        "barcode": {
+          "name": "Codi de barres",
+          "description": "El codi EAN o UPC."
+        }
+      }
+    },
+    "refresh_item": {
+      "name": "Actualitza l'element des de la font",
+      "description": "Torna a llegir els detalls d'un element enllaçat. Els valors que has canviat es conserven.",
+      "fields": {
+        "item_id": {
+          "name": "Element",
+          "description": "L'ID de l'element."
+        },
+        "ref": {
+          "name": "Enllaç",
+          "description": "La font i l'ID d'un registre, de la resposta de la cerca de títols."
+        }
+      }
+    },
+    "unlink_item": {
+      "name": "Desenllaça l'element",
+      "description": "Elimina l'enllaç i els detalls que hi venien. El títol es conserva.",
+      "fields": {
+        "item_id": {
+          "name": "Element",
+          "description": "L'ID de l'element."
+        }
+      }
+    },
+    "remove_poster": {
+      "name": "Elimina el pòster",
+      "description": "Elimina el pòster que mostra l'element.",
+      "fields": {
+        "item_id": {
+          "name": "Element",
+          "description": "L'ID de l'element."
         }
       }
     },

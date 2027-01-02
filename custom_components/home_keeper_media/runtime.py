@@ -11,6 +11,8 @@ from homeassistant.exceptions import ServiceValidationError
 from .const import DOMAIN
 from .home_keeper import HomeKeeperLink
 from .library import LibraryLink
+from .lookups import Lookups
+from .posters import PosterFiles
 from .scans import Scans
 from .store import MediaStore
 
@@ -22,6 +24,8 @@ class MediaData:
     store: MediaStore
     home_keeper: HomeKeeperLink
     library: LibraryLink
+    posters: PosterFiles
+    lookups: Lookups
     scans: Scans
 
 

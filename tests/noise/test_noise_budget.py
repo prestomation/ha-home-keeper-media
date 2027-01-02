@@ -174,8 +174,63 @@ def test_wishlist_to_do_item(ha: HomeAssistantClient, baseline: Baseline) -> Non
     )
 
 
+def test_add_item_from_the_title_search(
+    ha: HomeAssistantClient, baseline: Baseline
+) -> None:
+    # 1 write and 1 event for the item, its content, its poster and its copy.
+    path = f"{HA_URL}/api/config/config_entries/flow"
+    data = {"handler": "home_keeper_media", "entry_id": MEDIA_ENTRY}
+    flow = ha.http.post(path, json=data, timeout=30).json()["flow_id"]
+    token = {"tmdb_token": "fixture-read-access-token-00000000000000000000"}
+    done = ha.http.post(f"{path}/{flow}", json=token, timeout=30).json()
+    assert done["reason"] == "token_saved"
+    ha.settle()
+    ref = {"source": "tmdb", "id": "900001"}
+    _run(
+        ha,
+        baseline,
+        "add_item_from_the_title_search",
+        lambda: _media(ha, "add_item", ref=ref, copy={}),
+    )
+
+
+def _linked(ha: HomeAssistantClient) -> str:
+    return next(str(item["id"]) for item in _home(ha)["items"] if item["ref"])
+
+
+def test_refresh_an_item(ha: HomeAssistantClient, baseline: Baseline) -> None:
+    # The content is the same, so there is no event. The write is the time of the read.
+    item_id = _linked(ha)
+    _run(
+        ha,
+        baseline,
+        "refresh_an_item",
+        lambda: _media(ha, "refresh_item", item_id=item_id),
+    )
+
+
+def test_lookup_reads(ha: HomeAssistantClient, baseline: Baseline) -> None:
+    data = {"kind": "movie", "query": "harbor"}
+    _run(ha, baseline, "lookup_reads", lambda: _media(ha, "lookup", **data))
+
+
 def test_idle_with_data(ha: HomeAssistantClient, baseline: Baseline) -> None:
     _run(ha, baseline, "idle_with_data", lambda: time.sleep(20))
+
+
+def test_unlink_an_item(ha: HomeAssistantClient, baseline: Baseline) -> None:
+    item_id = _linked(ha)
+
+    def unlink() -> None:
+        _media(ha, "unlink_item", item_id=item_id)
+
+    _run(ha, baseline, "unlink_an_item", unlink)
+
+    def again() -> None:
+        unlink()
+        _media(ha, "remove_poster", item_id=item_id)
+
+    _run(ha, baseline, "unlink_an_item_again", again)
 
 
 def test_entry_reload(ha: HomeAssistantClient, baseline: Baseline) -> None:

@@ -2,11 +2,15 @@
 
 from __future__ import annotations
 
+from datetime import timedelta
+
 import pytest
 from conftest import settle
-from ha_harness import async_capture_events
+from ha_harness import async_capture_events, async_fire_time_changed
+from homeassistant.helpers.dispatcher import async_dispatcher_send
+from homeassistant.util import dt as dt_util
 
-from custom_components.home_keeper_media.const import DOMAIN
+from custom_components.home_keeper_media.const import DOMAIN, SIGNAL_LOOKUP, SIGNAL_TAB
 
 
 @pytest.fixture
@@ -45,7 +49,14 @@ async def test_an_error_has_its_key_and_its_text(ask) -> None:
 
 async def test_get_state(hass, home, ask) -> None:
     result = (await ask("get_state"))["result"]
-    assert set(result) == {"items", "loans", "places", "people", "me"}
+    lists = {"items", "loans", "places", "people"}
+    more = {"me", "lookup", "today", "choices", "limits", "tab"}
+    assert set(result) == lists | more
+    assert result["tab"] is True
+    assert result["today"] == dt_util.now().date().isoformat()
+    assert result["people"][0]["done_this_year"] == 0
+    assert result["choices"]["kinds"]["movie"][0] == "dvd"
+    assert result["limits"]["title"] == 500
     assert [item["title"] for item in result["items"]] == ["Night Ferry"]
     assert result["places"]["status"] == "own"
     assert result["people"][0]["name"] == "Alex"
@@ -59,6 +70,18 @@ async def test_subscribe(hass, home, ask, call) -> None:
     await call("update_item", item_id=home["item"], year=2000)
     reply = await ask("list_places")
     assert reply["type"] == "result"
+    # The title search started to work.
+    async_dispatcher_send(hass, SIGNAL_LOOKUP)
+    assert (await ask.client.receive_json())["event"] == {"type": "changed"}
+    async_dispatcher_send(hass, SIGNAL_TAB)
+    assert (await ask.client.receive_json())["event"] == {"type": "changed"}
+
+
+async def test_subscribe_tells_the_new_day(hass, home, ask) -> None:
+    await ask("subscribe")
+    midnight = dt_util.start_of_local_day(dt_util.now() + timedelta(days=1))
+    async_fire_time_changed(hass, midnight)
+    assert (await ask.client.receive_json())["event"] == {"type": "changed"}
 
 
 async def test_the_to_do_lists(hass, ask, library_list) -> None:

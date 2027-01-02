@@ -21,8 +21,8 @@ implements:
   - custom_components/home_keeper_media/scan_kit/runner.py
   - custom_components/home_keeper_media/scan_kit/store.py
   - custom_components/home_keeper_media/scan_kit/view.py
-related: [store-and-services, core]
-source_hash: 60dc3f041b64
+related: [movie-lookup, store-and-services, core]
+source_hash: adfdd09c5b0f
 ---
 
 # Scan of covers and spines
@@ -52,6 +52,8 @@ user confirms the result. The screens for this come with the tab. The services a
 
 **The copy.** `scanner.lock.json` has the version and the hash of each file in `scan_kit/`. A unit
 test compares them. `tools/kit.py update` in the repository of the scanner takes a new release in.
+`poster_view.ScanPhotoView` is around the view of the kit. It refuses a photo from a user that Home
+Assistant made for a program.
 
 **Queue.** `scans.Scans` has the `Runner` of the kit. The queue is in the document, in
 `local.scan.queue`, and the settings are in `local.scan.settings`. To confirm a scan is thus 1 save
@@ -94,6 +96,12 @@ differences, and a field in `by_hand` is not selected. `confirm_scan` changes on
 fields. An item that the user confirms while the AI still reads gets the answer as such a proposal.
 The save of the confirm can wait for another one. So `scan_rows.confirm_and_keep` uses the scan as
 it was at the tap, and an answer that came later is still a proposal.
+
+**A scan and a title search.** An item can have both. A value of a scan that the user confirmed
+belongs to the user, as a typed one does. So the [movie lookup](movie-lookup.md) fills only the
+empty fields of the item, and its renewal changes no such value. A proposal can replace a value
+that the lookup filled. The photos of the scan and the poster are in 2 folders, and each folder has
+its own clean-up.
 
 **Old screens.** Each row has `seen`, a mark of its values and of the values of the item. The id
 of a choice names its reading. `confirm_scan` fails with `scan_changed` if 1 of them is old.

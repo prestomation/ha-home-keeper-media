@@ -48,6 +48,8 @@ The access of each surface is in [SECURITY.md](../../docs/SECURITY.md).
 
 - **1 gate for both paths.** `services.async_run` reads `admin_only` of the row in `api_surface.py`.
   The service and its websocket twin both call it. Never register a service in another way.
+- **An HTTP method goes in `api_surface.HTTP_CALLS`** and in SECURITY.md. Its view needs a login,
+  and it refuses a user who is not an admin itself.
 - A command with no service twin has `@websocket_api.require_admin` if it is admin-only.
 - `tests/unit/test_admin_gates.py` has the list of the open services.
   `tests/component/test_privilege.py` calls each surface as a user who is not an admin.

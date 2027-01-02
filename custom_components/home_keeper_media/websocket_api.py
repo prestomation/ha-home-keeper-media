@@ -20,11 +20,20 @@ from homeassistant.components import websocket_api
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError, Unauthorized
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
+from homeassistant.helpers.event import async_track_time_change
 
 from . import people
 from .api_surface import SERVICES, Call
-from .const import DOMAIN, SIGNAL_BOOKS, SIGNAL_CHANGED, SIGNAL_SCANS
-from .core.projections import View
+from .const import (
+    DOMAIN,
+    SIGNAL_BOOKS,
+    SIGNAL_CHANGED,
+    SIGNAL_LOOKUP,
+    SIGNAL_SCANS,
+    SIGNAL_TAB,
+)
+from .core.lookup import SOURCES
+from .core.projections import View, choices, limits
 from .runtime import loaded
 from .services import FIELDS, async_run, people_rows, todo_lists
 from .store import today
@@ -97,7 +106,7 @@ async def ws_get_state(
     connection: websocket_api.ActiveConnection,
     msg: dict[str, Any],
 ) -> None:
-    """Send the items, the loans, the places and the people."""
+    """Send the items, the loans, the places, the people and the title search."""
     try:
         media = loaded(hass)
     except HomeAssistantError as err:
@@ -113,8 +122,23 @@ async def ws_get_state(
 
     view, reply = await hass.async_add_executor_job(read)
     me = {"person_id": caller.person_id, "is_admin": caller.is_admin}
-    reply |= {"people": people_rows(hass, view), "me": me}
+    rows = [row | view.progress(row["person_id"]) for row in people_rows(hass, view)]
+    reply |= {"people": rows, "me": me, "today": day}
+    reply |= {"choices": choices(), "limits": limits()}
+    # A link to the Media tab works only while this is True.
+    reply["tab"] = media.home_keeper.shows_tab
     reply["places"]["status"] = media.library.status
+    reply["lookup"] = {
+        "ready": media.lookups.ready,
+        "attribution": {
+            source.name: {
+                "name": source.label,
+                "notice": source.notice,
+                "url": source.url,
+            }
+            for source in SOURCES.values()
+        },
+    }
     connection.send_result(msg["id"], reply)
 
 
@@ -125,7 +149,10 @@ def ws_subscribe(
     connection: websocket_api.ActiveConnection,
     msg: dict[str, Any],
 ) -> None:
-    """Tell the client to read again after a change of the document or of the books."""
+    """Tell the client to read again after a change of what ``get_state`` gives.
+
+    The client gets the message at midnight too, because ``days_left`` then changes.
+    """
 
     @callback
     def changed(_change: Any = None) -> None:
@@ -140,6 +167,9 @@ def ws_subscribe(
     stops = [
         async_dispatcher_connect(hass, SIGNAL_CHANGED, changed),
         async_dispatcher_connect(hass, SIGNAL_BOOKS, changed),
+        async_track_time_change(hass, changed, hour=0, minute=0, second=0),
+        async_dispatcher_connect(hass, SIGNAL_LOOKUP, changed),
+        async_dispatcher_connect(hass, SIGNAL_TAB, changed),
     ]
     if connection.user.is_admin:
         stops.append(async_dispatcher_connect(hass, SIGNAL_SCANS, scans_changed))

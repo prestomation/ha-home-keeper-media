@@ -7,9 +7,37 @@ updates:
       interval: weekly
     labels: ["dependencies"]
 
-  # Python test and lint dependencies. The npm rows come with the frontend.
+  # Python test and lint dependencies.
   - package-ecosystem: pip
     directory: "/"
+    schedule:
+      interval: weekly
+    labels: ["dependencies"]
+
+  # The test tools of the frontend: vitest, jsdom and Stryker.
+  - package-ecosystem: npm
+    directory: "/"
+    schedule:
+      interval: weekly
+    labels: ["dependencies"]
+
+  # The build of the 2 bundles.
+  - package-ecosystem: npm
+    directory: "/custom_components/home_keeper_media/frontend"
+    schedule:
+      interval: weekly
+    labels: ["dependencies"]
+
+  # The browser tests.
+  - package-ecosystem: npm
+    directory: "/tests/e2e"
+    schedule:
+      interval: weekly
+    labels: ["dependencies"]
+
+  # The docs site.
+  - package-ecosystem: npm
+    directory: "/website"
     schedule:
       interval: weekly
     labels: ["dependencies"]

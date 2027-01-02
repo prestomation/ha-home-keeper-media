@@ -66,6 +66,11 @@ SERVICES: tuple[Call, ...] = (
     Call("set_status", admin_only=False),
     Call("clear_status", admin_only=False),
     Call("set_person_settings", admin_only=False),
+    # A lookup uses the token of the home, and it sends the title to the source.
+    Call("lookup", admin_only=True, only_reply=True),
+    Call("refresh_item", admin_only=True),
+    Call("unlink_item", admin_only=True),
+    Call("remove_poster", admin_only=True),
     Call("export_data", admin_only=True, only_reply=True),
     Call("import_data", admin_only=True),
     # The scans write to the library, and a scan can go to the AI of the home.
@@ -93,6 +98,29 @@ WEBSOCKET_COMMANDS: tuple[Call, ...] = (
     Call(f"{_DOMAIN}/subscribe", admin_only=False),
     Call(f"{_DOMAIN}/list_todo_entities", admin_only=True),
     Call(f"{_DOMAIN}/get_scan_settings", admin_only=True),
+)
+
+
+@dataclass(frozen=True)
+class HttpCall:
+    """A method of an HTTP address. Each one needs a login."""
+
+    method: str
+    path: str
+    admin_only: bool
+
+
+#: The address of ``poster_view.py``. This file has no import, so that a test without
+#: Home Assistant can load it. A test compares the address with the one in the replies.
+POSTER_PATH = f"/api/{_DOMAIN}/posters/{{name}}"
+#: The address of the scan photos, from ``scan_kit/files.py``. A user who is not an
+#: admin gets only the photo of an item.
+SCAN_PHOTO_PATH = f"/api/{_DOMAIN}/scan_photos/{{file}}"
+HTTP_CALLS: tuple[HttpCall, ...] = (
+    HttpCall("GET", POSTER_PATH, admin_only=False),
+    HttpCall("POST", POSTER_PATH, admin_only=True),
+    HttpCall("GET", SCAN_PHOTO_PATH, admin_only=False),
+    HttpCall("POST", SCAN_PHOTO_PATH, admin_only=True),
 )
 
 _ITEM = ("id", "kind")
@@ -126,6 +154,7 @@ _FIELDS: dict[str, tuple[str, ...]] = {
     "wishlist_updated": (*_PERSON, "changed"),
     "wishlist_removed": _PERSON,
     "person_settings_updated": ("person_id", "changed"),
+    "lookup_data_removed": ("items",),
     "data_imported": ("created", "updated", "problems"),
     "scan_photos_removed": ("items",),
     "scan_reading_finished": ("id", "item_id", "state"),

@@ -74,6 +74,17 @@ jobs:
       # sequence.
       - name: Run the model tests
         run: bash ci/test-models.sh
+      - uses: actions/setup-node@v7
+        if: ${{ !cancelled() }}
+        with:
+          node-version: "22"
+      # An empty seed gives new inputs. Without it, the script uses the seed of a pull request.
+      - name: Run the model tests of the tab and the card
+        if: ${{ !cancelled() }}
+        env:
+          HKM_FC_SEED: ""
+          HKM_FC_RUNS: "20"
+        run: bash ci/test-frontend.sh model property
 
   typing:
     name: mypy against pre-release HA

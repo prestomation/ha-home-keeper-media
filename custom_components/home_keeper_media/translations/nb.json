@@ -4,11 +4,48 @@
       "user": {
         "title": "Home Keeper Media",
         "description": "Legg til Home Keeper Media i hjemmet ditt."
+      },
+      "reconfigure": {
+        "title": "Tittelsøk",
+        "description": "Tittelsøket etter filmer bruker TMDB med ditt eget token.",
+        "menu_options": {
+          "token": "Bruk et annet token",
+          "remove_token": "Fjern tokenet"
+        }
+      },
+      "token": {
+        "title": "Token for TMDB",
+        "description": "Home Keeper Media kan finne filmer etter tittel hos TMDB. Det trenger API-lesetokenet fra din egen TMDB-konto: {url}",
+        "data": {
+          "tmdb_token": "API-lesetoken"
+        }
+      },
+      "remove_token": {
+        "title": "Fjern tokenet",
+        "description": "Dette fjerner tokenet, og detaljene og plakatene som kom fra TMDB. Titler, årstall, lenker og alt du har skrevet eller endret, blir værende."
+      },
+      "reauth_confirm": {
+        "title": "TMDB avviser tokenet",
+        "description": "Skriv inn et nytt API-lesetoken fra TMDB-kontoen din: {url}",
+        "data": {
+          "tmdb_token": "API-lesetoken"
+        }
       }
+    },
+    "error": {
+      "use_read_token": "Dette er API-nøkkelen. Bruk det lengre API-lesetokenet.",
+      "invalid_token": "Dette er ikke et API-lesetoken. Kopier det på nytt.",
+      "lookup_refused": "TMDB avviser dette tokenet.",
+      "lookup_offline": "TMDB svarer ikke nå. Prøv igjen senere.",
+      "lookup_bad_reply": "TMDB ga et svar som ikke kan brukes. Prøv igjen senere.",
+      "lookup_busy": "TMDB får for mange forespørsler nå. Prøv igjen om noen minutter."
     },
     "abort": {
       "home_keeper_missing": "Home Keeper Media krever Home Keeper. Installer Home Keeper, start Home Assistant på nytt, og legg deretter til Home Keeper Media igjen. Installasjonstrinn: {url}",
-      "home_keeper_not_set_up": "Legg først til Home Keeper-integrasjonen."
+      "home_keeper_not_set_up": "Legg først til Home Keeper-integrasjonen.",
+      "token_saved": "Tittelsøket er klart.",
+      "token_removed": "Tokenet er fjernet. Detaljene fra TMDB forsvinner snart.",
+      "home_keeper_too_old": "Denne Home Keeper har ikke plass til fanen Medier. Oppdater Home Keeper, start Home Assistant på nytt, og legg deretter til Home Keeper Media igjen."
     }
   },
   "issues": {
@@ -23,6 +60,10 @@
     "todo_list_missing": {
       "title": "En gjøremålsliste mangler",
       "description": "Home Keeper Media setter ting som skal kjøpes, på denne gjøremålslisten: {lists}. Home Assistant har den ikke nå. Legg til listen igjen, eller velg en annen med handlingen `home_keeper_media.set_person_settings`."
+    },
+    "home_keeper_too_old": {
+      "title": "Home Keeper er for gammel",
+      "description": "Denne Home Keeper har ikke plass til fanen Medier. Oppdater Home Keeper og start Home Assistant på nytt. Inntil da virker kortet, tjenestene og entitetene fortsatt."
     }
   },
   "entity": {
@@ -55,6 +96,12 @@
         "out": "Få {title} tilbake fra {party}",
         "in": "Lever {title} tilbake til {party}",
         "prompt": "Når oppgaven fullføres, returneres utlånet."
+      }
+    },
+    "panel": {
+      "options": {
+        "tab": "Medier",
+        "companion": "Filmer og andre medier med hyller, lån og ønskelister."
       }
     }
   },
@@ -193,6 +240,42 @@
     },
     "import_other_item": {
       "message": "Posten {id} hører til et annet medium."
+    },
+    "lookup_no_key": {
+      "message": "Tittelsøket trenger et token for TMDB. Konfigurer Home Keeper Media på nytt for å legge til et."
+    },
+    "lookup_refused": {
+      "message": "TMDB avviser tokenet. Konfigurer Home Keeper Media på nytt for å skrive inn et nytt."
+    },
+    "lookup_offline": {
+      "message": "TMDB svarer ikke nå. Prøv igjen senere."
+    },
+    "lookup_bad_reply": {
+      "message": "TMDB ga et svar som ikke kan brukes. Prøv igjen senere."
+    },
+    "lookup_busy": {
+      "message": "TMDB får for mange forespørsler nå. Prøv igjen om noen minutter."
+    },
+    "lookup_kind": {
+      "message": "Det finnes ikke tittelsøk for typen «{kind}»."
+    },
+    "lookup_not_found": {
+      "message": "{source} har ingen post med ID-en {id}."
+    },
+    "lookup_no_barcode": {
+      "message": "{source} kan ikke søke etter en strekkode. Søk etter tittelen."
+    },
+    "lookup_no_link": {
+      "message": "Mediet har ingen lenke. Velg først en post."
+    },
+    "lookup_changed": {
+      "message": "Lenken til mediet ble endret under søket. Prøv igjen."
+    },
+    "poster_unreadable": {
+      "message": "Home Keeper Media kan ikke lese dette bildet. Bruk en JPEG-, PNG- eller WebP-fil."
+    },
+    "poster_too_large": {
+      "message": "Bildet er for stort. Maksimum er {mb} MB."
     },
     "scan_gone": {
       "message": "Skanningen finnes ikke lenger."
@@ -445,6 +528,10 @@
         "copy": {
           "name": "Nytt eksemplar",
           "description": "Feltene til et eksemplar som legges til med mediet, for eksempel shelf_id og format."
+        },
+        "ref": {
+          "name": "Lenke",
+          "description": "Kilden og ID-en for en post, fra svaret på tittelsøket."
         }
       }
     },
@@ -559,6 +646,10 @@
         "note": {
           "name": "Notat",
           "description": "Et kort notat."
+        },
+        "off_wishlist": {
+          "name": "Fjerning fra ønskelisten",
+          "description": "Ta mediet av ønskelisten, også hvis det hadde et eksemplar fra før."
         }
       }
     },
@@ -767,7 +858,7 @@
           "description": "ID-en eller entiteten til personen. Standard er personen til brukeren."
         },
         "buy": {
-          "name": "Kjøp",
+          "name": "Planlagt kjøp",
           "description": "Sett mediet på gjøremålslisten for ønsker til personen."
         }
       }
@@ -843,7 +934,7 @@
           "description": "ID-en eller entiteten til personen. Standard er personen til brukeren."
         },
         "share_status": {
-          "name": "Del status",
+          "name": "Delt status",
           "description": "Andre brukere ser statusen. Når den er av, er sensorene og gjøremålslisten til personen utilgjengelige."
         },
         "yearly_goal": {
@@ -857,6 +948,62 @@
         "scan_auto": {
           "name": "Automatiske bilder",
           "description": "Skanneren tar et bilde selv når den kan lese en tittel."
+        }
+      }
+    },
+    "lookup": {
+      "name": "Søk etter tittel",
+      "description": "Søk etter en tittel eller en strekkode hos en kilde som TMDB.",
+      "fields": {
+        "kind": {
+          "name": "Type",
+          "description": "Typen til mediet. Bruk «other» for musikk, spill og alt annet."
+        },
+        "query": {
+          "name": "Søketekst",
+          "description": "Tittelen eller en del av den."
+        },
+        "year": {
+          "name": "År",
+          "description": "Året for den første utgivelsen."
+        },
+        "barcode": {
+          "name": "Strekkode",
+          "description": "EAN- eller UPC-koden."
+        }
+      }
+    },
+    "refresh_item": {
+      "name": "Les medium på nytt",
+      "description": "Les detaljene for et lenket medium på nytt. Verdier du har endret, blir værende.",
+      "fields": {
+        "item_id": {
+          "name": "Medium",
+          "description": "ID-en til mediet."
+        },
+        "ref": {
+          "name": "Lenke",
+          "description": "Kilden og ID-en for en post, fra svaret på tittelsøket."
+        }
+      }
+    },
+    "unlink_item": {
+      "name": "Fjern lenke fra medium",
+      "description": "Fjern lenken og detaljene som fulgte med. Tittelen blir værende.",
+      "fields": {
+        "item_id": {
+          "name": "Medium",
+          "description": "ID-en til mediet."
+        }
+      }
+    },
+    "remove_poster": {
+      "name": "Fjern plakat",
+      "description": "Fjern plakaten som mediet viser.",
+      "fields": {
+        "item_id": {
+          "name": "Medium",
+          "description": "ID-en til mediet."
         }
       }
     },

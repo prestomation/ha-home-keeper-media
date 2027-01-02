@@ -4,6 +4,32 @@ Each change that a user can see is in this file. The format is
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the versions follow
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html). `RELEASE.md` has the release steps.
 
+## [0.1.0b6]
+
+### Added
+
+- **[Media tab](https://prestomation.github.io/ha-home-keeper-media/docs/guide/items).**
+  The panel of Home Keeper has a page for your movies and other media. You find an item with
+  the search and the filters, and you change its details and copies.
+- **[Movie title search](https://prestomation.github.io/ha-home-keeper-media/docs/guide/movie-lookup).**
+  Search for a movie, and it gets its details and its poster. You need a free TMDB token of your own.
+  What you type or change always stays, and you can use your own picture.
+- **[Books on shared shelves](https://prestomation.github.io/ha-home-keeper-media/docs/guide/rooms-and-shelves).**
+  Each shelf shows how many books are on it, with a link to them in Home Keeper Library.
+- **[Loans and wishlist pages](https://prestomation.github.io/ha-home-keeper-media/docs/guide/loans).**
+  You lend, borrow and return an item, and you keep a list of what each person wants.
+- **[Media card](https://prestomation.github.io/ha-home-keeper-media/docs/guide/dashboard-card).**
+  Each user can add a card to a dashboard. It shows what the person watches, what is next and the
+  goal of the year.
+- **[Import page](https://prestomation.github.io/ha-home-keeper-media/docs/guide/import-export).**
+  You save the library as a file and import a file. The page shows what an import changes before you
+  start it.
+
+### Changed
+
+- **Loan formats and dates.** A new loan takes only a format of the kind of its item. Each date that
+  you set needs a year from 1000 to 2200, and your stored data stays as it is.
+
 ## [0.1.0b5]
 
 ### Fixed

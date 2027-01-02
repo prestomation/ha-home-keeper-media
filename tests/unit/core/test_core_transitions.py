@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import copy
+from datetime import date
 
 import pytest
 from core_support import NOW, TODAY, context, small, todo_link
@@ -170,6 +171,7 @@ def test_add_item(ctx):
             }
         },
         "photos": [],
+        "poster": None,
         "read": None,
         "wishlist": None,
         "created_at": NOW,
@@ -434,6 +436,115 @@ def test_borrow(state, ctx):
     )
 
 
+def test_a_borrowed_item_has_a_format_of_its_kind(state, ctx):
+    other = {"title": "Green", "kind": "other", "other": {"label": "Vinyl"}}
+    change = tr.add_item(state, other, ctx)
+    state, item = change.state, change.record["id"]
+    data = {"party": "P", "format": "dvd"}
+    error = ("invalid_choice", {"field": "format", "options": "other, digital"})
+    assert refused(tr.borrow, state, item, "alex", data, ctx) == error
+    for name in ("other", "digital", None, ""):
+        loan = tr.borrow(state, item, "alex", data | {"format": name}, ctx).record
+        assert loan["format"] == (name or None)
+    lent = tr.borrow(state, item, "alex", {"party": "P"}, ctx)
+    loan = lent.record["id"]
+    assert refused(tr.update_loan, lent.state, loan, {"format": "dvd"}) == error
+    assert tr.update_loan(lent.state, loan, {"format": "other"}).record["format"] == (
+        "other"
+    )
+
+
+def test_an_old_loan_in_a_format_of_another_kind_stays(state, ctx):
+    """Such a loan is in the documents of 0.1.0b2 and after a change of the kind."""
+    state = tr.borrow(state, "n5", "alex", {"party": "P", "format": "dvd"}, ctx).state
+    label = {"kind": "other", "other": {"label": "Vinyl"}}
+    state = tr.update_item(state, "n5", label, ctx).state
+    assert rules.problems(state) == []
+    assert document.load(copy.deepcopy(state)) == state
+    for data in ({"note": "x"}, {"note": "x", "format": "dvd"}):
+        assert tr.update_loan(state, "n7", data).record["format"] == "dvd"
+    plan = transfer.plan_import(
+        models.empty_state(), transfer.build_export(state), context("z")
+    )
+    assert plan.problems == []
+    assert [loan["format"] for loan in plan.state["loans"].values()] == ["dvd"]
+
+
+OLD, LATE = ("1000-01-01", "2200-12-31")
+
+
+def test_a_typed_date_has_a_likely_year(state, ctx):
+    """A browser sends the year 0002 while a user types 2024."""
+    lent = tr.lend(state, "n6", {"party": "P", "started": OLD}, ctx).state
+    party = {"party": "P"}
+    calls = {
+        "acquired": [
+            lambda d: tr.add_copy(state, "n5", d, ctx),
+            lambda d: tr.update_copy(state, "n6", d),
+        ],
+        "started": [
+            lambda d: tr.lend(state, "n6", party | d, ctx),
+            lambda d: tr.borrow(state, "n5", "alex", party | d, ctx),
+            lambda d: tr.update_loan(lent, "n7", d),
+            lambda d: tr.set_status(state, "n5", "alex", d, ctx),
+        ],
+        "due": [
+            lambda d: tr.lend(state, "n6", party | d, ctx),
+            lambda d: tr.update_loan(lent, "n7", d),
+        ],
+        "finished": [lambda d: tr.set_status(state, "n5", "alex", d, ctx)],
+        "returned": [
+            lambda d: tr.update_loan(lent, "n7", d),
+            lambda d: tr.return_loan(lent, "n7", ctx, **d),
+        ],
+    }
+    for name, changes in calls.items():
+        for change in changes:
+            for bad in ("0002-03-04", "0999-12-31", "2201-01-01", date(2, 3, 4)):
+                assert refused(change, {name: bad}) == (
+                    "out_of_range",
+                    {"field": name, "low": OLD, "high": LATE},
+                )
+            assert change({name: LATE}).record[name] == LATE
+    assert tr.set_status(state, "n5", "a", {"started": OLD}, ctx).record["started"] == (
+        OLD
+    )
+
+
+def test_a_stored_date_with_an_old_year_stays(state, ctx):
+    state = tr.set_status(state, "n5", "alex", {"started": "2024-03-04"}, ctx).state
+    state["statuses"]["alex"]["n5"]["started"] = "0002-01-04"
+    assert document.load(copy.deepcopy(state)) == state
+    change = tr.set_status(state, "n5", "alex", {"rating": 2}, ctx)
+    assert change.record["started"] == "0002-01-04"
+    plan = transfer.plan_import(
+        models.empty_state(), transfer.build_export(state), context("z")
+    )
+    assert plan.problems == []
+    (row,) = plan.state["statuses"]["alex"].values()
+    assert row["started"] == "0002-01-04"
+
+
+def test_a_stored_loan_with_an_old_year_still_changes(state, ctx):
+    """0.1.0b5 stored the half-typed year 0002. The user can change the rest."""
+    state = tr.borrow(state, "n5", "alex", {"party": "P", "format": "dvd"}, ctx).state
+    vinyl = {"kind": "other", "other": {"label": "Vinyl"}}
+    state = tr.update_item(state, "n5", vinyl, ctx).state
+    dates = {"started": "0002-01-04", "due": "0002-02-04"}
+    state["loans"]["n7"] = state["loans"]["n7"] | dates
+    assert document.load(copy.deepcopy(state)) == state
+    plan = transfer.plan_import(
+        models.empty_state(), transfer.build_export(state), context("z")
+    )
+    assert plan.problems == []
+    for here in (state, plan.state):
+        (loan_id,) = here["loans"]
+        change = tr.update_loan(here, loan_id, {"note": "x"})
+        want = dates | {"format": "dvd", "note": "x"}
+        assert {name: change.record[name] for name in want} == want
+        assert fired(change)[0][1]["changed"] == ["note"]
+
+
 def test_update_and_delete_loan(state, ctx):
     state = tr.lend(state, "n6", {"party": "P"}, ctx).state
     change = tr.update_loan(state, "n7", {"due": "2026-12-01"})
@@ -663,6 +774,12 @@ def test_wishlist(state, ctx):
     owned = tr.wish(state, "n5", "alex", ctx)
     second = tr.add_copy(owned.state, "n5", {}, ctx)
     assert second.state["items"]["n5"]["wishlist"] is not None
+    # "Got it" takes the item off the list, also with a copy from before.
+    got = tr.add_copy(owned.state, "n5", {}, ctx, off_wishlist=True)
+    assert got.state["items"]["n5"]["wishlist"] is None
+    assert [name for name, _ in fired(got)] == ["wishlist_removed", "copy_added"]
+    none = tr.add_copy(state, "n5", {}, ctx, off_wishlist=True)
+    assert [name for name, _ in fired(none)] == ["copy_added"]
     assert refused(tr.wish, state, "n5", "", ctx)[0] == "field_required"
 
 

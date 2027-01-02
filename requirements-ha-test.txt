@@ -7,3 +7,6 @@
 # The Docker tier leaves it out, because it installs pytest-socket, which blocks the
 # network. The oldest Home Assistant lane installs an older harness (test.yml).
 pytest-homeassistant[bluetooth]==2026.12.3
+# The card is a resource of the dashboards, so Home Assistant sets up its frontend. The
+# tests read nothing in it, so each version is good.
+home-assistant-frontend

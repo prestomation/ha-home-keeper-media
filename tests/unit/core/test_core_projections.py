@@ -12,7 +12,7 @@ from hypothesis import strategies as st
 from custom_components.home_keeper_media.core import models, rules, transfer
 from custom_components.home_keeper_media.core import transitions as tr
 from custom_components.home_keeper_media.core.fields import MediaError
-from custom_components.home_keeper_media.core.projections import View
+from custom_components.home_keeper_media.core.projections import View, choices, limits
 
 SECRET = "the secret of "
 DAY = "2026-10-04"
@@ -134,14 +134,62 @@ def test_an_item(home):
         False,
         "Robin",
     )
+    assert loan["days_left"] == 6
     late = view(home, admin=True, today="2026-10-11").loans()
-    assert late[0]["overdue"] is True
+    assert (late[0]["overdue"], late[0]["days_left"]) == (True, -1)
+    assert view(home).item_detail("n8")["made_by"] == ["Rin Oda"]
+    assert view(home).item_detail("n7")["made_by"] == ["The Lanterns"]
     digital = view(home).item_detail("n8")["copies"][0]
     assert (digital["where"], digital["loan_id"]) == ("digital", None)
     assert digital["place"] == []
     assert view(home).item_detail("n7")["loans"] == []
     with pytest.raises(MediaError, match="item_not_found"):
         view(home).item_detail("n99")
+
+
+def test_progress(home):
+    done = {"finished": "2026-02-01"}
+    state = tr.set_status(home, "n5", "alex", done, context()).state
+    state = tr.set_status(
+        state, "n5", "sam", done | {"status": "done"}, context()
+    ).state
+    assert view(state, "lee").progress("alex") == {"done_this_year": 1}
+    assert view(state, today="2027-01-01").progress("alex") == {"done_this_year": 0}
+    # Sam does not share.
+    assert view(state, "lee").progress("sam") == {}
+    for shown in (view(state, "sam"), view(state, admin=True)):
+        assert shown.progress("sam") == {"done_this_year": 1}
+    # A person with no status shares by default.
+    assert view(state, "lee").progress("kim") == {"done_this_year": 0}
+
+
+def test_choices_and_limits():
+    assert choices() == {
+        "kinds": {name: list(kind.formats) for name, kind in models.KINDS.items()},
+        "statuses": ["want", "started", "done", "dropped"],
+        "conditions": ["new", "fine", "good", "fair", "poor"],
+    }
+    assert limits() == {
+        "name": 100,
+        "short": 200,
+        "title": 500,
+        "note": 2000,
+        "long": 20000,
+        "year": {"min": 1000, "max": 2200},
+        "runtime": {"min": 1, "max": 100_000},
+        "times": {"min": 0, "max": 1000},
+        "yearly_goal": {"min": 1, "max": 10_000},
+    }
+
+
+def test_each_range_is_the_range_of_its_check():
+    checks = models.ITEM_FIELDS | models.STATUS_FIELDS | models.PERSON_FIELDS
+    checks |= models.KINDS["movie"].fields
+    for name, (low, high) in models.RANGES.items():
+        assert [checks[name](n, name) for n in (low, high)] == [low, high]
+        for n in (low - 1, high + 1):
+            with pytest.raises(MediaError, match="out_of_range"):
+                checks[name](n, name)
 
 
 def test_bought(home):
@@ -277,10 +325,10 @@ def test_places(home):
 
 def test_export(home):
     data, left_out = view(home, "alex", admin=True).export()
-    assert left_out == 1
+    assert left_out == {"private_notes": 1, "lookup_content": 0, "own_posters": 0}
     notes = {row["person_id"]: row.get("private_notes") for row in data["statuses"]}
     assert notes == {"alex": SECRET + "alex", "sam": None}
-    assert view(home, admin=True).export()[1] == 2
+    assert view(home, admin=True).export()[1]["private_notes"] == 2
     # The import of this export keeps the notes that it lacks.
     plan = transfer.plan_import(home, data, context("i"))
     assert plan.state == home

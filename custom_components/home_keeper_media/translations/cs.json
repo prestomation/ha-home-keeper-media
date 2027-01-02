@@ -4,11 +4,48 @@
       "user": {
         "title": "Home Keeper Media",
         "description": "Přidejte Home Keeper Media do své domácnosti."
+      },
+      "reconfigure": {
+        "title": "Hledání titulů",
+        "description": "Hledání titulů filmů používá TMDB s vaším vlastním tokenem.",
+        "menu_options": {
+          "token": "Použít jiný token",
+          "remove_token": "Odebrat token"
+        }
+      },
+      "token": {
+        "title": "Token TMDB",
+        "description": "Home Keeper Media umí najít filmy podle názvu na TMDB. Potřebuje token API pro čtení z vašeho vlastního účtu TMDB: {url}",
+        "data": {
+          "tmdb_token": "Token API pro čtení"
+        }
+      },
+      "remove_token": {
+        "title": "Odebrat token",
+        "description": "Tím se odebere token i podrobnosti a plakáty z TMDB. Názvy, roky, odkazy a vše, co jste zadali nebo změnili, zůstanou."
+      },
+      "reauth_confirm": {
+        "title": "TMDB odmítá token",
+        "description": "Zadejte nový token API pro čtení ze svého účtu TMDB: {url}",
+        "data": {
+          "tmdb_token": "Token API pro čtení"
+        }
       }
+    },
+    "error": {
+      "use_read_token": "Toto je klíč API. Použijte delší token API pro čtení.",
+      "invalid_token": "Toto není token API pro čtení. Zkopírujte ho znovu.",
+      "lookup_refused": "TMDB tento token odmítá.",
+      "lookup_offline": "TMDB teď neodpovídá. Zkuste to později.",
+      "lookup_bad_reply": "TMDB poslalo odpověď, kterou nelze použít. Zkuste to později.",
+      "lookup_busy": "TMDB má teď příliš mnoho požadavků. Zkuste to za několik minut."
     },
     "abort": {
       "home_keeper_missing": "Home Keeper Media vyžaduje Home Keeper. Nainstalujte Home Keeper, restartujte Home Assistant a potom znovu přidejte Home Keeper Media. Kroky instalace: {url}",
-      "home_keeper_not_set_up": "Nejdříve přidejte integraci Home Keeper."
+      "home_keeper_not_set_up": "Nejdříve přidejte integraci Home Keeper.",
+      "token_saved": "Hledání titulů je připraveno.",
+      "token_removed": "Token je odebrán. Podrobnosti z TMDB brzy zmizí.",
+      "home_keeper_too_old": "Tento Home Keeper nemá místo pro kartu Média. Aktualizujte Home Keeper, restartujte Home Assistant a potom znovu přidejte Home Keeper Media."
     }
   },
   "issues": {
@@ -23,6 +60,10 @@
     "todo_list_missing": {
       "title": "Chybí seznam úkolů",
       "description": "Home Keeper Media dává věci ke koupi na tento seznam úkolů: {lists}. Home Assistant ho teď nemá. Přidejte seznam znovu, nebo vyberte jiný pomocí akce `home_keeper_media.set_person_settings`."
+    },
+    "home_keeper_too_old": {
+      "title": "Home Keeper je příliš starý",
+      "description": "Tento Home Keeper nemá místo pro kartu Média. Aktualizujte Home Keeper a restartujte Home Assistant. Do té doby karta na nástěnce, služby a entity fungují dál."
     }
   },
   "entity": {
@@ -55,6 +96,12 @@
         "out": "Získat zpět {title} od {party}",
         "in": "Vrátit {title} osobě {party}",
         "prompt": "Dokončení úkolu vrátí výpůjčku."
+      }
+    },
+    "panel": {
+      "options": {
+        "tab": "Média",
+        "companion": "Filmy a další média s policemi, výpůjčkami a seznamy přání."
       }
     }
   },
@@ -193,6 +240,42 @@
     },
     "import_other_item": {
       "message": "Záznam {id} patří jiné položce."
+    },
+    "lookup_no_key": {
+      "message": "Hledání titulů potřebuje token TMDB. Přidáte ho ve změně nastavení Home Keeper Media."
+    },
+    "lookup_refused": {
+      "message": "TMDB odmítá token. Nový zadáte ve změně nastavení Home Keeper Media."
+    },
+    "lookup_offline": {
+      "message": "TMDB teď neodpovídá. Zkuste to později."
+    },
+    "lookup_bad_reply": {
+      "message": "TMDB poslalo odpověď, kterou nelze použít. Zkuste to později."
+    },
+    "lookup_busy": {
+      "message": "TMDB má teď příliš mnoho požadavků. Zkuste to za několik minut."
+    },
+    "lookup_kind": {
+      "message": "Pro druh „{kind}“ není hledání titulů."
+    },
+    "lookup_not_found": {
+      "message": "{source} nemá záznam s ID {id}."
+    },
+    "lookup_no_barcode": {
+      "message": "{source} neumí hledat čárový kód. Hledejte název."
+    },
+    "lookup_no_link": {
+      "message": "Položka nemá odkaz. Nejdřív vyberte záznam."
+    },
+    "lookup_changed": {
+      "message": "Odkaz položky se během hledání změnil. Zkuste to znovu."
+    },
+    "poster_unreadable": {
+      "message": "Home Keeper Media neumí tento obrázek přečíst. Použijte soubor JPEG, PNG nebo WebP."
+    },
+    "poster_too_large": {
+      "message": "Obrázek je příliš velký. Maximum je {mb} MB."
     },
     "scan_gone": {
       "message": "Sken už neexistuje."
@@ -445,6 +528,10 @@
         "copy": {
           "name": "Nový výtisk",
           "description": "Pole výtisku, který se přidá s položkou, například shelf_id a format."
+        },
+        "ref": {
+          "name": "Odkaz",
+          "description": "Zdroj a ID záznamu z odpovědi hledání titulů."
         }
       }
     },
@@ -559,6 +646,10 @@
         "note": {
           "name": "Poznámka",
           "description": "Krátká poznámka."
+        },
+        "off_wishlist": {
+          "name": "Odebrání ze seznamu přání",
+          "description": "Odebere položku ze seznamu přání, i když už měla výtisk."
         }
       }
     },
@@ -767,7 +858,7 @@
           "description": "ID nebo entita osoby. Výchozí je osoba uživatele."
         },
         "buy": {
-          "name": "Koupit",
+          "name": "Plánovaný nákup",
           "description": "Dát položku na seznam úkolů s přáními osoby."
         }
       }
@@ -843,7 +934,7 @@
           "description": "ID nebo entita osoby. Výchozí je osoba uživatele."
         },
         "share_status": {
-          "name": "Sdílet stav",
+          "name": "Sdílený stav",
           "description": "Ostatní uživatelé vidí stav. Když je vypnuto, senzory a seznam úkolů osoby nejsou dostupné."
         },
         "yearly_goal": {
@@ -857,6 +948,62 @@
         "scan_auto": {
           "name": "Automatické snímky",
           "description": "Skener sám pořídí snímek, když dokáže přečíst název."
+        }
+      }
+    },
+    "lookup": {
+      "name": "Hledat titul",
+      "description": "Vyhledá název nebo čárový kód ve zdroji, například TMDB.",
+      "fields": {
+        "kind": {
+          "name": "Druh",
+          "description": "Druh položky. Pro hudbu, hry a vše ostatní použijte „other“."
+        },
+        "query": {
+          "name": "Hledaný text",
+          "description": "Název nebo jeho část."
+        },
+        "year": {
+          "name": "Rok",
+          "description": "Rok prvního vydání."
+        },
+        "barcode": {
+          "name": "Čárový kód",
+          "description": "Kód EAN nebo UPC."
+        }
+      }
+    },
+    "refresh_item": {
+      "name": "Obnovit položku",
+      "description": "Znovu načte podrobnosti propojené položky. Hodnoty, které jste změnili, zůstanou.",
+      "fields": {
+        "item_id": {
+          "name": "Položka",
+          "description": "ID položky."
+        },
+        "ref": {
+          "name": "Odkaz",
+          "description": "Zdroj a ID záznamu z odpovědi hledání titulů."
+        }
+      }
+    },
+    "unlink_item": {
+      "name": "Zrušit odkaz položky",
+      "description": "Odebere odkaz a podrobnosti, které s ním přišly. Název zůstane.",
+      "fields": {
+        "item_id": {
+          "name": "Položka",
+          "description": "ID položky."
+        }
+      }
+    },
+    "remove_poster": {
+      "name": "Odebrat plakát",
+      "description": "Odebere plakát, který položka zobrazuje.",
+      "fields": {
+        "item_id": {
+          "name": "Položka",
+          "description": "ID položky."
         }
       }
     },

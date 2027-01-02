@@ -142,6 +142,7 @@ async def test_diagnostics_say_what_home_keeper_is(hass, media_entry) -> None:
         "entry": {"version": 1, "minor_version": 1},
         "home_keeper": "home_keeper_not_set_up",
         "library": "own",
+        "lookup": {"status": "no_key", "links": 0, "with_content": 0},
         "format": 1,
         "counts": dict.fromkeys(MAP_SECTIONS, 0),
     }

@@ -29,6 +29,8 @@ A user without the access gets `Unauthorized`.
 | `add_copy`, `update_copy`, `move_copy`, `delete_copy` | Admin | They change the library for all users. |
 | `lend_copy`, `borrow_item`, `return_loan`, `update_loan`, `delete_loan` | Admin | They write a task in Home Keeper, and have the name of a person outside the home. |
 | `add_to_wishlist`, `remove_from_wishlist` | Admin | They can write to the to-do list of a person. |
+| `lookup`, `refresh_item` | Admin | They use the token of the home, and send a title or a link to TMDB. |
+| `unlink_item`, `remove_poster` | Admin | They change the library for all users. |
 | `add_scan`, `add_scan_photo`, `update_scan`, `read_scan`, `stop_scan`, `confirm_scan`, `delete_scan`, `read_again`, `list_scans` | Admin | They change the library, and they can send a photo to an AI. |
 | `set_scan_settings`, `delete_scan_photos` | Admin | They select the AI, and they change all items. |
 | `export_data`, `import_data` | Admin | They read or write the full library. |
@@ -46,20 +48,25 @@ A user without the access gets `Unauthorized`.
 | `home_keeper_media/list_todo_entities` | Admin, because it shows the to-do lists of the home. |
 | `home_keeper_media/get_scan_settings` | Admin, because it shows the AI entities of the home. |
 
-## Scan photos
+## HTTP address
 
-The address is `/api/home_keeper_media/scan_photos/<name>.jpg`, and each request needs a login.
+Each method needs a login. A user without the access gets the status 401 for a poster and 403 for a
+scan photo.
 
-| Method | Access |
-|---|---|
-| `GET` | Each user for the photo of an item, and only an admin for the photo of an open scan |
-| `POST` | Admin |
+| Method | Path | Access |
+|---|---|---|
+| `GET` | `/api/home_keeper_media/posters/{name}` | Open. A poster is for all users, as the item is. |
+| `POST` | `/api/home_keeper_media/posters/{name}` | Admin. `name` is the id of the item that gets the picture. |
+| `GET` | `/api/home_keeper_media/scan_photos/{file}` | Open for the photo of an item. Only an admin gets the photo of an open scan. |
+| `POST` | `/api/home_keeper_media/scan_photos/{file}` | Admin. `file` is the id of the photo with `.jpg`. |
 
-- The name is 32 random hexadecimal digits. No other name works.
-- The integration makes each picture new and small. This removes the place and the camera data.
-- A removal of the integration deletes the photos. They stay under another name if the stored
-  data cannot be read. The log has their path.
-- A photo is not in the export, in an event or in the diagnostics file.
+- The name of a picture is random, and no other file can be read through these addresses.
+- An own poster has at most 10 MB.
+- The integration makes an own poster and a scan photo new. This removes the place and the camera
+  data.
+- A removal of the integration deletes the posters and the photos. If the stored data cannot be
+  read, the photos and the own posters stay under another name. The log has their path.
+- A scan photo is not in the export, in an event or in the diagnostics file.
 
 ## What goes to an AI
 
@@ -70,6 +77,18 @@ The address is `/api/home_keeper_media/scan_photos/<name>.jpg`, and each request
   other data of the library.
 - It gets no tools and no access to Home Assistant. The text on a cover is data for it.
 - Its answer fills a form, and an admin confirms each item.
+
+## The token of TMDB
+
+- The token comes in only through the configuration of the integration, as a password field. No form
+  shows it again.
+- It is in the data of the config entry, in the storage of Home Assistant. As each such token, it
+  is in a backup, and a person with access to the files can read it.
+- It is in no log, event, reply, diagnostics file, address or error text.
+- TMDB gets the titles that an admin searches, the ids of the linked records, and the language. It
+  gets no data about the people, the shelves or the loans.
+- The list of search results shows small pictures from `image.tmdb.org`. The browser of the admin
+  reads them, so TMDB sees the address of that browser. All stored posters come from Home Assistant.
 
 ## What a reply hides
 

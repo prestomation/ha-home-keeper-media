@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import itertools
+from datetime import date
 from typing import Any
 
 from hypothesis import settings
@@ -67,7 +68,7 @@ _text = st.text(max_size=12).map(str.strip)
 # The same name must come often, because places with 1 name are the hard case.
 names = st.sampled_from(["A", "A", "a", "Á", "B", "Shelf 1", "!!!", "x" * 100])
 words = st.text(min_size=1, max_size=8).filter(lambda s: bool(s.strip()))
-dates = st.dates().map(lambda d: d.isoformat())
+dates = st.dates(date(1000, 1, 1), date(2200, 12, 31)).map(date.isoformat)
 years = st.none() | st.integers(1000, 2200)
 lists = st.lists(_text, max_size=3)
 money = st.none() | st.integers(0, 10**9) | st.floats(0, 1e6)

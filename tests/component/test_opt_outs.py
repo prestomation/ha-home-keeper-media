@@ -26,6 +26,8 @@ LOOP_STEP_OPT_OUTS = {
 }
 #: Every test that allows a warning log, as ``file::test``.
 ALLOWED_LOGS = {
+    "test_frontend.py::test_a_refused_tab_stops_nothing",
+    "test_frontend.py::test_the_card_is_a_module_when_the_resource_fails",
     "test_library_link.py::test_a_library_that_fails_gets_a_new_try",
     "test_library_link.py::test_a_reply_with_another_shape_changes_nothing",
     "test_library_link.py::test_a_slow_library_stops_nothing",
@@ -68,6 +70,9 @@ ALLOWED_LOGS = {
     "test_wishlist_sync.py::test_a_second_add_that_needs_long",
     "test_wishlist_sync.py::test_an_add_that_needs_long",
     "test_opt_outs.py::test_the_log_check_sees_an_allowed_warning",
+    "test_posters.py::test_a_delete_that_fails_stops_nothing",
+    "test_posters.py::test_a_removal_that_keeps_the_document_keeps_the_own_posters",
+    "test_posters.py::test_an_error_has_a_key_and_a_text",
 }
 
 

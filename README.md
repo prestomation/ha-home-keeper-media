@@ -12,15 +12,22 @@ Home Keeper first.**
 
 ## State
 
-Version 0.1.0 is in development. The library works through services, sensors and to-do lists now:
+Version 0.1.0 is in development. You use the **Media** tab in the panel of Home Keeper, the
+dashboard card, services, sensors and to-do lists:
+
+![The items in the Media tab of Home Keeper](docs/images/items-desktop.png)
 
 - Movies, and other media where you type what it is, such as "Vinyl" or "Board game".
+- A title search for movies on TMDB, with your own token. It fills in the details and the poster.
 - Rooms, bookcases and shelves, and the place of each copy.
 - Loans, with a task in Home Keeper for each due date.
 - The status and the wishlist of each person.
 
-The tab and the card come in the next betas. Video games and music come later, each with its own
+Video games and music come later, each with its own
 search.
+
+This product uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by
+TMDB.
 
 The rooms and shelves are shared with
 [Home Keeper Library](https://github.com/prestomation/ha-home-keeper-library) when both are
@@ -33,6 +40,8 @@ installed.
    and install it. With Home Assistant before 2026.11, the same link opens HACS.
 3. Restart Home Assistant.
 4. Go to **Settings → Devices & services → Add integration** and add **Home Keeper Media**.
+
+The [guide](https://prestomation.github.io/ha-home-keeper-media/) has a page for each part.
 
 ## Develop
 

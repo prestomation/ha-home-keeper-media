@@ -66,6 +66,18 @@ class Client:
     def post(self, path: str, data: dict[str, Any]) -> requests.Response:
         return self.http.post(f"{HA_URL}{path}", json=data, timeout=60)
 
+    def upload(self, path: str, data: bytes) -> requests.Response:
+        """Send a file as the body of a request."""
+        return self.http.post(f"{HA_URL}{path}", data=data, timeout=60)
+
+    def configure(self, *steps: dict[str, Any]) -> dict[str, Any]:
+        """Reconfigure this integration, with the input of each step."""
+        path = "/api/config/config_entries/flow"
+        flow = self.post(path, {"handler": DOMAIN, "entry_id": MEDIA_ENTRY}).json()
+        for step in steps:
+            flow = self.post(f"{path}/{flow['flow_id']}", step).json()
+        return dict(flow)
+
     def ws(self, command: str, **data: Any) -> Any:
         """Send 1 websocket command and return its result."""
         url = f"{HA_URL.replace('http', 'ws', 1)}/api/websocket"
