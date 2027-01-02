@@ -1,0 +1,416 @@
+"""The rules between a scan and an item, and the life of a photo in both."""
+
+from __future__ import annotations
+
+import itertools
+import sys
+from pathlib import Path
+from typing import Any
+
+import pytest
+from hypothesis import settings
+from hypothesis import strategies as st
+from hypothesis.stateful import (
+    RuleBasedStateMachine,
+    initialize,
+    invariant,
+    precondition,
+    rule,
+)
+
+from custom_components.home_keeper_media import scan_rows
+from custom_components.home_keeper_media.core import rules, scan
+from custom_components.home_keeper_media.core import transitions as tr
+from custom_components.home_keeper_media.core.fields import MediaError
+from custom_components.home_keeper_media.scan_form import SCAN_FORM
+from custom_components.home_keeper_media.scan_kit import queue as q
+from custom_components.home_keeper_media.scan_kit import view
+from custom_components.home_keeper_media.scan_kit.readers import ON_PHONE, Reader
+
+sys.path.insert(0, str(Path(__file__).parent / "core"))
+from core_support import NOW, context, small
+
+AI = Reader("ai_task.big", "Big", True)
+ON_TEXT = Reader("ai_task.text", "Text", False)
+HEAT = {"title": "Heat", "kind": "movie", "creator": "Michael Mann", "year": 1995}
+
+
+@pytest.fixture
+def ctx():
+    return context()
+
+
+@pytest.fixture
+def state(ctx):
+    return small(ctx)
+
+
+def scanned(fields=HEAT, item_id=None, by=q.BY_AI, **more: Any) -> q.Row:
+    reading = q.Reading(by=by, name="Big", at=1, fields={"certainty": 0.9} | fields)
+    data = {
+        "id": "s1",
+        "user_id": "u",
+        "created": 1,
+        "changed": 1,
+        "target": {"shelf_id": "n3"},
+        "photos": (
+            q.Photo(file="a.jpg", side="cover"),
+            q.Photo(file="b.jpg", side="back"),
+        ),
+        "texts": {"cover": "HEAT"},
+        "reader": AI,
+        "state": q.READY,
+        "readings": (reading,),
+        "shown": 0,
+        "item_id": item_id,
+    }
+    return q.Row(**data | more)
+
+
+def add(state, ctx, row=None, **data):
+    return scan_rows.confirm(state, row or scanned(), data, ctx)
+
+
+# ── A new item ───────────────────────────────────────────────────────────────
+
+
+def test_a_scan_becomes_an_item(state, ctx):
+    item = add(state, ctx).record
+    assert (item["title"], item["year"]) == ("Heat", 1995)
+    assert [(p["file"], p["side"], p["text"]) for p in item["photos"]] == [
+        ("a.jpg", "cover", "HEAT"),
+        ("b.jpg", "back", ""),
+    ]
+    assert item["read"] == {
+        "at": NOW,
+        "by": "ai",
+        "name": "Big",
+        "certainty": 0.9,
+        "by_hand": [],
+    }
+
+
+def test_the_shelf_of_a_scan(state, ctx):
+    change = add(state, ctx)
+    (copy,) = rules.copies_by_item(change.state)[change.record["id"]]
+    assert copy["shelf_id"] == "n3"
+    change = add(state, ctx, scanned(target={}))
+    (copy,) = rules.copies_by_item(change.state)[change.record["id"]]
+    assert copy["shelf_id"] is None
+
+
+def test_another_title_of_the_list(state, ctx):
+    row = scanned({"title": "Heat", "titles": ["Ronin"]})
+    shown = view.row(SCAN_FORM, row, 5, None)["choices"]
+    other = next(c["id"] for c in shown if c["title"] == "Ronin")
+    assert add(state, ctx, row, choice=other).record["title"] == "Ronin"
+
+
+def test_a_typed_title_has_a_mark(state, ctx):
+    row = scanned({"title": "Mine", "typed": ["title"]})
+    assert scan_rows.typed_fields(row) == {"title"}
+    assert add(state, ctx, row).record["read"]["by_hand"] == ["title"]
+
+
+def test_a_scan_with_no_reading(state, ctx):
+    row = scanned(readings=(), shown=-1, state=q.FAILED, item_id="n5")
+    assert scan_rows.typed_fields(row) == set()
+    assert scan_rows.differences(row, state["items"]["n5"]) == []
+    read = scan_rows._read(row, ctx, ())
+    assert (read["by"], read["name"], read["certainty"]) == ("", "", 0)
+    with pytest.raises(MediaError, match="field_required"):
+        add(state, ctx, scanned(readings=(), shown=-1, state=q.FAILED))
+
+
+# ── What the user saw ────────────────────────────────────────────────────────
+
+
+def test_each_change_gives_a_new_mark(state, ctx):
+    item = add(state, ctx).record
+    row = scanned({"title": "Heet"}, item["id"])
+    two = scanned({"title": "Heet"}, item["id"], readings=row.readings * 2)
+    marks = [
+        scan_rows.seen(row, None),
+        scan_rows.seen(row, item),
+        scan_rows.seen(row, item | {"title": "Other"}),
+        scan_rows.seen(scanned({"title": "Heat"}, item["id"]), item),
+        scan_rows.seen(q.show(q.Queue(rows=(two,)), "s1", 1, 2).rows[0], item),
+        scan_rows.seen(scanned(readings=(), shown=-1), item),
+    ]
+    assert len(set(marks)) == len(marks)
+    assert all(len(mark) == 16 for mark in marks)
+    # What the screen does not show changes nothing.
+    assert scan_rows.seen(row, item | {"notes": "x"}) == marks[1]
+    assert scan_rows.seen(scanned({"title": "Heet"}, texts={}), None) == marks[0]
+
+
+def test_an_old_screen_changes_nothing(state, ctx):
+    row = scanned()
+    assert add(state, ctx, row, seen=scan_rows.seen(row, None)).record
+    assert add(state, ctx, row, seen=None).record
+    with pytest.raises(MediaError, match="scan_changed"):
+        add(state, ctx, row, seen="0" * 16)
+    # The scan became a proposal for an item in the meantime.
+    with pytest.raises(MediaError, match="scan_changed"):
+        add(state, ctx, scanned(item_id="n5"), seen=scan_rows.seen(row, None))
+
+
+# ── A proposal ───────────────────────────────────────────────────────────────
+
+
+def proposal(state, ctx, fields, accepted, **more):
+    first = add(state, ctx)
+    row = scanned(fields, first.record["id"], **more)
+    return first.record, add(first.state, ctx, row, fields=accepted).record
+
+
+def test_only_the_accepted_fields_change(state, ctx):
+    new = HEAT | {"title": "Heat 2", "year": 2027}
+    old, item = proposal(state, ctx, new, ["year"])
+    assert (item["title"], item["year"]) == ("Heat", 2027)
+    assert item["read"]["by_hand"] == []
+    for accepted in (None, []):
+        old, item = proposal(state, ctx, new, accepted)
+        assert item == old
+    with pytest.raises(MediaError, match="scan_changed"):
+        proposal(state, ctx, new, ["creator"])
+
+
+def test_an_accepted_title_that_the_user_typed(state, ctx):
+    fields = HEAT | {"title": "Mine", "year": 2027, "typed": ["title"]}
+    _, item = proposal(state, ctx, fields, ["title"])
+    assert item["read"]["by_hand"] == ["title"]
+    _, item = proposal(state, ctx, fields, ["year"])
+    assert item["read"]["by_hand"] == []
+
+
+def test_a_label_brings_its_kind(state, ctx):
+    fields = HEAT | {"kind": "other", "label": "Vinyl"}
+    _, item = proposal(state, ctx, fields, ["label"])
+    assert (item["kind"], rules.label_of(item)) == ("other", "Vinyl")
+    assert rules.creators_of(item) == ["Michael Mann"]
+    # An item that has a label already keeps its kind.
+    first = add(state, ctx, scanned(fields))
+    row = scanned(fields | {"label": "CD"}, first.record["id"])
+    item = add(first.state, ctx, row, fields=["label"]).record
+    assert (item["kind"], rules.label_of(item)) == ("other", "CD")
+
+
+def test_a_field_that_the_user_typed_is_marked(state, ctx):
+    first = add(state, ctx)
+    item = tr.update_item(first.state, first.record["id"], {"title": "Me"}, ctx).record
+    row = scanned(HEAT | {"year": 2000}, item["id"])
+    shown = scan_rows.differences(row, item)
+    assert [(d.field, d.by_hand) for d in shown] == [("title", True), ("year", False)]
+    # An item that no reading made has no marks.
+    assert all(not d.by_hand for d in scan_rows.differences(row, state["items"]["n5"]))
+
+
+# ── Read again ───────────────────────────────────────────────────────────────
+
+
+def again(state, queue, item_ids, reader=AI):
+    ids = itertools.count(1)
+    return scan_rows.read_again(
+        state,
+        queue,
+        item_ids,
+        reader=reader,
+        user_id="other",
+        now=9,
+        new_id=lambda: f"again{next(ids)}",
+    )
+
+
+def test_read_items_again(state, ctx):
+    change = add(state, ctx)
+    item_id = change.record["id"]
+    ids = ["gone", item_id, "n5"]
+    queue, scans, skipped = again(change.state, q.Queue(), ids)
+    assert (scans, skipped) == (["again1"], ["gone", "n5"])
+    (row,) = queue.rows
+    assert (row.item_id, row.user_id, row.reader) == (item_id, "other", AI)
+    assert (row.created, row.changed, row.state) == (9, 9, q.WAITING)
+    assert row.photos == scanned().photos
+    assert row.texts == {"cover": "HEAT"}
+    assert q.problems(queue) == []
+    # The same item again keeps its 1 scan.
+    queue, scans, skipped = again(change.state, queue, [item_id])
+    assert (len(queue.rows), scans, skipped) == (1, ["again1"], [])
+
+
+def test_read_again_with_no_text(state, ctx):
+    change = add(state, ctx, scanned(texts={}))
+    ids = [change.record["id"], "n5"]
+    queue, scans, skipped = again(change.state, q.Queue(), ids, ON_TEXT)
+    assert (queue, scans, skipped) == (q.Queue(), [], ids)
+
+
+# ── All steps ────────────────────────────────────────────────────────────────
+
+
+#: Few values, so that a reading often says the same as the item.
+READING = st.fixed_dictionaries(
+    {"title": st.sampled_from(["Heat", "Ronin"])},
+    optional={
+        "kind": st.sampled_from(["movie", "other", "other", "book"]),
+        "label": st.sampled_from(["CD", "x" * 120]),
+        "creator": st.sampled_from(["Ann", "Ben"]),
+    },
+)
+
+
+class PhotosModel(RuleBasedStateMachine):
+    """A photo is in an item or in a scan as long as the user did not delete it."""
+
+    @initialize()
+    def start(self) -> None:
+        self.ctx = context()
+        self.state = small(self.ctx)
+        self.queue = q.Queue()
+        self.now = 0.0
+        self.ids = itertools.count(1)
+        self.kept: dict[str, set[str]] = {}
+        """The photos of each item that must be there."""
+
+    def new(self, name: str) -> str:
+        return f"{name}{next(self.ids)}"
+
+    def pick(self, items: list[Any], number: int) -> Any:
+        return items[number % len(items)]
+
+    def ready(self) -> list[q.Row]:
+        return [r for r in self.queue.rows if r.state == q.READY]
+
+    def open_rows(self) -> list[q.Row]:
+        return [r for r in self.queue.rows if r.state != q.DONE]
+
+    @rule(reader=st.sampled_from([AI, ON_TEXT, ON_PHONE]), text=st.booleans())
+    def scan(self, reader: Reader, text: bool) -> None:
+        self.now += 1
+        row_id = self.new("s")
+        photo = q.Photo(file=f"{row_id}.jpg", side="cover")
+        row = q.Row(
+            id=row_id,
+            user_id="u",
+            created=self.now,
+            changed=self.now,
+            photos=(photo,),
+            reader=reader,
+        )
+        self.queue = q.scan(
+            self.queue,
+            row,
+            text="HEAT" if text else "",
+            fields={"title": "Heat", "certainty": 0.5} if text else None,
+            title="",
+            auto=False,
+            now=self.now,
+        )
+
+    @precondition(lambda self: self.open_rows())
+    @rule(number=st.integers(0, 9))
+    def add_the_back(self, number: int) -> None:
+        row = self.pick(self.open_rows(), number)
+        photo = q.Photo(file=f"{self.new('b')}.jpg", side="back")
+        self.queue = q.add_photo(self.queue, row.id, photo, "", AI, self.now, "u")
+
+    @rule(fields=READING)
+    def answer(self, fields: dict[str, Any]) -> None:
+        self.now += 1
+        self.queue, row = q.start(self.queue, self.new("r"), self.now)
+        if row is None or row.request is None:
+            return
+        self.queue = q.answer(self.queue, row.request.id, fields, self.now)
+
+    @precondition(lambda self: self.ready())
+    @rule(number=st.integers(0, 9), every=st.booleans())
+    def confirm(self, number: int, every: bool) -> None:
+        row = self.pick(self.ready(), number)
+        old = self.state["items"].get(row.item_id or "")
+        fields = (
+            [d.field for d in scan_rows.differences(row, old)] if old and every else []
+        )
+        before = self.state
+        data = {"seen": scan_rows.seen(row, old), "fields": fields}
+        change = scan_rows.confirm(self.state, row, data, self.ctx)
+        self.state, item = change.state, change.record
+        assert rules.problems(self.state) == []
+        if old:
+            for section in ("copies", "loans", "statuses", "shelves"):
+                assert self.state[section] == before[section]
+            if "creator" not in fields:
+                assert rules.creators_of(item) == rules.creators_of(old)
+            # After all fields, nothing is left to accept.
+            if every:
+                assert scan_rows.differences(row, item) == []
+        self.kept[item["id"]] = {p.file for p in row.photos}
+        self.queue = q.confirm(self.queue, row.id, item["id"], self.now)
+
+    @precondition(lambda self: self.kept)
+    @rule(number=st.integers(0, 9))
+    def read_again(self, number: int) -> None:
+        item_id = self.pick(sorted(self.kept), number)
+        self.queue, scans, skipped = scan_rows.read_again(
+            self.state,
+            self.queue,
+            [item_id],
+            reader=AI,
+            user_id="u",
+            now=self.now,
+            new_id=lambda: self.new("s"),
+        )
+        assert len(scans) + len(skipped) == 1
+        assert bool(skipped) == (not self.kept[item_id])
+
+    @rule(first=READING, second=READING)
+    def a_new_item_and_a_second_reading(
+        self, first: dict[str, Any], second: dict[str, Any]
+    ) -> None:
+        """Each step in order, because random steps seldom come so far."""
+        known = set(self.kept)
+        self.scan(AI, True)
+        for fields in (first, second):
+            row_id = self.queue.rows[-1].id
+            while q.find(self.queue, row_id).state == q.WAITING:
+                self.answer(fields)
+            self.confirm([r.id for r in self.ready()].index(row_id), True)
+            if fields is first:
+                (item_id,) = set(self.kept) - known
+                self.read_again(sorted(self.kept).index(item_id))
+
+    @precondition(lambda self: self.kept)
+    @rule(number=st.integers(0, 9))
+    def delete_item(self, number: int) -> None:
+        item_id = self.pick(sorted(self.kept), number)
+        self.state = tr.delete_item(self.state, item_id).state
+        del self.kept[item_id]
+        for lost in scan_rows.lost_items(self.state, self.queue):
+            assert lost == item_id
+            self.queue = q.item_deleted(self.queue, lost)
+
+    @rule()
+    def delete_photos(self) -> None:
+        self.state = scan.delete_photos(self.state).state
+        self.queue = scan_rows.without_item_photos(self.queue)
+        self.kept = {item_id: set() for item_id in self.kept}
+        assert all(r.item_id is None or not r.photos for r in self.queue.rows)
+
+    @invariant()
+    def the_photos_are_there(self) -> None:
+        if not hasattr(self, "kept"):
+            return
+        assert q.problems(self.queue) == []
+        assert scan_rows.lost_items(self.state, self.queue) == set()
+        for item_id, files in self.kept.items():
+            item = self.state["items"][item_id]
+            assert {p["file"] for p in item["photos"]} == files
+        for row in self.open_rows():
+            # A scan of the camera always has its photos.
+            assert row.item_id is not None or row.photos
+
+
+TestPhotosModel = PhotosModel.TestCase
+TestPhotosModel.settings = settings(
+    max_examples=800, stateful_step_count=40, deadline=None
+)

@@ -6,12 +6,14 @@ implements:
   - custom_components/home_keeper_media/scans.py
   - custom_components/home_keeper_media/scan_calls.py
   - custom_components/home_keeper_media/scan_form.py
+  - custom_components/home_keeper_media/scan_rows.py
   - custom_components/home_keeper_media/media_source.py
   - custom_components/home_keeper_media/scan_kit/__init__.py
   - custom_components/home_keeper_media/scan_kit/ai.py
   - custom_components/home_keeper_media/scan_kit/checked_store.py
   - custom_components/home_keeper_media/scan_kit/extract.py
   - custom_components/home_keeper_media/scan_kit/files.py
+  - custom_components/home_keeper_media/scan_kit/jpeg.py
   - custom_components/home_keeper_media/scan_kit/photos.py
   - custom_components/home_keeper_media/scan_kit/proposal.py
   - custom_components/home_keeper_media/scan_kit/queue.py
@@ -20,7 +22,7 @@ implements:
   - custom_components/home_keeper_media/scan_kit/store.py
   - custom_components/home_keeper_media/scan_kit/view.py
 related: [store-and-services, core]
-source_hash: 6cf0003ff9b1
+source_hash: 6c9a0bcb6e71
 ---
 
 # Scan of covers and spines
@@ -53,8 +55,9 @@ test compares them. `tools/kit.py update` in the repository of the scanner takes
 
 **Queue.** `scans.Scans` has the `Runner` of the kit. The queue is in the document, in
 `local.scan.queue`, and the settings are in `local.scan.settings`. To confirm a scan is thus 1 save
-for the item and the queue. A change of only the queue sends `SIGNAL_SCANS` and not
-`SIGNAL_CHANGED`, so the entities and the links do no work for it. An export has no scans.
+for the item and the queue. `scan_rows.py` has the pure rules between the 2. A change of only the
+queue sends `SIGNAL_SCANS` and not `SIGNAL_CHANGED`, so the entities and the links do no work for
+it. An export has no scans.
 
 **Steps of a scan.** The client makes the id, so a second try after a bad connection is the same
 scan. It uploads the photo first, and then calls `add_scan` with the file name and the text of the
@@ -63,8 +66,9 @@ phone. The runner sends the scans to the AI in order. `list_scans` shows the row
 
 **The reader.** `readers.choose` of the kit gives the reader: the AI that the admin picked, the
 preferred AI of Home Assistant, or the phone. It looks at the state at that moment, so a change
-needs no reload. A call has `reader_id`, the reader that the user saw. If the reader is another
-one now, the call fails with `scan_reader_changed` and sends nothing.
+needs no reload. With "On this phone", the runner sends nothing: it asks `Scans._may_send`. A call
+has `reader_id`, the reader that the user saw. If the reader is another one now, the call fails with
+`scan_reader_changed` and sends nothing.
 
 **The request.** `ai.async_read` asks for fixed fields (`scan_form.SCAN_FORM`) and gives the AI no
 tools. The text on a cover goes in as data. `lookup.recognized` checks each value of the answer. An

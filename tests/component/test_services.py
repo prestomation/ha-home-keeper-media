@@ -15,6 +15,7 @@ from custom_components.home_keeper_media import services
 from custom_components.home_keeper_media.api_surface import EVENTS, SERVICES
 from custom_components.home_keeper_media.const import DOMAIN
 from custom_components.home_keeper_media.core import models
+from custom_components.home_keeper_media.scan_kit import extract, photos, readers
 
 COMPONENT = Path(services.__file__).parent
 NAMES = {spec.name for spec in SERVICES}
@@ -50,6 +51,10 @@ def test_the_choices_in_services_yaml_are_those_of_the_core() -> None:
     assert options("add_copy", "condition") == list(models.CONDITIONS)
     assert options("set_status", "status") == list(models.STATUSES)
     assert options("list_loans", "direction") == list(models.DIRECTIONS)
+    for service in ("add_scan", "add_scan_photo"):
+        assert options(service, "side") == list(models.SIDES)
+    assert set(photos.SIZES) == set(models.SIDES) == set(extract.SIDES)
+    assert set(options("set_scan_settings", "scan_with")) == set(readers.SETTINGS)
 
 
 async def test_places(hass, media, home, call) -> None:
@@ -225,10 +230,13 @@ async def test_person_settings(hass, media, alex, sam, call) -> None:
     assert people[1]["entity_id"] == "person.sam"
 
 
-async def test_an_own_list_cannot_be_the_wishlist(hass, media, alex, call) -> None:
+async def test_some_lists_cannot_be_the_wishlist(
+    hass, media, alex, call, library_list
+) -> None:
+    """A new to-do item in a list of the library is a new book."""
     await settle(hass)
-    (own,) = hass.states.async_entity_ids("todo")
-    for entity_id in (own, "todo.none", "light.lamp"):
+    own = er.async_get(hass).async_get_entity_id("todo", DOMAIN, "alex_up_next")
+    for entity_id in (own, library_list, "todo.none", "light.lamp"):
         with pytest.raises(ServiceValidationError) as caught:
             await call("set_person_settings", alex, wishlist_todo=entity_id)
         assert refused(caught) == ("todo_entity_not_found", {"entity_id": entity_id})
@@ -271,7 +279,7 @@ async def test_export_and_import(hass, media_entry, home, alex, call) -> None:
 
 
 async def test_an_import_checks_the_settings_of_a_person(
-    hass, media, alex, sam, call
+    hass, media, alex, sam, call, library_list
 ) -> None:
     await settle(hass)
     hass.states.async_set("todo.shop", "0")
@@ -282,7 +290,7 @@ async def test_an_import_checks_the_settings_of_a_person(
         people = [{"person_id": "sam", "share_status": True, "wishlist_todo": todo}]
         return {"format": 1, "people": people}
 
-    for todo in (own, "not an entity"):
+    for todo in (own, library_list, "not an entity"):
         reply = await call("import_data", alex, document=document(todo), dry_run=True)
         assert reply["counts"] == {}
         assert [(p["path"], p["key"]) for p in reply["problems"]] == [

@@ -61,7 +61,8 @@ if its person is in Home Assistant. The issue goes away with the next pass that 
 A new link uses only an open to-do item, because a done one is from an earlier purchase. A step that
 fails leaves the other steps as they are, and the next pass comes 60 seconds later.
 
-Our own list "Up next" cannot be the list of the wishlist, because each change would come back.
+Our own list "Up next" cannot be the list of the wishlist, because each change would come back. A
+list of Home Keeper Library cannot be it either, because each new to-do item there is a book.
 
 ## Trade-offs
 

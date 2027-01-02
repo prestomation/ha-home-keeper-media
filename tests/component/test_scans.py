@@ -288,6 +288,51 @@ async def test_on_this_phone_sends_nothing(hass, fake, call, scan, rows) -> None
     assert (await rows())[2]["note"] == "scan_phone_only"
 
 
+async def test_a_request_of_another_action_waits_for_the_setting(
+    hass, fake, call, scan, rows
+) -> None:
+    """A scan that comes while On this phone is saved does not go out."""
+    write, slow = Store._async_write_data, asyncio.Event()
+
+    async def wait(self, *args: Any) -> None:
+        await slow.wait()
+        await write(self, *args)
+
+    with patch.object(Store, "_async_write_data", wait):
+        setting = hass.async_create_task(call("set_scan_settings", scan_with="phone"))
+        await asyncio.sleep(0.05)
+        adding = hass.async_create_task(scan())
+        await asyncio.sleep(0.05)
+        slow.set()
+        await asyncio.gather(setting, adding)
+    await idle(hass)
+    assert fake.tasks == []
+    assert (await rows())[0]["state"] == "ready"
+
+
+async def test_on_this_phone_while_the_photo_is_looked_up(
+    hass, fake, call, scan, media, rows
+) -> None:
+    """The request is open, but the AI has nothing yet."""
+    await scan(on_phone=True)
+    exists, slow = media.scans.files.async_exists, asyncio.Event()
+
+    async def wait(file: str) -> bool:
+        await slow.wait()
+        return await exists(file)
+
+    with patch.object(media.scans.files, "async_exists", wait):
+        await call("read_scan", scan_id=A)
+        await asyncio.sleep(0.05)
+        assert (await rows())[0]["state"] == "reading"
+        await call("set_scan_settings", scan_with="phone")
+        slow.set()
+        await idle(hass)
+    assert fake.tasks == []
+    (row,) = await rows()
+    assert (row["state"], row["note"]) == ("ready", "scan_phone_only")
+
+
 async def test_1_scan_on_the_phone(hass, fake, call, scan, upload) -> None:
     await scan(on_phone=True)
     back = await upload(B, "back")
@@ -886,6 +931,52 @@ async def test_a_scan_again_while_it_is_deleted(hass, fake, call, scan, rows) ->
     )
     await idle(hass)
     assert {p["file"][0] for row in await rows() for p in row["photos"]} == photos(hass)
+
+
+async def test_a_late_second_try_adds_no_second_scan(call, scan, rows) -> None:
+    """The first call came through, but the phone did not get the reply."""
+    await scan()
+    await scan()
+    assert len(await rows()) == 1
+    await call("confirm_scan", scan_id=A)
+    with refused("scan_already_added"):
+        await scan()
+    assert await rows() == []
+    assert len((await call("list_items"))["items"]) == 2
+
+
+async def test_a_photo_with_no_text_for_a_text_ai(
+    hass, fake, call, scan, upload, rows
+) -> None:
+    fake._attr_supported_features = Feature.GENERATE_DATA
+    fake.async_write_ha_state()
+    await idle(hass)
+    await scan(text="", titles=["HEAT"])
+    await call("add_scan_photo", scan_id=A, file=await upload(B, "back"), side="back")
+    await idle(hass)
+    (row,) = await rows()
+    assert (row["state"], len(row["photos"]), fake.tasks) == ("ready", 2, [])
+
+
+async def test_the_ai_gets_the_user_of_the_last_tap(
+    hass, fake, call, scan, upload, media, alex
+) -> None:
+    users: list[str] = []
+
+    async def read(_hass: Any, **data: Any) -> dict[str, Any]:
+        users.append(data["user_id"])
+        return HEAT
+
+    with patch.object(scans.ai, "async_read", read):
+        await scan(user=alex)
+        await idle(hass)
+        await call("read_scan", scan_id=A)
+        await idle(hass)
+        file = await upload(B, "back")
+        await call("add_scan_photo", alex, scan_id=A, file=file, side="back")
+        await idle(hass)
+    assert users[0] == users[2] == alex.id
+    assert users[1] != alex.id
 
 
 async def test_2_taps_add_1_item(hass, call, scan) -> None:

@@ -4,7 +4,7 @@ Each change that a user can see is in this file. The format is
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the versions follow
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html). `RELEASE.md` has the release steps.
 
-## [0.1.0b1]
+## [0.1.0b2]
 
 ### Added
 
@@ -27,5 +27,10 @@ Each change that a user can see is in this file. The format is
   items and the loans of the home.
 - **[Library export](https://github.com/prestomation/ha-home-keeper-media/blob/main/docs/INTEGRATING.md#import-and-export).**
   You can save the library as a document and import it again. A test run shows each problem first.
+
+## [0.1.0b1]
+
+### Added
+
 - **Home Keeper connection.** You can add Home Keeper Media in **Devices & services**. If you
   remove or disable Home Keeper, a repair issue shows the next step.

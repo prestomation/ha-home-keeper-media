@@ -7,7 +7,7 @@ not here: it is in ``local``, and only the layer on top can read it.
 from __future__ import annotations
 
 from . import rules, transitions
-from .lookup import RecognizedItem, recognized
+from .lookup import RecognizedItem, recognized, scanned_label
 from .models import FORMAT_DIGITAL, KIND_OTHER, KINDS, Record, State
 from .transitions import Change, Context, Draft
 
@@ -72,7 +72,7 @@ def reading_values(item: Record, fields: Record) -> Record:
         "year": found.year,
         "barcode": found.barcode,
     }
-    label = str(fields.get("label") or "")
+    label = scanned_label(fields)
     kind = fields.get("kind")
     if kind in KINDS and (kind != KIND_OTHER or label):
         out["kind"] = kind
@@ -81,15 +81,18 @@ def reading_values(item: Record, fields: Record) -> Record:
     return out
 
 
-def _item_data(kind: str, values: Record) -> Record:
+def _item_data(kind: str, values: Record, creators: list[str]) -> Record:
     """The input of ``update_item`` for the accepted fields of a reading."""
     names = ("title", "kind", "year", "barcode")
     data = {name: values[name] for name in names if name in values}
     if "creator" in values:
+        creators = [values["creator"]]
+    if "creator" in values or "kind" in values:
+        # Each kind has its own field for them, so a new kind takes them along.
         if field := KINDS[kind].creators:
-            data[kind] = {field: [values["creator"]]}
+            data[kind] = {field: creators}
         else:
-            data["creators"] = [values["creator"]]
+            data["creators"] = creators
     if "label" in values:
         data[KIND_OTHER] = data.get(KIND_OTHER, {}) | {"label": values["label"]}
     return data
@@ -111,7 +114,8 @@ def use_reading(
     """
     old = transitions.get(state, "items", item_id)
     kind = str(values.get("kind", old["kind"]))
-    change = transitions.update_item(state, item_id, _item_data(kind, values), ctx)
+    data = _item_data(kind, values, rules.creators_of(old))
+    change = transitions.update_item(state, item_id, data, ctx)
     if change.events:
         before = set((old["read"] or {}).get("by_hand", ()))
         now = read | {"by_hand": sorted((before - set(values)) | set(read["by_hand"]))}

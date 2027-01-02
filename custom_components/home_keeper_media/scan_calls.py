@@ -83,6 +83,10 @@ def _shown(req: Request, scan_id: str) -> Record:
     return {"scan": req.media.scans.row(scan_id)}
 
 
+def _user_id(req: Request) -> str | None:
+    return req.context.user_id if req.context else None
+
+
 async def _add(req: Request) -> Record:
     data = req.data
     if not _ID.fullmatch(data["scan_id"]):
@@ -98,7 +102,7 @@ async def _add(req: Request) -> Record:
         auto=data["automatic"],
         on_phone=data["on_phone"],
         reader_id=data.get("reader_id"),
-        user_id=req.context.user_id if req.context else None,
+        user_id=_user_id(req),
     )
     return _shown(req, data["scan_id"])
 
@@ -112,6 +116,7 @@ async def _add_photo(req: Request) -> Record:
         text=data["text"],
         on_phone=data["on_phone"],
         reader_id=data.get("reader_id"),
+        user_id=_user_id(req),
     )
     return _shown(req, data["scan_id"])
 
@@ -124,7 +129,7 @@ async def _update(req: Request) -> Record:
 
 async def _read(req: Request) -> Record:
     scan_id = req.data["scan_id"]
-    await req.media.scans.async_send(scan_id, req.data.get("reader_id"))
+    await req.media.scans.async_send(scan_id, req.data.get("reader_id"), _user_id(req))
     return _shown(req, scan_id)
 
 
@@ -152,7 +157,7 @@ async def _read_again(req: Request) -> Record:
         req.data["item_ids"],
         on_phone=req.data["on_phone"],
         reader_id=req.data.get("reader_id"),
-        user_id=req.context.user_id if req.context else None,
+        user_id=_user_id(req),
     )
 
 

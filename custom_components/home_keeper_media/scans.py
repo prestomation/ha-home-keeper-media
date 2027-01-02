@@ -9,8 +9,6 @@ A scan changes nothing in the library before the user confirms it.
 from __future__ import annotations
 
 import asyncio
-import hashlib
-import json
 import logging
 import uuid
 from collections.abc import Callable, Coroutine, Mapping
@@ -34,15 +32,15 @@ from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.helpers.start import async_at_started
 from homeassistant.util import dt as dt_util
 
+from . import scan_rows
 from .const import DOMAIN, NAME, PHOTO_FOLDER, SIGNAL_CHANGED, SIGNAL_SCANS
-from .core import rules, scan, transitions
+from .core import scan, transitions
 from .core.fields import MediaError
-from .core.lookup import recognized
-from .core.models import Record, State, blank_read
+from .core.models import Record, State
 from .core.transitions import Change
 from .media_source import scan_pictures
 from .scan_form import SCAN_FORM
-from .scan_kit import ai, proposal, readers, store, view
+from .scan_kit import ai, readers, store, view
 from .scan_kit import queue as q
 from .scan_kit.extract import ScanError, from_phone, typed_title
 from .scan_kit.files import PhotoFiles
@@ -121,13 +119,12 @@ class Scans:
             read=self._async_read,
             save=self._async_save,
             changed=self._changed,
+            may_send=self._may_send,
             now=_now,
             new_id=lambda: uuid.uuid4().hex,
         )
         #: The photos that the AI has now, by request.
         self._sent: dict[str, set[str]] = {}
-        #: The calls that change to On this phone, and that are not saved yet.
-        self._only_phone = 0
         self._item_files = scan.photo_files(media.state)
         self._used = self._used_files()
         self._reader = self.reader()
@@ -226,26 +223,27 @@ class Scans:
             picked.startswith(_AI_DOMAIN) and self.hass.states.get(picked)
         ):
             raise MediaError("ai_entity_not_found", entity_id=picked)
-        # A request can wait for its save now. It must not go out after this tap.
-        to_phone = scan_with == readers.PHONE
-        self._only_phone += to_phone
-        try:
+        new: Record = {}
+
+        async def change() -> None:
             async with self._lock:
                 # Another call can have changed the settings up to now.
-                new = self.settings | changes
+                new.update(self.settings | changes)
                 new["ai_entity_id"] = new["ai_entity_id"] or None
-                if to_phone:
-                    await self._runner.put(q.phone_only(self._runner.queue, _now()))
                 # The default values are no row, so to set them again saves nothing.
-                row = None if new == _DEFAULTS else new
+                row = None if new == _DEFAULTS else dict(new)
                 await self._store.async_apply(
                     lambda s, _: transitions.remember(
                         s, scan.LOCAL, scan.SETTINGS, row
                     ),
                     quiet=True,
                 )
-        finally:
-            self._only_phone -= to_phone
+
+        if scan_with == readers.PHONE:
+            # A request that waits for its save does not go out after this tap.
+            await self._runner.phone_only(change)
+        else:
+            await change()
         self._reader_moved()
         return new
 
@@ -291,7 +289,7 @@ class Scans:
         return {
             "shelf_id": row.target.get("shelf_id"),
             "created": row.created,
-            "seen": _seen(row, item),
+            "seen": scan_rows.seen(row, item),
             "differences": [
                 {
                     "field": d.field,
@@ -300,7 +298,7 @@ class Scans:
                     "by_hand": d.by_hand,
                     "selected": d.selected,
                 }
-                for d in (_differences(row, item) if item else ())
+                for d in (scan_rows.differences(row, item) if item else ())
             ],
         }
 
@@ -346,13 +344,10 @@ class Scans:
             raise MediaError("field_required", field="title")
 
         def add(queue: q.Queue, now: float) -> q.Queue:
-            if any(row.id == scan_id for row in queue.rows):
-                return queue
-            reader = self._reader_for(on_phone or not file, reader_id)
-            if reader.is_ai and not reader.pictures and not text.strip():
-                # This AI gets only text, and there is none.
-                reader = readers.ON_PHONE
-            fields = from_phone(SCAN_FORM, titles)
+            known = any(row.id == scan_id for row in queue.rows)
+            if not known and file in self._item_files:
+                # A late second try, after the user confirmed the scan.
+                raise MediaError("scan_already_added")
             row = q.Row(
                 id=scan_id,
                 user_id=user_id or "",
@@ -360,20 +355,17 @@ class Scans:
                 changed=now,
                 target={"shelf_id": shelf_id},
                 photos=photos,
-                texts={side: text} if text else {},
-                reader=reader,
-                readings=(
-                    (q.Reading(by=q.BY_PHONE, at=now, fields=fields),) if fields else ()
-                ),
-                hold=now + q.HOLD_SECONDS if auto and reader.is_ai else 0.0,
+                reader=self._reader_for(on_phone or not file, reader_id),
             )
-            queue = q.add(queue, row)
-            if typed:
-                return q.type_title(queue, scan_id, typed, now)
-            if not reader.is_ai and fields is None:
-                # This gives the scan the note that no title was found.
-                return q.read_on_phone(queue, scan_id, {}, None, now)
-            return queue
+            return q.scan(
+                queue,
+                row,
+                text=text,
+                fields=from_phone(SCAN_FORM, titles),
+                title=typed,
+                auto=auto,
+                now=now,
+            )
 
         await self._async_change(add, file)
 
@@ -387,6 +379,7 @@ class Scans:
         text: str,
         on_phone: bool,
         reader_id: str | None,
+        user_id: str | None,
     ) -> None:
         """Add a photo of another side. An AI then reads all photos."""
         _check_side(side)
@@ -399,6 +392,7 @@ class Scans:
                 text,
                 self._reader_for(on_phone, reader_id),
                 now,
+                user_id or "",
             ),
             file,
         )
@@ -429,11 +423,13 @@ class Scans:
         await self._async_change(update)
 
     @_whole
-    async def async_send(self, scan_id: str, reader_id: str | None) -> None:
+    async def async_send(
+        self, scan_id: str, reader_id: str | None, user_id: str | None
+    ) -> None:
         """Send a scan to the AI again. Only a tap of the user does this."""
         await self._async_change(
             lambda queue, now: q.send_again(
-                queue, scan_id, self._reader_for(False, reader_id), now
+                queue, scan_id, self._reader_for(False, reader_id), now, user_id or ""
             )
         )
 
@@ -476,39 +472,22 @@ class Scans:
         """
         for item_id in item_ids:
             transitions.get(self._store.state, "items", item_id)
-        scans: list[str] = []
-        skipped: list[str] = []
+        reply: Record = {}
 
         def again(queue: q.Queue, now: float) -> q.Queue:
-            reader = self._reader_for(on_phone, reader_id)
-            for item_id in item_ids:
-                # Another action can have changed the item up to now.
-                item = self._store.state["items"].get(item_id)
-                if item is None or not item["photos"]:
-                    skipped.append(item_id)
-                    continue
-                row = q.Row(
-                    id=uuid.uuid4().hex,
-                    user_id=user_id or "",
-                    created=now,
-                    changed=now,
-                    photos=tuple(
-                        q.Photo(file=p["file"], side=p["side"]) for p in item["photos"]
-                    ),
-                    texts={p["side"]: p["text"] for p in item["photos"] if p["text"]},
-                    reader=reader,
-                    item_id=item["id"],
-                )
-                try:
-                    queue, scan_id = q.read_again(queue, row)
-                except q.QueueError:
-                    skipped.append(item["id"])
-                else:
-                    scans.append(scan_id)
+            queue, reply["scans"], reply["skipped"] = scan_rows.read_again(
+                self._store.state,
+                queue,
+                item_ids,
+                reader=self._reader_for(on_phone, reader_id),
+                user_id=user_id or "",
+                now=now,
+                new_id=lambda: uuid.uuid4().hex,
+            )
             return queue
 
         await self._async_change(again)
-        return {"scans": scans, "skipped": skipped}
+        return reply
 
     @_whole
     async def async_confirm(
@@ -526,13 +505,7 @@ class Scans:
                 nonlocal readings
                 row = q.find(self._runner.queue, scan_id)
                 readings = len(row.readings)
-                item = state["items"].get(row.item_id or "")
-                if data.get("seen") not in (None, _seen(row, item)):
-                    raise MediaError("scan_changed")
-                if row.item_id is None:
-                    change = self._add_item(state, row, data.get("choice"), ctx)
-                else:
-                    change = self._use_reading(state, row, data, ctx)
+                change = scan_rows.confirm(state, row, data, ctx)
                 item = change.record
                 after = q.confirm(self._runner.queue, scan_id, item["id"], _now())
                 return change.then(lambda s, _: _keep(s, after)).then(
@@ -550,54 +523,11 @@ class Scans:
             await self._async_tidy()
         return str(item["id"])
 
-    def _add_item(
-        self, state: State, row: q.Row, choice: str | None, ctx: transitions.Context
-    ) -> Change:
-        fields = dict(row.reading.fields) if row.reading else {}
-        if title := view.chosen(row, choice):
-            fields["title"] = title
-        return scan.add_scanned(
-            state,
-            recognized(fields),
-            photos=_photos(row, ctx),
-            read=_read(row, ctx, _typed(row)),
-            shelf_id=row.target.get("shelf_id"),
-            ctx=ctx,
-        )
-
-    def _use_reading(
-        self, state: State, row: q.Row, data: Record, ctx: transitions.Context
-    ) -> Change:
-        item = transitions.get(state, "items", row.item_id)
-        fields = data.get("fields") or []
-        values: Record = {}
-        if fields:
-            try:
-                values = proposal.accept(
-                    rules.scan_values(item), _differences(row, item), fields
-                )
-            except proposal.StaleProposal as err:
-                raise MediaError("scan_changed") from err
-        return scan.use_reading(
-            state,
-            item["id"],
-            values,
-            photos=_photos(row, ctx),
-            read=_read(row, ctx, _typed(row).intersection(fields)),
-            ctx=ctx,
-        )
-
     @_whole
     async def async_delete_photos(self, context: HAContext | None) -> int:
         """Delete the photos of all items. The items and the open scans stay."""
         async with self._lock:
-
-            def bare(queue: q.Queue) -> q.Queue:
-                for row in queue.rows:
-                    if row.item_id is not None:
-                        queue = q.photos_deleted(queue, row.item_id)
-                return queue
-
+            bare = scan_rows.without_item_photos
             # 1 save, as for a confirmed scan.
             change = await self._store.async_apply(
                 lambda s, _: scan.delete_photos(s).then(
@@ -650,9 +580,7 @@ class Scans:
             )
 
     def _gone_items(self) -> set[str]:
-        items = self._store.state["items"]
-        rows = self._runner.queue.rows
-        return {r.item_id for r in rows if r.item_id and r.item_id not in items}
+        return scan_rows.lost_items(self._store.state, self._runner.queue)
 
     async def _async_follow(self) -> None:
         """Forget the scans of the items that are gone, and delete their photos."""
@@ -680,7 +608,7 @@ class Scans:
             # The new photo can also be there before this request went out.
             files = [p.file for p in row.photos]
             there = [f for f in files if await self.files.async_exists(f)]
-            if self._only_phone or self.settings["scan_with"] == readers.PHONE:
+            if not self._runner.may_send(row):
                 raise ScanError("scan_phone_only")
             return await ai.async_read(
                 self.hass,
@@ -697,6 +625,10 @@ class Scans:
                 self._entry.async_create_background_task(
                     self.hass, self._async_follow(), "home_keeper_media scan photos"
                 )
+
+    def _may_send(self, _row: q.Row) -> bool:
+        """With On this phone, nothing goes to an AI. The runner asks this."""
+        return bool(self.settings["scan_with"] != readers.PHONE)
 
     async def _async_save(self, _queue: q.Queue) -> None:
         # The newest queue, because a confirmed scan can have waited for this save.
@@ -734,47 +666,3 @@ def _keep(state: State, queue: q.Queue) -> Change:
 def _check_side(side: str) -> None:
     if side not in SIZES:
         raise MediaError("invalid_choice", field="side", options=", ".join(SIZES))
-
-
-def _typed(row: q.Row) -> set[str]:
-    """The fields of the shown reading that the user typed."""
-    return set(row.reading.fields.get("typed", ()) if row.reading else ())
-
-
-def _seen(row: q.Row, item: Record | None) -> str:
-    """A mark for the values that the screen shows. It changes when 1 of them does."""
-    values = [
-        item and rules.scan_values(item),
-        row.reading and dict(row.reading.fields),
-        row.shown,
-    ]
-    text = json.dumps(values, sort_keys=True)
-    return hashlib.sha256(text.encode()).hexdigest()[:16]
-
-
-def _differences(row: q.Row, item: Record) -> list[proposal.Difference]:
-    if row.reading is None:
-        return []
-    return proposal.compare(
-        rules.scan_values(item),
-        scan.reading_values(item, dict(row.reading.fields)),
-        (item["read"] or {}).get("by_hand", ()),
-    )
-
-
-def _photos(row: q.Row, ctx: transitions.Context) -> list[Record]:
-    return [
-        transitions.new_photo(p.file, ctx, side=p.side, seen=row.texts.get(p.side, ""))
-        for p in row.photos
-    ]
-
-
-def _read(row: q.Row, ctx: transitions.Context, typed: Any = ()) -> Record:
-    """How the reading that the user confirmed was made."""
-    reading = row.reading
-    return blank_read(ctx.now) | {
-        "by": reading.by if reading else "",
-        "name": reading.name if reading else "",
-        "certainty": q.certainty(row),
-        "by_hand": sorted(typed),
-    }

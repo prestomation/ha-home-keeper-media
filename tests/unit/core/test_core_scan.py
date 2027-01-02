@@ -140,6 +140,15 @@ def test_the_label_of_an_other_item(state, ctx):
     assert scan.reading_values(item, {"title": "A"})["label"] == ""
 
 
+def test_a_long_label_loses_its_end(state):
+    fields = {"title": "A", "kind": "other", "label": "x" * 99 + " y" * 60}
+    values = scan.reading_values(state["items"]["n5"], fields)
+    assert values["label"] == "x" * 99
+    assert recognized(fields).label == "x" * 99
+    after = use(state, "n5", {"kind": "other", "label": values["label"]}).record
+    assert rules.label_of(after) == "x" * 99
+
+
 # ── Use ──────────────────────────────────────────────────────────────────────
 
 
@@ -167,6 +176,22 @@ def test_a_new_kind_with_its_label_and_its_creator(state, ctx):
     assert (after["kind"], after["creators"]) == ("other", ["The Lanterns"])
     assert after["kinds"]["other"] == {"label": "Vinyl"}
     assert after["kinds"]["movie"] == item["kinds"]["movie"]
+
+
+def test_a_new_kind_takes_the_creators_along(state, ctx):
+    """The reading has the same creator, so the proposal does not name that field."""
+    first = scanned(state, ctx)
+    item_id = first.record["id"]
+    two = {"movie": {"directors": ["Michael Mann", "Ann Lee"]}}
+    both = tr.update_item(first.state, item_id, two, ctx)
+    other = use(both.state, item_id, {"kind": "other", "label": "Vinyl"})
+    assert rules.creators_of(other.record) == ["Michael Mann", "Ann Lee"]
+    assert other.record["creators"] == ["Michael Mann", "Ann Lee"]
+    back = use(other.state, item_id, {"kind": "movie"}).record
+    assert back["kinds"]["movie"]["directors"] == ["Michael Mann", "Ann Lee"]
+    # With the same kind, the creators stay as they are.
+    same = use(both.state, item_id, {"year": 1996}).record
+    assert rules.creators_of(same) == ["Michael Mann", "Ann Lee"]
 
 
 def test_a_typed_field_keeps_its_mark(state, ctx):

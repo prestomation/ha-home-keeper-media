@@ -10,7 +10,7 @@ implements:
   - custom_components/home_keeper_media/home_keeper.py
   - custom_components/home_keeper_media/runner.py
 related: [core, shared-places, store-and-services, cover-scan]
-source_hash: c35d5db3ec3e
+source_hash: ff7303bfcd56
 ---
 
 # Architecture
@@ -44,7 +44,7 @@ Home Keeper gives it a place in the panel.
 | `diagnostics.py` | The file that a user adds to a bug report | Yes |
 | `store.py` | The document, its file and its events ([store and services](store-and-services.md)) | Yes |
 | `services.py`, `websocket_api.py` | The ways in | Yes |
-| `scans.py`, `scan_calls.py`, `scan_form.py`, `media_source.py` | The [scan of covers](cover-scan.md) | Yes |
+| `scans.py`, `scan_calls.py`, `scan_form.py`, `scan_rows.py`, `media_source.py` | The [scan of covers](cover-scan.md) | Yes |
 | `scan_kit/` | A copy of Home Keeper Scanner, which nobody changes here | In part |
 | `library.py`, `shelf_items.py` | The link to Home Keeper Library ([shared places](shared-places.md)) | Yes |
 | `loan_sync.py`, `wishlist_sync.py` | The links to the tasks and to the to-do lists | Yes |
