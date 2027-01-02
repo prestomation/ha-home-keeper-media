@@ -7,14 +7,17 @@ that list as 1 to-do item. ``local.todo`` in the document has the link by item i
 
 When an item leaves the wishlist, the same change moves its link to
 ``local.todo_remove`` as ``{"entity_id": ..., "uid": ...}``. The row stays there until
-the to-do item is off the list.
+the to-do item is off the list. If the to-do item has no uid yet, the row has the
+``"text"`` too, and the to-do item goes away when it comes.
 
 ``todo.add_item`` of Home Assistant gives no uid, so a new link has None until the next
-plan finds the to-do item by its text. A link without a uid never adds a second to-do
+plan finds the to-do item by its text. Until then, the link has the ``"text"`` too,
+because the title of the item can change. A link without a uid never adds a second to-do
 item, also if the list changed the text.
 
-A call that fails or needs too long can still have added the to-do item. The link then
-has ``"is_late": True``, and the next try waits until the to-do item can be there.
+A call that fails, needs too long or is cancelled can still add the to-do item. So the
+link has ``"is_late": True`` before the call and until its answer, and the next try
+waits until the to-do item can be there.
 """
 
 from __future__ import annotations
@@ -46,9 +49,9 @@ Do = Literal["add", "again", "link", "leave", "drop", "gone", "keep"]
 class Step:
     """1 step for the caller.
 
-    * ``add``: add ``text`` to the list, and store ``link``, or :func:`is_late`.
+    * ``add``: store :func:`is_late`, add ``text`` to the list, and store ``link``.
     * ``again``: the same, because an earlier ``add`` did not work.
-    * ``link``: store ``link``.
+    * ``link``: store ``link``, and forget the row ``left`` of ``local.todo_remove``.
     * ``leave``: forget the link, and remember to remove the to-do item ``uid``.
     * ``drop``: remove the to-do item ``uid``, if it is set, and forget the row ``key``
       of ``local.todo_remove``.
@@ -62,6 +65,7 @@ class Step:
     uid: str | None = None
     text: str = ""
     link: Record | None = None
+    left: str = ""
 
     @property
     def adds(self) -> bool:
@@ -159,11 +163,12 @@ def plan(state: State, lists: Lists) -> list[Step]:
     used = {
         (row["entity_id"], row["uid"]) for row in (*links.values(), *leaving.values())
     }
+    unseen = {key: row for key, row in leaving.items() if row.get("text")}
     steps: list[Step] = []
     do: Do
     for key, left in sorted(leaving.items()):
         rows = lists.get(left["entity_id"])
-        if rows is not None:
+        if rows is not None and not left.get("text"):
             row = _find_uid(rows, left["uid"])
             uid = None if row and _is_done(row) else left["uid"]
             do = "drop" if row else "gone"
@@ -187,10 +192,9 @@ def plan(state: State, lists: Lists) -> list[Step]:
             continue
         uid = link["uid"] if link else None
         if uid is None and key in state["items"]:
-            text = text_of(state["items"][key])
+            # A link of an earlier version has no text.
+            text = (link or {}).get("text") or text_of(state["items"][key])
             uid = _find_text(rows, text, entity_id, used)
-            if uid:
-                used.add((entity_id, uid))
         row = _find_uid(rows, uid)
         if target != entity_id:
             steps.append(Step("leave", key, entity_id, uid))
@@ -199,11 +203,21 @@ def plan(state: State, lists: Lists) -> list[Step]:
             if new != link:
                 steps.append(Step("link", key, entity_id, link=new))
         elif link is None or link.get("is_late"):
-            new = {"entity_id": entity_id, "uid": None, "bought": False}
+            new = {"entity_id": entity_id, "uid": None, "bought": False, "text": text}
+            if link is None and (coming := _find_row(unseen, entity_id, text)):
+                # Its to-do item is on its way, from before the item left.
+                new = unseen.pop(coming) | {"bought": False, "is_late": True}
+                steps.append(Step("link", key, entity_id, link=new, left=coming))
+                continue
             do = "again" if link else "add"
             steps.append(Step(do, key, entity_id, text=text, link=new))
         elif link["uid"]:
             steps.append(Step("keep", key, entity_id))
+    for key, left in sorted(unseen.items()):
+        entity_id = left["entity_id"]
+        if (rows := lists.get(entity_id)) is not None:
+            uid = _find_text(rows, left["text"], entity_id, used)
+            steps.append(Step("drop" if uid else "gone", key, entity_id, uid))
     return steps
 
 
@@ -212,6 +226,8 @@ def _reason(step: Step, state: State) -> tuple[Any, Any]:
     if step.do in ("drop", "gone"):
         return state["local"].get(TODO_REMOVE, {}).get(step.key), None
     item = state["items"].get(step.key)
+    if step.left and step.left not in state["local"].get(TODO_REMOVE, {}):
+        return None, None
     return state["local"].get("todo", {}).get(step.key), item and _target(state, item)
 
 
@@ -228,16 +244,35 @@ def is_late(step: Step, state: State, _ctx: Context) -> Change:
     return remember(state, "todo", step.key, (step.link or {}) | {"is_late": True})
 
 
-def done(step: Step, planned: State, state: State, ctx: Context) -> Change:
-    """The change of the document after the to-do list has its part of *step*.
+def no_add(step: Step, state: State, _ctx: Context) -> Change:
+    """Take back :func:`is_late`, because the first call for the item is not made."""
+    if step.do == "again":
+        # The to-do item of an earlier call can still come.
+        return Change(state, {}, ())
+    if state["local"].get("todo", {}).get(step.key, {}).get("is_late"):
+        return remember(state, "todo", step.key, None)
+    rows = state["local"].get(TODO_REMOVE, {})
+    key = _find_row(rows, step.entity_id, step.text)
+    return remember(state, TODO_REMOVE, key, None) if key else Change(state, {}, ())
 
-    The link to a new to-do item is always right, also if the item is off the wishlist.
-    """
-    if not step.adds and not is_due(step, planned, state):
+
+def can_add(step: Step, state: State) -> bool:
+    """Whether the document still wants the to-do item after :func:`is_late`."""
+    item = state["items"].get(step.key)
+    is_wanted = item is not None and _target(state, item) == step.entity_id
+    return is_wanted and step.key in state["local"].get("todo", {})
+
+
+def done(step: Step, planned: State, state: State, ctx: Context) -> Change:
+    """The change of the document after the to-do list has its part of *step*."""
+    if step.adds:
+        # If the item left during the call, its link is in ``local.todo_remove`` now.
+        link = state["local"].get("todo", {}).get(step.key)
+        sure = link and {k: v for k, v in link.items() if k != "is_late"}
+        return remember(state, "todo", step.key, sure)
+    if not is_due(step, planned, state):
         return Change(state, {}, ())
     match step.do:
-        case "add" | "again" | "link":
-            return remember(state, "todo", step.key, step.link)
         case "leave":
             return leave_list(state, step.key, step.uid)
         case "drop" | "gone":
@@ -246,6 +281,17 @@ def done(step: Step, planned: State, state: State, ctx: Context) -> Change:
             person = state["items"][step.key]["wishlist"]["person_id"]
             change = remember(state, "todo", step.key, None)
             return change.then(lambda new, _: wish(new, step.key, person, ctx))
+    change = remember(state, "todo", step.key, step.link)
+    return change.then(lambda new, _: remember(new, TODO_REMOVE, step.left, None))
+
+
+def _find_row(rows: Record, entity_id: str, text: str) -> str | None:
+    """The key of a row of ``local.todo_remove`` for a to-do item on its way."""
+    for key, row in sorted(rows.items()):
+        same = row["entity_id"] == entity_id and row.get("text")
+        if same and fold(same) == fold(text):
+            return str(key)
+    return None
 
 
 def _find_uid(rows: list[Record], uid: Any) -> Record | None:
@@ -255,7 +301,7 @@ def _find_uid(rows: list[Record], uid: Any) -> Record | None:
 def _find_text(
     rows: list[Record], text: str, entity_id: str, used: set[tuple[str, Any]]
 ) -> Any:
-    """The open to-do item with this text that no other link has.
+    """The open to-do item with this text that no other link has. It is *used* then.
 
     A done one can be from long ago, so it says nothing about this item.
     """
@@ -266,5 +312,6 @@ def _find_text(
             and fold(row.get("summary")) == fold(text)
             and (entity_id, row["uid"]) not in used
         ):
+            used.add((entity_id, row["uid"]))
             return row["uid"]
     return None

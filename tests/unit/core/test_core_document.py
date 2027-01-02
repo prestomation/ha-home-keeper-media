@@ -39,6 +39,14 @@ def test_unknown_data_stays():
     assert loaded["items"]["n5"]["later_field"] == 3
 
 
+@pytest.mark.parametrize("more", [{}, {"text": "Night Ferry"}])
+def test_a_link_to_a_new_to_do_item(more):
+    """A link of an earlier version has no text."""
+    link = {"entity_id": "todo.alex", "uid": None, "bought": False, "is_late": True}
+    state = small(context()) | {"local": {"todo": {"n5": link | more}}}
+    assert document.load(json.loads(json.dumps(state))) == state
+
+
 def test_newer_data_is_refused():
     state = small(context())
     assert refused(state | {"format": 2}) == (

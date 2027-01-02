@@ -11,7 +11,7 @@ ICON = "mdi:movie-open"
 
 # The same string as the version in manifest.json. CI compares them, and the frontend
 # bundle will read its version from here.
-PANEL_VERSION = "0.1.0b4"
+PANEL_VERSION = "0.1.0b5"
 
 STORAGE_KEY = DOMAIN
 # The version of the file of Home Assistant. It stays 1, because the document has its

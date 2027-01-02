@@ -735,6 +735,26 @@ def test_a_match_by_title_only_fills_empty_fields(state):
     assert plan(result.state, data).state == result.state
 
 
+@pytest.mark.parametrize(
+    ("status", "times", "want"),
+    [
+        ({"status": "started"}, {"times": 2}, 2),
+        ({"status": "started"}, {}, 0),
+        ({"status": "done"}, {"times": 2}, 1),
+    ],
+)
+def test_a_match_by_title_keeps_how_often(state, status, times, want):
+    """The person set a status again before the import."""
+    state = tr.add_item(state, {"title": "Dusk"}, context("d")).state
+    key = [*state["items"]][-1]
+    state = tr.set_status(state, key, "sam", status, context("s")).state
+    row = {"item_id": "x", "person_id": "sam", "status": "done", **times}
+    data = {"format": 1, "items": [{"id": "x", "title": "Dusk"}], "statuses": [row]}
+    result = plan(state, data)
+    old = state["statuses"]["sam"][key]
+    assert result.state["statuses"]["sam"][key] == old | {"times": want}
+
+
 def test_a_second_row_for_the_same_record_is_a_problem(state):
     data = {
         "format": 1,

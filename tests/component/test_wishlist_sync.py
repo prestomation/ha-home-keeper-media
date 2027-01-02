@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import itertools
 from datetime import timedelta
+from unittest.mock import patch
 
 import pytest
 from conftest import settle
@@ -18,12 +19,20 @@ from homeassistant.components.todo import (
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
+from homeassistant.helpers.dispatcher import async_dispatcher_connect
+from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
+from homeassistant.util.file import WriteError
 
 from custom_components.home_keeper_media import runner, wishlist_sync
-from custom_components.home_keeper_media.const import DOMAIN, ISSUE_TODO_LIST_MISSING
+from custom_components.home_keeper_media.const import (
+    DOMAIN,
+    ISSUE_TODO_LIST_MISSING,
+    SIGNAL_CHANGED,
+)
 from custom_components.home_keeper_media.wishlist_sync import START_TIME, SWEEP
 
+WARNING = "Cannot update the to-do lists"
 LIST, OTHER = "todo.shop", "todo.gifts"
 
 
@@ -44,6 +53,7 @@ class FakeList(TodoListEntity):
         self._attr_todo_items: list[TodoItem] = []
         self.adds = 0
         self.refuses = False
+        self.prefix = ""
         self.is_fast = asyncio.Event()
         self.is_fast.set()
 
@@ -52,6 +62,7 @@ class FakeList(TodoListEntity):
         if self.refuses:
             raise HomeAssistantError("The list is full")
         await self.is_fast.wait()
+        item.summary = f"{self.prefix}{item.summary}"
         item.uid = f"uid{next(self._ids)}"
         item.status = TodoItemStatus.NEEDS_ACTION
         self._attr_todo_items = [*self._attr_todo_items, item]
@@ -373,6 +384,7 @@ async def test_an_unload_stops_the_link(hass, shop, home, media_entry, alex, cal
     assert store.state["items"][home["item"]]["wishlist"]["buy"] is True
 
 
+@pytest.mark.allowed_log(WARNING, reason="a list that fails is the case")
 @pytest.mark.parametrize("too_long", [False, True])
 async def test_an_add_that_needs_long(
     hass, shop, home, media, alex, call, clock, monkeypatch, too_long
@@ -401,6 +413,266 @@ async def test_an_add_that_needs_long(
     assert "is_late" not in link
 
 
+def full_disk():
+    """Each write of a storage file fails."""
+    name = "homeassistant.helpers.storage.Store._async_write_data"
+    return patch(name, side_effect=WriteError("disk full"))
+
+
+async def add_slowly(hass, shop, home, alex, call) -> None:
+    """Start a pass that waits for the list to add the item."""
+    shop.is_fast.clear()
+    await call("add_to_wishlist", alex, item_id=home["item"], buy=True)
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=5))
+    await asyncio.sleep(0.02)
+    assert shop.adds == 1
+
+
+async def check_1_item(hass, shop, home, call, clock) -> None:
+    """A pass comes before the to-do item, and each later one finds it."""
+    shop.is_fast.set()
+    await call("update_item", item_id=home["item"], description="x")
+    await settle(hass)
+    assert shop.adds == 1
+    await change(hass, "add_item", item="Night Ferry")
+    await settle(hass)
+    await clock.sweep(hass, 2)
+    assert await texts(hass) == ["Night Ferry"]
+
+
+async def test_a_reload_while_the_list_adds_an_item(
+    hass, shop, home, media_entry, alex, call, clock
+) -> None:
+    await add_slowly(hass, shop, home, alex, call)
+    assert await hass.config_entries.async_reload(media_entry.entry_id)
+    await check_1_item(hass, shop, home, call, clock)
+
+
+@pytest.mark.allowed_log(f"disk full|{WARNING}", reason="a failed write is the case")
+async def test_the_disk_fails_after_an_add_that_needs_long(
+    hass, shop, home, alex, call, clock, monkeypatch
+) -> None:
+    monkeypatch.setattr(runner, "CALL_TIMEOUT", 0.05)
+    await add_slowly(hass, shop, home, alex, call)
+    with full_disk():
+        await asyncio.sleep(0.1)
+    await check_1_item(hass, shop, home, call, clock)
+
+
+@pytest.mark.allowed_log(f"disk full|{WARNING}", reason="a failed write is the case")
+async def test_the_disk_fails_before_an_add(
+    hass, shop, home, alex, call, clock
+) -> None:
+    """The list gets the item only after the document can say so."""
+    await call("add_to_wishlist", alex, item_id=home["item"], buy=True)
+    with full_disk():
+        await settle(hass)
+    assert shop.adds == 0
+    await clock.sweep(hass)
+    assert await texts(hass) == ["Night Ferry"]
+
+
+@pytest.mark.allowed_log(WARNING, reason="a list that fails is the case")
+async def test_a_second_add_that_needs_long(
+    hass, shop, home, alex, call, clock, monkeypatch
+) -> None:
+    """Each try has its own 10 minutes for the to-do item."""
+    monkeypatch.setattr(runner, "CALL_TIMEOUT", 0.01)
+    await add_slowly(hass, shop, home, alex, call)
+    await settle(hass)
+    await clock.sweep(hass)
+    assert shop.adds == 2
+    await call("update_item", item_id=home["item"], description="x")
+    await settle(hass)
+    assert shop.adds == 2
+
+
+@pytest.mark.parametrize("reloads", [False, True])
+async def test_a_new_title_while_the_list_adds_the_item(
+    hass, shop, home, media_entry, alex, call, clock, reloads
+) -> None:
+    """The list has the title of that day, and that is the to-do item."""
+    await add_slowly(hass, shop, home, alex, call)
+    store = media_entry.runtime_data.store
+    assert store.state["local"]["todo"][home["item"]]["text"] == "Night Ferry"
+    await call("update_item", item_id=home["item"], title="Dawn")
+    if reloads:
+        assert await hass.config_entries.async_reload(media_entry.entry_id)
+    shop.is_fast.set()
+    if reloads:
+        await change(hass, "add_item", item="Night Ferry")
+    await settle(hass)
+    await clock.sweep(hass, 2)
+    assert await texts(hass) == ["Night Ferry"]
+    store = media_entry.runtime_data.store
+    assert store.state["local"]["todo"][home["item"]] == {
+        "entity_id": LIST,
+        "uid": (await rows(hass))[0]["uid"],
+        "bought": False,
+    }
+
+
+@pytest.mark.allowed_log(WARNING, reason="a list that fails is the case")
+async def test_a_list_that_refuses_each_try_gives_1_warning(
+    hass, shop, home, alex, call, clock, caplog
+) -> None:
+    shop.refuses = True
+    await wish(hass, home, call, alex)
+    await clock.sweep(hass, 3)
+    assert shop.adds > 2
+    assert caplog.text.count(WARNING) == 1
+
+
+async def test_a_list_that_changes_the_text(
+    hass, shop, home, media, alex, call, clock
+) -> None:
+    """The answer of the list is the only sign that it has the to-do item."""
+    shop.prefix = "Shop: "
+    await wish(hass, home, call, alex)
+    await clock.sweep(hass, 3)
+    assert await texts(hass) == ["Shop: Night Ferry"]
+
+
+@pytest.fixture
+async def late(hass, shop, home, alex, call, monkeypatch) -> str:
+    """The text of a to-do item that is still on its way after the time-out."""
+    monkeypatch.setattr(runner, "CALL_TIMEOUT", 0.01)
+    await add_slowly(hass, shop, home, alex, call)
+    await settle(hass)
+    shop.is_fast.set()
+    return "Night Ferry"
+
+
+@pytest.mark.allowed_log(WARNING, reason="a list that fails is the case")
+@pytest.mark.parametrize("service", ["remove_from_wishlist", "delete_item"])
+@pytest.mark.parametrize("reloads", [False, True])
+async def test_an_item_leaves_before_its_to_do_item_comes(
+    hass, shop, home, media_entry, call, clock, late, service, reloads
+) -> None:
+    await call(service, item_id=home["item"])
+    await settle(hass)
+    if reloads:
+        assert await hass.config_entries.async_reload(media_entry.entry_id)
+    store = media_entry.runtime_data.store
+    assert list(store.state["local"]["todo_remove"].values()) == [
+        {"entity_id": LIST, "uid": None, "text": late}
+    ]
+    await change(hass, "add_item", item=late)
+    await settle(hass)
+    assert await rows(hass) == []
+    assert store.state["local"]["todo_remove"] == {}
+    # The next one is from the user.
+    await change(hass, "add_item", item=late)
+    await clock.sweep(hass, 3)
+    assert await texts(hass) == [late]
+
+
+@pytest.mark.allowed_log(WARNING, reason="a list that fails is the case")
+async def test_a_to_do_item_that_never_comes(
+    hass, shop, home, media, call, clock, late
+) -> None:
+    await call("remove_from_wishlist", item_id=home["item"])
+    await settle(hass)
+    await clock.sweep(hass)
+    assert media.store.state["local"]["todo_remove"] == {}
+    await change(hass, "add_item", item=late)
+    await clock.sweep(hass, 2)
+    assert await texts(hass) == [late]
+
+
+@pytest.mark.allowed_log(WARNING, reason="a list that fails is the case")
+async def test_an_item_is_back_before_its_to_do_item_comes(
+    hass, shop, home, media, alex, call, clock, late
+) -> None:
+    await call("remove_from_wishlist", item_id=home["item"])
+    await settle(hass)
+    await wish(hass, home, call, alex)
+    assert (shop.adds, media.store.state["local"]["todo_remove"]) == (1, {})
+    await change(hass, "add_item", item=late)
+    await settle(hass)
+    await clock.sweep(hass, 2)
+    assert await texts(hass) == [late]
+
+
+async def test_an_item_that_leaves_while_the_list_adds_it(
+    hass, shop, home, alex, call
+) -> None:
+    await add_slowly(hass, shop, home, alex, call)
+    await call("remove_from_wishlist", item_id=home["item"])
+    shop.is_fast.set()
+    await settle(hass)
+    assert (shop.adds, await rows(hass)) == (1, [])
+    # Nothing is on its way now, so this one is from the user.
+    await change(hass, "add_item", item="Night Ferry")
+    await settle(hass)
+    assert await texts(hass) == ["Night Ferry"]
+
+
+async def test_an_item_that_goes_while_its_link_is_saved(
+    hass, shop, home, alex, call
+) -> None:
+    async def delete_and_save(self, data) -> None:
+        if data["local"].get("todo") and not jobs:
+            job = call("delete_item", item_id=home["item"])
+            jobs.append(hass.loop.create_task(job))
+        # The disk needs some time for each write, also for the one of the deletion.
+        await asyncio.sleep(0.02)
+        await save(self, data)
+
+    jobs, save = [], Store.async_save
+    await call("add_to_wishlist", alex, item_id=home["item"], buy=True)
+    with patch.object(Store, "async_save", delete_and_save):
+        await settle(hass)
+        await jobs[0]
+    await settle(hass)
+    assert (shop.adds, await rows(hass)) == (0, [])
+    # No call was made, so this one is from the user.
+    await change(hass, "add_item", item="Night Ferry")
+    await settle(hass)
+    assert await texts(hass) == ["Night Ferry"]
+
+
+async def soon(hass) -> None:
+    """Let the time of a new try pass."""
+    later = dt_util.utcnow() + timedelta(seconds=runner.RETRY_DELAY + 1)
+    async_fire_time_changed(hass, later)
+    await settle(hass)
+
+
+@pytest.mark.allowed_log(WARNING, reason="a list that fails is the case")
+async def test_a_step_that_fails_gets_a_new_try(
+    hass, shop, home, alex, call, caplog
+) -> None:
+    """The user hears of it 1 time."""
+    await wish(hass, home, call, alex)
+    with patch.object(
+        FakeList, "async_delete_todo_items", side_effect=HomeAssistantError("busy")
+    ) as delete:
+        await call("remove_from_wishlist", item_id=home["item"])
+        await settle(hass, 1)
+        await soon(hass)
+        assert delete.call_count >= 2
+    assert caplog.text.count(WARNING) == 1
+    await soon(hass)
+    assert await rows(hass) == []
+
+
+@pytest.mark.allowed_log(f"disk full|{WARNING}", reason="a failed write is the case")
+async def test_the_disk_fails_while_a_list_gets_another_entity_id(
+    hass, shop, home, media, alex, call
+) -> None:
+    await wish(hass, home, call, alex)
+    with full_disk():
+        er.async_get(hass).async_update_entity(LIST, new_entity_id="todo.market")
+        await settle(hass, 1)
+    await soon(hass)
+    state = media.store.state
+    assert state["people"]["alex"]["wishlist_todo"] == "todo.market"
+    assert state["local"]["todo"][home["item"]]["entity_id"] == "todo.market"
+    assert await texts(hass, "todo.market") == ["Night Ferry"]
+
+
+@pytest.mark.allowed_log(WARNING, reason="a list that fails is the case")
 async def test_a_list_that_refuses_an_item(
     hass, shop, home, alex, sam, call, clock
 ) -> None:
@@ -445,9 +717,13 @@ async def test_an_item_that_leaves_after_the_plan(
     async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=5))
     await asyncio.sleep(0.05)
     assert shop.adds == 1
+    links = []
+    async_dispatcher_connect(
+        hass, SIGNAL_CHANGED, lambda c: links.extend(c.state["local"]["todo"])
+    )
     first = min(home["item"], other)
     await call("remove_from_wishlist", item_id=max(home["item"], other))
     shop.is_fast.set()
     await settle(hass)
     assert shop.adds == 1
-    assert list(media.store.state["local"]["todo"]) == [first]
+    assert set(links) == set(media.store.state["local"]["todo"]) == {first}

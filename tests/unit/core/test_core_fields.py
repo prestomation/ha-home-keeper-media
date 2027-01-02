@@ -94,7 +94,10 @@ def test_iso_date():
 
 def test_timestamp():
     assert f.timestamp("2026-01-02T03:04:05+00:00", "x") == "2026-01-02T03:04:05+00:00"
-    for bad in ("2026-01-02T03:04:05", "no", None, 3):
+    for other in ("2026-01-02T08:04:05+05:00", "2026-01-01T22:04:05-05:00"):
+        assert f.timestamp(other, "x") == "2026-01-02T03:04:05+00:00"
+    early = "0001-01-01T00:00:00+05:00"
+    for bad in ("2026-01-02T03:04:05", "no", None, 3, early):
         assert key_of(f.timestamp, bad, "x") == ("invalid_date", {"field": "x"})
 
 

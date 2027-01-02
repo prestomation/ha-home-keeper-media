@@ -5,7 +5,7 @@ implements:
   - custom_components/home_keeper_media/core/loan_tasks.py
   - custom_components/home_keeper_media/loan_sync.py
 related: [store-and-services, architecture]
-source_hash: ad15332fc7d5
+source_hash: 21e12e5e74d6
 ---
 
 # Loan tasks
@@ -69,10 +69,16 @@ The user can change a loan or a task during each call of Home Keeper. So a step 
 loan and its link are the ones of the plan. Each change asks for the next pass. The model test does
 each call in small steps, and the user, an error or a stop can come between them.
 
-**A refusal during a call.** The user can delete a task while a call adds one. So the add waits for
-the changes that are on their way to the disk, and looks at the link again. A refusal in the link
-stays until the loan ends, and a task of ours that comes later goes away. `loan_tasks.Deleted` knows
-which deletion is our own, and for which loans a call adds a task without a link yet.
+**A refusal.** The user refuses a task when they delete an open task that has the link or that this
+config entry made. A completed task is not a refusal, because it can be from before the loan opened
+again. A refusal in the link stays until the loan ends, and a task of ours that comes later goes
+away. So the user can also delete a task while a call adds one.
+
+**A refusal that comes late.** Home Keeper saves its file before it sends the event of a deletion,
+and its list lacks the task before that. So a pass can add another task first, and the event then
+counts for that one too. The unload of this integration can also stop the change that writes a
+refusal. So `loan_tasks.Deleted` and its listener stay in memory during a reload, and each pass
+first writes the refusals that the document lacks. Such a refusal also ends with its loan.
 
 A step that fails leaves the other steps as they are. The next pass comes 60 seconds later, with 1
 warning in the log until all steps work.
@@ -83,7 +89,7 @@ A step causes an event of Home Keeper, and that event causes 1 more pass. The pl
 the loop ends.
 
 The removal of the config entry deletes the tasks, because Home Keeper cannot do it for a managed
-task.
+task. It first forgets each refusal and ends the listener, so the next installation starts new.
 
 ## Trade-offs
 
@@ -91,8 +97,12 @@ task.
   the title of that day.
 - **The due date of the task stays open for a change.** Home Keeper can lock a field, but the lock
   also stops our own changes. So the new date goes to the loan.
-- **A deleted task comes back 1 time** if the user deletes it while this integration is off. This
-  looks the same as a new Home Keeper. The user can delete it again, and a lost reminder is worse.
+- **A deleted task comes back 1 time** if Home Assistant stops before its event comes. This looks
+  the same as a new Home Keeper. The user can delete it again, and a lost reminder is worse.
+- **Our own deletion wins.** The user can delete a task in the same moment as a pass does, such as
+  after the due date of the loan went away. That is no refusal, so a new due date gives a new task.
+- **A completed task that the user deletes at once** does not return the loan if no pass saw it.
+  The loan then gets a new task.
 - **A task of a config entry from before stays** when its loan is deleted. It can belong to a
   document that the user restores later.
 - **A pass reads all tasks of Home Keeper.** In return, there is no list of our own that can be

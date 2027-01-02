@@ -5,6 +5,7 @@ from __future__ import annotations
 import contextlib
 import itertools
 from datetime import timedelta, timezone
+from functools import partial
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -16,6 +17,7 @@ from hypothesis.stateful import RuleBasedStateMachine, rule
 from custom_components.home_keeper_media.core import loan_tasks, rules
 from custom_components.home_keeper_media.core import transitions as tr
 from custom_components.home_keeper_media.core.loan_tasks import Deleted, Step
+from custom_components.home_keeper_media.core.models import empty_state
 
 DUE = "2026-11-01"
 
@@ -61,6 +63,11 @@ def pending(state):
 
 def returned(state):
     return tr.return_loan(state, "n7", context("z")).state
+
+
+def gone(key, **values):
+    """The event of a deleted task."""
+    return task(key=key, **values) | {"task_id": key}
 
 
 OTHER = {"id": "t9", "source": {}}
@@ -234,7 +241,7 @@ def test_a_step_needs_the_loan_and_the_link_of_the_plan(change, due):
     assert loan_tasks.is_due(NEW_DUE, planned, now) is due
     for do in ("link", "take", "return", "forget"):
         step = Step(do, "n7", "t2", "2026-12-01")
-        result = loan_tasks.apply(step, planned, Deleted(), now, context("z"))
+        result = loan_tasks.apply(step, planned, now, context("z"))
         assert (result.state is now) is not due
 
 
@@ -250,7 +257,7 @@ def test_a_step_needs_the_loan_and_the_link_of_the_plan(change, due):
 def test_the_change_of_a_step(do, loan, link):
     state = linked(lent())
     step = Step(do, "n7", "t2", "2026-12-01")
-    new = loan_tasks.apply(step, state, Deleted(), state, context("z")).state
+    new = loan_tasks.apply(step, state, state, context("z")).state
     assert new["loans"]["n7"] == state["loans"]["n7"] | loan
     assert new["local"]["tasks"] == ({"n7": link} if link else {})
 
@@ -262,50 +269,78 @@ def test_a_link_to_a_loan_that_is_gone():
     assert loan_tasks.link_of(new, "n7") == {"due": DUE}
 
 
+REFUSED = {"task_id": None}
+
+
+def is_refusal(state, event, deleted=None):
+    deleted = deleted or Deleted()
+    deleted.note(state, event, ENTRY)
+    return "n7" in deleted.refused
+
+
 @pytest.mark.parametrize(
-    ("state", "task_id", "refused", "by_user"),
+    ("state", "event", "refused"),
     [
-        (linked(lent()), "t1", True, True),
-        (linked(lent()), "t2", False, True),
-        # The add of a task is in progress.
-        (lent(), "t1", True, True),
-        (tr.remember(lent(), "tasks", "n7", {"due": DUE}).state, "t1", True, True),
-        (linked(lent(), None), "t1", False, True),
-        (linked(lent(due=None)), "t1", False, False),
-        (returned(linked(lent())), "t1", False, False),
-        (small(context()), "t1", False, False),
+        (linked(lent()), gone("t1"), True),
+        # The link can have the task from before, or no id yet.
+        (linked(lent()), gone("t2"), True),
+        (lent(), gone("t1"), True),
+        (pending(lent()), gone("t1"), True),
+        # The user made this task.
+        (linked(lent()), gone("t2", entry="e0"), False),
+        (linked(lent()), gone("t1", entry="e0"), True),
+        # It was done, such as before the loan opened again.
+        (linked(lent()), gone("t1", done=True), False),
+        (linked(lent()), gone("t2", done=True), False),
+        (lent(), gone("t1", done=True), False),
+        # The loan needs no task.
+        (linked(lent(due=None)), gone("t1"), False),
+        (returned(linked(lent())), gone("t1"), False),
+        (small(context()), gone("t1"), False),
+        (linked(lent()), OTHER | {"task_id": "t9", "next_due": DUE}, False),
     ],
 )
-def test_who_deleted_a_task(state, task_id, refused, by_user):
+def test_who_deleted_a_task(state, event, refused):
+    assert is_refusal(state, event) is refused
+
+
+def test_an_old_task_that_the_user_opened_again():
+    """The loan has a new task now, so the old one is not its task."""
     deleted = Deleted()
-    deleted.listed()
-    assert deleted.is_refusal(state, "n7", task_id) is refused
-    assert deleted.is_by_user({"task_id": task_id}) is by_user
-    link = {"task_id": None} if by_user else {"task_id": task_id, "due": DUE}
-    assert deleted.link(task_id, DUE) == link
-
-
-def test_a_deletion_while_the_link_has_the_task_from_before():
-    """A call added another task, and the link to it is not there."""
-    state, deleted = linked(lent(), "t0"), Deleted()
-    assert deleted.is_refusal(state, "n7", "t1") is True
-    deleted.add_starts("n7")
-    deleted.add_ends("n7")
-    assert deleted.is_refusal(state, "n7", "t1") is True
-    deleted.listed()
-    assert deleted.is_refusal(state, "n7", "t1") is False
-    deleted.add_starts("n7")
-    assert deleted.is_refusal(state, "n7", "t1") is True
-    deleted.add_ends("n7")
-    assert deleted.is_refusal(state, "n7", "t1") is False
+    deleted.listed([task(key="t1", done=True), task(key="t2")])
+    assert is_refusal(linked(lent(), "t2"), gone("t1"), deleted) is False
+    assert is_refusal(linked(lent(), "t1"), gone("t1"), deleted) is True
+    deleted = Deleted()
+    deleted.listed([task(key="t1", done=True), task(key="t2")])
+    assert is_refusal(linked(lent(), "t2"), gone("t2"), deleted) is True
 
 
 def test_the_deletion_of_the_caller_is_no_refusal():
     deleted = Deleted()
     deleted.own = "t1"
-    assert deleted.is_refusal(linked(lent()), "n7", "t1") is False
-    assert deleted.is_by_user({"task_id": "t1"}) is False
-    assert deleted.is_refusal(linked(lent(), "t2"), "n7", "t2") is True
+    assert is_refusal(linked(lent()), gone("t1"), deleted) is False
+    assert is_refusal(linked(lent(), "t2"), gone("t2"), deleted) is True
+
+
+def test_a_refusal_in_memory_stays_until_the_loan_ends():
+    def refuse(state):
+        return deleted.refuse("n7", state, context())
+
+    deleted = Deleted()
+    assert refuse(linked(lent())).state == linked(lent())
+    deleted.refused.add("n7")
+
+    assert loan_tasks.link_of(refuse(linked(lent())).state, "n7") == REFUSED
+    # A loan without a due date keeps its refusal for the next one.
+    deleted.changed(linked(lent(due=None)))
+    assert deleted.refused == {"n7"}
+    for state in (returned(lent()), small(context())):
+        deleted.refused = {"n7"}
+        deleted.changed(state)
+        assert refuse(state).state is state
+    # The document is the one of a new installation, and it gets its loans later.
+    deleted.refused = {"n7"}
+    assert refuse(small(context())).state == small(context())
 
 
 def test_a_refusal_stays_until_the_loan_ends():
@@ -343,7 +378,13 @@ class LoanMachine(RuleBasedStateMachine):
         self.is_on = True
         self.deleted = Deleted()
         self.run = None
-        self.saves: list[str] = []
+        #: Whether an event writes a refusal now, and whether the entry is unloaded.
+        self.saves = False
+        self.is_off = False
+        #: The deletions that Home Keeper still has to save before their event.
+        self.events: list[dict] = []
+        #: The document from before the removal of the integration.
+        self.backup = None
         #: The loans that the user refused a task for, ended, or must see ended.
         self.refused: set[str] = set()
         self.ended: set[str] = set()
@@ -369,10 +410,13 @@ class LoanMachine(RuleBasedStateMachine):
     def delete_task(self, key):
         if key not in self.tasks:
             raise CallError
-        row = self.tasks.pop(key)
-        loan_id = loan_tasks.loan_of(row)
-        if self.deleted.is_refusal(self.state, loan_id, key):
-            self.saves.append(loan_id)
+        self.tell(self.tasks.pop(key))
+
+    def tell(self, row):
+        """The event of a deleted task."""
+        event = row | {"task_id": row["id"]}
+        self.deleted.note(self.state, event, ENTRY)
+        self.saves = not self.is_off
 
     def add_task(self, loan_id, due):
         key = f"t{next(self.ids)}"
@@ -389,13 +433,18 @@ class LoanMachine(RuleBasedStateMachine):
         # The store does the changes in their order, so a refusal from before is first.
         self.save()
         self.state = step(self.state).state
+        self.deleted.changed(self.state)
 
     def link(self, loan_id, row):
         return self.store(lambda s: loan_tasks.store_link(s, loan_id, row))
 
     def one_pass(self):
+        for loan_id in sorted(self.deleted.refused):
+            refuse = partial(self.deleted.refuse, loan_id)
+            yield from self.store(lambda s, do=refuse: do(s, self.ctx))
+            self.deleted.refused.discard(loan_id)
         rows = yield from self.call(lambda: [dict(r) for r in self.tasks.values()])
-        self.deleted.listed()
+        self.deleted.listed(rows)
         planned = self.state
         for step in plan(planned, [OTHER, *rows]):
             try:
@@ -421,27 +470,23 @@ class LoanMachine(RuleBasedStateMachine):
             case "due":
                 row = {"due": due, "next_due": due}
                 yield from self.call(lambda: self.change_task(key, row))
-                yield from self.link(loan_id, deleted.link(key, due))
+                yield from self.link(loan_id, {"task_id": key, "due": due})
             case "add":
-                if deleted.is_by_user(loan_tasks.link_of(planned, loan_id)):
-                    yield from self.link(loan_id, {"task_id": None})
-                    return
                 yield
                 self.save()
                 if not loan_tasks.is_due(step, planned, self.state):
                     return
-                deleted.add_starts(loan_id)
                 new = yield from self.call(lambda: self.add_task(loan_id, due))
-                yield from self.link(loan_id, deleted.link(new, due))
-                deleted.add_ends(loan_id)
+                yield from self.link(loan_id, {"task_id": new, "due": due})
             case _:
                 yield from self.store(
-                    lambda s: loan_tasks.apply(step, planned, deleted, s, self.ctx)
+                    lambda s: loan_tasks.apply(step, planned, s, self.ctx)
                 )
 
     def next_step(self, error=None):
         try:
             if self.run is None:
+                self.is_off = False
                 self.touched = set()
                 self.run = self.one_pass()
                 next(self.run)
@@ -453,10 +498,11 @@ class LoanMachine(RuleBasedStateMachine):
             self.run = None
 
     def save(self):
-        for loan_id in self.saves:
-            row = {"task_id": None}
-            self.state = loan_tasks.store_link(self.state, loan_id, row).state
-        self.saves = []
+        if self.saves:
+            for loan_id in self.deleted.refused:
+                self.state = self.deleted.refuse(loan_id, self.state, self.ctx).state
+            self.deleted.refused.clear()
+        self.saves = False
 
     @rule(steps=st.integers(1, 8))
     def go_on(self, steps):
@@ -468,27 +514,76 @@ class LoanMachine(RuleBasedStateMachine):
         if self.run is not None:
             self.next_step(CallError())
 
-    @rule()
-    def reload(self):
-        """The pass is cancelled, and only the document stays."""
+    def stop(self):
         if self.run is not None:
             self.run.close()
             self.run = None
-        self.save()
+
+    @rule()
+    def unload(self):
+        """The pass is cancelled, and a refusal that waits for the store is lost."""
+        self.stop()
+        self.is_off = True
+        self.saves = False
+
+    @rule()
+    def restart(self):
+        """Only the document stays, so nobody knows of a deletion that it lacks."""
+        self.stop()
+        self.saves = False
+        lost = {loan_tasks.loan_of(row) for row in self.events} | self.deleted.refused
+        links = self.state["local"].get("tasks", {})
+        self.refused -= {key for key in lost if not rules.is_refused(links.get(key))}
+        self.events = []
         self.deleted = Deleted()
+
+    @rule()
+    def remove(self):
+        """Remove the integration with its tasks, and install it again."""
+        if not self.is_on or self.backup:
+            return
+        self.stop()
+        self.is_off = True
+        self.saves = False
+        self.events = []
+        self.deleted = Deleted()
+        self.tasks = {}
+        self.refused, self.must_end = set(), set()
+        self.backup, self.state = self.state, empty_state()
+
+    @rule()
+    def import_the_backup(self):
+        if self.backup and not self.is_off:
+            self.state = self.backup | {"local": {}}
+            self.deleted.changed(self.state)
+            self.backup = None
+            self.is_calm = False
 
     @rule()
     def a_save_ends(self):
         self.save()
 
+    @rule()
+    def an_event_comes(self):
+        if self.events:
+            row = self.events.pop(0)
+            loan_id = loan_tasks.loan_of(row)
+            loan = self.state["loans"].get(loan_id)
+            if loan and rules.wants_task(loan):
+                self.refused.add(loan_id)
+            self.tell(row)
+
     # ── The user ─────────────────────────────────────────────────────────────
 
     def user(self, step, *args, **kwargs):
+        if self.is_off:
+            return None
         self.save()
         self.is_calm = False
         with contextlib.suppress(tr.MediaError):
             change = step(self.state, *args, **kwargs)
             self.state = change.state
+            self.deleted.changed(self.state)
             return change.record
         return None
 
@@ -553,15 +648,28 @@ class LoanMachine(RuleBasedStateMachine):
                 self.must_end.add(loan_id)
             self.is_calm = False
 
-    @rule(which=WHICH)
-    def delete_open_task(self, which):
+    @rule(which=WHICH, is_slow=st.booleans())
+    def delete_open_task(self, which, is_slow=False):
         if key := self.pick_task(which):
-            loan_id = loan_tasks.loan_of(self.tasks[key])
+            row = self.tasks.pop(key)
+            self.events.append(row)
+            self.touch(loan_tasks.loan_of(row))
+            self.is_calm = False
+            # The user is too late if the pass deletes the same task at that moment.
+            if key == self.deleted.own:
+                self.tell(self.events.pop())
+            elif not is_slow:
+                while self.events:
+                    self.an_event_comes()
+
+    @rule(which=WHICH)
+    def delete_done_task(self, which):
+        """Without its task, a loan that is still open gets a new one."""
+        rows = [row["id"] for row in self.tasks.values() if not row["next_due"]]
+        if self.is_on and which < len(rows):
+            key = rows[which]
+            self.must_end.discard(loan_tasks.loan_of(self.tasks[key]))
             self.delete_task(key)
-            self.touch(loan_id)
-            loan = self.state["loans"].get(loan_id)
-            if loan and rules.wants_task(loan):
-                self.refused.add(loan_id)
             self.is_calm = False
 
     @rule(which=WHICH, due=DATES.filter(bool))
@@ -576,9 +684,13 @@ class LoanMachine(RuleBasedStateMachine):
     def settle(self):
         """Home Keeper is there, and no one does anything for a time."""
         self.is_on = True
+        while self.events:
+            self.an_event_comes()
         self.save()
         for _ in range(200):
-            if self.run is None and not plan(self.state, [*self.tasks.values()]):
+            # The load of the entry does a pass.
+            is_idle = self.run is None and not self.is_off
+            if is_idle and not plan(self.state, [*self.tasks.values()]):
                 break
             self.next_step()
         else:
@@ -653,3 +765,116 @@ def test_a_refusal_of_a_task_that_has_no_link():
     model.a_call_fails()
     model.delete_open_task(which=0)
     model.settle()
+
+
+def test_the_user_deletes_a_task_that_a_pass_deletes_too():
+    """The loan gets a due date after that, so it has a task again."""
+    model = LoanMachine()
+    model.delete_loan(which=0)
+    model.set_due(which=0, due=None)
+    model.go_on(steps=6)
+    model.set_due(which=0, due=DUE)
+    assert model.deleted.own
+    model.delete_open_task(which=0)
+    model.settle()
+    assert len(model.open_tasks(model.pick(0))) == 1
+
+
+def test_an_old_task_goes_while_a_pass_adds_the_new_one():
+    model = LoanMachine()
+    model.delete_loan(which=0)
+    model.settle()
+    model.complete_task(which=0)
+    model.settle()
+    model.open_again(which=0)
+    model.restart()
+    model.delete_done_task(which=0)
+    model.settle()
+    assert len(model.open_tasks(model.pick(0))) == 1
+
+
+def test_the_event_of_a_deletion_comes_after_the_next_task():
+    """Home Keeper saves its file first, and its list already lacks the task."""
+    model = LoanMachine()
+    model.delete_loan(which=0)
+    model.settle()
+    model.delete_open_task(which=0, is_slow=True)
+    model.go_on(steps=8)
+    assert len(model.tasks) == 1
+    model.an_event_comes()
+    model.settle()
+    assert model.tasks == {}
+
+
+@pytest.mark.parametrize("is_slow", [False, True])
+def test_a_refusal_during_a_reload(is_slow):
+    """A pass adds the task, and the refusal does not come into the document."""
+    model = LoanMachine()
+    model.delete_loan(which=0)
+    model.settle()
+    model.delete_open_task(which=0, is_slow=is_slow)
+    model.unload()
+    if is_slow:
+        model.an_event_comes()
+    assert not rules.is_refused(loan_tasks.link_of(model.state, model.pick(0)))
+    model.settle()
+    assert model.tasks == {}
+
+
+def test_a_reload_after_the_link_to_the_next_task():
+    """The refusal is only in memory, and the link and the task of the loan agree."""
+    model = LoanMachine()
+    model.delete_open_task(which=0, is_slow=True)
+    model.go_on(steps=7)
+    model.an_event_comes()
+    model.unload()
+    model.settle()
+    assert len(model.tasks) == 1
+
+
+def test_a_refusal_does_not_come_2_times():
+    """The loan opens again while the pass waits to save the refusal."""
+    model = LoanMachine()
+    model.delete_open_task(which=1)
+    model.go_on(steps=1)
+    model.delete_loan(which=0)
+    model.return_loan(which=0)
+    model.open_again(which=0)
+    model.settle()
+    assert len(model.tasks) == 1
+
+
+def test_a_loan_opens_again_before_its_refusal_is_saved():
+    """The refusal is from before the reload, and it ends with the loan."""
+    model = LoanMachine()
+    model.delete_open_task(which=0)
+    model.unload()
+    model.go_on(steps=1)
+    model.return_loan(which=0)
+    model.open_again(which=0)
+    model.settle()
+    assert len(model.tasks) == 2
+
+
+def test_the_due_date_goes_before_the_refusal_is_saved():
+    model = LoanMachine()
+    model.delete_open_task(which=0)
+    model.unload()
+    model.go_on(steps=1)
+    model.set_due(which=0, due=None)
+    model.set_due(which=0, due=DUE)
+    model.settle()
+    assert len(model.tasks) == 1
+
+
+@pytest.mark.parametrize("steps", [0, 20])
+def test_a_removal_forgets_each_refusal(steps):
+    """The import comes before or after the first pass of the new installation."""
+    model = LoanMachine()
+    model.delete_open_task(which=0)
+    model.remove()
+    model.next_step()
+    model.go_on(steps=steps)
+    model.import_the_backup()
+    model.settle()
+    assert len(model.tasks) == 2

@@ -24,7 +24,7 @@ from .const import CONF_DOCUMENT, DOMAIN, PHOTO_FOLDER
 from .core.fields import MediaError
 from .home_keeper import HomeKeeperLink
 from .library import LibraryLink
-from .loan_sync import LoanSync, async_delete_tasks
+from .loan_sync import LoanSync, async_delete_tasks, async_forget
 from .runtime import MediaConfigEntry, MediaData
 from .scan_kit.files import PhotoFiles, PhotoView
 from .scans import Scans, read_queue
@@ -113,6 +113,7 @@ async def async_remove_entry(hass: HomeAssistant, entry: MediaConfigEntry) -> No
     The data that this version cannot read stays in a file with another name. Its loans
     can come back, so their tasks stay too, and also its photos.
     """
+    async_forget(hass)
     if media := getattr(entry, "runtime_data", None):
         # The unload failed, and the store still works.
         await media.scans.async_close()
