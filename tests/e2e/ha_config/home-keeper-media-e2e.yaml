@@ -1,0 +1,7 @@
+# The card shows the items of the user who opens it: Alex (an admin) or Sam (no admin).
+title: Media E2E
+views:
+  - title: Media
+    path: media
+    cards:
+      - type: custom:home-keeper-media-card

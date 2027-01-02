@@ -120,6 +120,10 @@ jobs:
             echo "::error::home_keeper_media.zip not found"
             exit 1
           fi
+          for FILE in media-tab.js media-card.js; do
+            unzip -l home_keeper_media.zip | grep -q " frontend/dist/$FILE$" \
+              || { echo "::error::home_keeper_media.zip has no $FILE"; exit 1; }
+          done
           echo "home_keeper_media.zip exists ($(du -h home_keeper_media.zip | cut -f1))"
 
       # The publish job runs no build step. It gets the zip and the notes from here.

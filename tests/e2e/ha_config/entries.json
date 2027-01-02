@@ -1,0 +1,30 @@
+[
+  {
+    "entry_id": "home_keeper_library_test_entry",
+    "version": 1,
+    "minor_version": 1,
+    "domain": "home_keeper_library",
+    "title": "Home Keeper Library",
+    "data": {},
+    "options": { "currency": "EUR" },
+    "pref_disable_new_entities": false,
+    "pref_disable_polling": false,
+    "source": "user",
+    "unique_id": "home_keeper_library",
+    "disabled_by": null
+  },
+  {
+    "entry_id": "shopping_list_of_the_tests",
+    "version": 1,
+    "minor_version": 1,
+    "domain": "local_todo",
+    "title": "Shopping",
+    "data": { "todo_list_name": "Shopping", "storage_key": "shopping" },
+    "options": {},
+    "pref_disable_new_entities": false,
+    "pref_disable_polling": false,
+    "source": "user",
+    "unique_id": null,
+    "disabled_by": null
+  }
+]

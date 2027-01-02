@@ -36,6 +36,20 @@ jobs:
       - name: Run the unit tests
         run: bash ci/test-python-unit.sh
 
+  frontend:
+    # The types, vitest in jsdom and the build of the 2 bundles.
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+      - name: Types and tests
+        run: bash ci/test-frontend.sh
+      - name: Build the bundles
+        run: bash ci/build-frontend.sh
+
   validate:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -96,6 +110,11 @@ jobs:
         run: |
           pip install "pytest-homeassistant-custom-component==$OLDEST_PHCC" \
             "pycares<5" "blockbuster>=1.5.29"
+          # The card needs the frontend package of the same Home Assistant.
+          FRONTEND="$(python -c 'import homeassistant, json, pathlib
+          root = pathlib.Path(homeassistant.__file__).parent
+          print(json.loads((root / "components/frontend/manifest.json").read_text())["requirements"][0])')"
+          pip install "$FRONTEND"
       - name: Check the Home Assistant version
         run: python ci/check-ha-version.py --expect "$OLDEST_HA"
       - name: Component tests

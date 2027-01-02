@@ -65,11 +65,8 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.14"
-      # The library needs the frontend package, because it serves its own card.
-      - name: Install the test harness, Home Assistant and its frontend
-        run: |
-          pip install -r requirements-test.txt -r requirements-ha-test.txt \
-            home-assistant-frontend
+      - name: Install the test harness and Home Assistant
+        run: pip install -r requirements-test.txt -r requirements-ha-test.txt
       - name: Component tests beside the library
         env:
           LIBRARY: ${{ matrix.library }}

@@ -1,0 +1,6 @@
+# The browser tests add Home Keeper Library to the container of the Docker tier. Relative
+# paths start at tests/integration, the directory of the first compose file.
+services:
+  homeassistant:
+    volumes:
+      - ${LIBRARY_SRC:-../../.companions/home-keeper-library}/custom_components/home_keeper_library:/config/custom_components/home_keeper_library:ro

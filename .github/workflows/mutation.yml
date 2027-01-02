@@ -4,11 +4,12 @@ name: Mutation
 #
 # Line coverage proves a line ran. It does not say that a test fails when that line is
 # wrong. This job mutates the changed functions of the pure core with mutmut, and fails
-# when the tests catch too few of those mutants. The TypeScript job comes with the
-# first frontend code.
+# when the tests catch too few of those mutants. The second job does the same for the
+# TypeScript with Stryker.
 #
-# The scope is `only_mutate` in pyproject.toml. ci/mutation_scope.py maps the diff to
-# the functions it touched, so a pull request answers only for its own change.
+# The scope is `only_mutate` in pyproject.toml and `mutate` in stryker.conf.json.
+# ci/mutation_scope.py maps the diff to the functions or the lines it touched, so a pull
+# request answers only for its own change.
 #
 # Label a pull request `skip-mutation` to skip the job.
 
@@ -63,3 +64,35 @@ jobs:
         env:
           MUTATION_BASE_REF: origin/${{ github.base_ref || github.event.repository.default_branch }}
         run: bash ci/test-mutation-python.sh "$MUTATION_MODE"
+
+  typescript:
+    name: TypeScript
+    if: ${{ !contains(github.event.pull_request.labels.*.name, 'skip-mutation') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          filter: blob:none
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+      # Only for ci/mutation_scope.py and ci/mutation_report.py.
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - name: Install vitest, jsdom and Stryker
+        run: npm ci --ignore-scripts
+      - name: Mutation test
+        env:
+          MUTATION_BASE_REF: origin/${{ github.base_ref || github.event.repository.default_branch }}
+        run: bash ci/test-mutation-frontend.sh "$MUTATION_MODE"
+      - name: Upload the mutation report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: stryker-report
+          path: reports/mutation/
+          retention-days: 7
+          if-no-files-found: ignore
