@@ -7,10 +7,12 @@
 
 import { accessOf, personFor } from './access';
 import { MediaApi } from './api';
-import { renderKeepFocus } from './dom';
+import { renderKeepFocus, watchPress } from './dom';
+import { DrawGate } from './gate';
 import { formatAgo, setLanguage, t, tn } from './i18n';
 import { Live } from './live';
-import { button, byline, dataId, href, itemPath, options, personDot, poster, PosterSigner, statusPill, tx, txn, type Option } from './markup';
+import { button, byline, dataId, href, itemPath, options, personDot, poster, statusPill, tx, txn, type Option } from './markup';
+import { PosterSigner } from './poster-signer';
 import { TOKENS } from './styles';
 import { TMDB_CSS, tmdbNotice } from './tmdb';
 import type { HomeAssistant, Item, Lib, Person, RawState } from './types';
@@ -104,6 +106,9 @@ export class HomeKeeperMediaCard extends HTMLElement {
     fail: (err) => this._fail(err),
   });
   private readonly _signer = new PosterSigner();
+  /** Each render goes through it, so a press always gets its click. */
+  private readonly _gate = new DrawGate();
+  private _stopPress: (() => void) | null = null;
   private _lang = '';
   private readonly _root: ShadowRoot;
   private readonly _body: HTMLElement;
@@ -160,10 +165,13 @@ export class HomeKeeperMediaCard extends HTMLElement {
   }
 
   connectedCallback(): void {
+    this._stopPress = watchPress(this._root, this._gate);
     this._start();
   }
 
   disconnectedCallback(): void {
+    this._stopPress?.();
+    this._gate.stop();
     this._live.disconnect();
     this._signer.stop();
     this._search.cancel();
@@ -189,12 +197,17 @@ export class HomeKeeperMediaCard extends HTMLElement {
 
   // ── Render ─────────────────────────────────────────────────────────────────
 
+  /** Draw the card, or wait for the end of a press. */
   private _render(): void {
+    this._gate.draw('card', () => this._draw());
+  }
+
+  private _draw(): void {
     const lib = this._lib;
     const idx = this._idx;
     const error = this._error ? `<div class="err" role="alert">${escapeHTML(this._error)}</div>` : '';
     if (!lib || !idx) {
-      this._body.innerHTML = error || `<div class="muted">${tx('common.loading')}</div>`;
+      renderKeepFocus(this._root, this._body, error || `<div class="muted">${tx('common.loading')}</div>`);
       return;
     }
     const pid = this._person();

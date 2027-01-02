@@ -6,7 +6,7 @@
 import type { Fields } from './api';
 import type { DialogState } from './dialog';
 import type { Values } from './dom';
-import type { Item, Lib } from './types';
+import type { Item, Kind, Lib } from './types';
 import { buildPath, changedNames, itemsByTitle, readNumber, splitList } from './utils';
 
 export type Call = <T = Record<string, unknown>>(command: string, fields: Fields) => Promise<T>;
@@ -109,6 +109,12 @@ export function matchTitle(items: Item[], values: Values): TitleMatch {
   return { same, choice, fresh: Boolean(title) && (!same.length || choice === NEW_ITEM) };
 }
 
+/** The kind of the item of the form: of the item with the typed title, or of the new one. */
+export function titleKind(items: Item[], values: Values): Kind {
+  const { same, choice } = matchTitle(items, values);
+  return same.find((item) => item.id === choice)?.kind ?? ((textOf(values, 'kind') || 'movie') as Kind);
+}
+
 /** The id of the item of the form. A new title adds an item, 1 time for each dialog. */
 async function itemForTitle(state: DialogState, lib: Lib, call: Call): Promise<string> {
   const { values, progress } = state;
@@ -159,9 +165,10 @@ async function addBookcase(state: DialogState, roomId: string, call: Call, shelf
 /**
  * Send the commands of a dialog. The result is the path to go to, or '' to stay. An edit
  * sends only the fields that the user changed. So a change of another person in the same
- * time stays, and the lookup keeps the fields that it filled.
+ * time stays, and the lookup keeps the fields that it filled. *now* gives the library, which
+ * can change between 2 commands.
  */
-export async function sendForm(state: DialogState, lib: Lib, call: Call, shelfName: (n: number) => string): Promise<string> {
+export async function sendForm(state: DialogState, now: () => Lib, call: Call, shelfName: (n: number) => string): Promise<string> {
   const { dialog: d, values } = state;
   const text = (name: string): string => textOf(values, name);
   const changed = changedNames(state.initial, values);
@@ -185,17 +192,21 @@ export async function sendForm(state: DialogState, lib: Lib, call: Call, shelfNa
       // With no new choice, the copy stays where another person put it in the same time.
       if (changed.length) await call('move_copy', { copy_id: d.id, shelf_id: text('shelf_id') || null });
       return '';
-    case 'set-shelf':
+    case 'set-shelf': {
+      const shelf_id = chosen(values, 'shelf_id');
       for (const [name, on] of Object.entries(values)) {
-        if (on === true) await call('move_copy', { copy_id: name.slice('copy:'.length), shelf_id: chosen(values, 'shelf_id') });
+        // Another person can delete a copy or give it a shelf while the dialog is open.
+        const copy = now().copies.find((row) => `copy:${row.id}` === name);
+        if (on === true && copy && !copy.shelf_id && copy.format !== 'digital') await call('move_copy', { copy_id: copy.id, shelf_id });
       }
       return '';
+    }
     case 'lend':
       await call('lend_copy', { copy_id: chosen(values, 'copy_id'), ...loan(['party', 'started', 'due', 'note']) });
       return '';
     case 'borrow': {
       const person = chosen(values, 'person_id');
-      const itemId = await itemForTitle(state, lib, call);
+      const itemId = await itemForTitle(state, now(), call);
       await call('borrow_item', { item_id: itemId, person_id: person, ...loan(['party', 'started', 'due', 'note', 'format']) });
       return '';
     }
@@ -204,7 +215,7 @@ export async function sendForm(state: DialogState, lib: Lib, call: Call, shelfNa
       return '';
     case 'wish': {
       const person = chosen(values, 'person_id');
-      const itemId = d.id ?? (await itemForTitle(state, lib, call));
+      const itemId = d.id ?? (await itemForTitle(state, now(), call));
       await call('add_to_wishlist', { item_id: itemId, person_id: person, buy: values.buy });
       return '';
     }

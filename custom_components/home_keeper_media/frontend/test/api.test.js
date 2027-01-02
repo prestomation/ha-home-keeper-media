@@ -84,6 +84,9 @@ describe('errorText', () => {
     expect(await make({ loadBackendTranslation: async () => () => '' }).api.errorText(err)).toBe('No room');
     expect(await make({ loadBackendTranslation: async () => Promise.reject(new Error('x')) }).api.errorText(err)).toBe('No room');
     const { api: a } = make();
+    // `hass.callApi` gives these for an import over REST.
+    const rest = (body) => a.errorText({ error: 'Response error: 400', status_code: 400, body });
+    expect([await rest({ message: 'Too old' }), await rest('400: Bad Request'), await rest(null), await rest({})]).toEqual(['Too old', 'Response error: 400', 'Response error: 400', 'Response error: 400']);
     expect([await a.errorText(new Error('boom')), await a.errorText('plain'), await a.errorText(null)]).toEqual(['boom', 'plain', 'null']);
   });
 });

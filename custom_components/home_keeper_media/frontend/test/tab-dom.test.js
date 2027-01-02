@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import '../src/tab-index.ts';
-import { posterUrls } from '../src/markup.ts';
+import { posterUrls } from '../src/poster-signer.ts';
 import { fakeHass, flush } from './fake-hass.js';
 import { ALEX, JO, SAM, state, userState, NOTICE } from './fixture.js';
 
@@ -259,6 +259,69 @@ describe('an item', () => {
     expect(fake.calls('set_status')).toEqual([{ ...row, status: 'dropped' }, { ...row, status: null }, { ...row, rating: null }, { ...row, rating: 2 }, { ...row, finished: null }, { ...row, times: 3 }]);
   });
 
+  it('saves a typed date when the user stops, leaves the field or leaves the page', async () => {
+    const fake = await open('/items/i-orbit');
+    vi.useFakeTimers({ now: new Date(2026, 4, 6, 12), toFake: ['Date', 'setTimeout', 'clearTimeout'] });
+    const field = k('s-started');
+    // Chrome sends a change for each digit.
+    const typeDate = (...values) => values.forEach((value) => {
+      field.value = value;
+      field.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    const sent = () => fake.calls('set_status').map(({ started }) => started);
+    field.focus();
+    typeDate('0002-03-04', '0020-03-04', '0202-03-04', '2024-03-04');
+    expect(sent()).toEqual([]);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(sent()).toEqual(['2024-03-04']);
+    typeDate('2024-03-05');
+    k('q')?.focus();
+    k('ss-done').focus();
+    expect(sent().at(-1)).toBe('2024-03-05');
+    // An unlikely year goes nowhere, and the browser says why.
+    field.focus();
+    const says = vi.spyOn(field, 'reportValidity');
+    typeDate('0002-03-04');
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(says).not.toHaveBeenCalled();
+    field.blur();
+    expect([says.mock.calls.length, sent().length]).toEqual([1, 2]);
+    field.focus();
+    typeDate('2024-03-06');
+    tab.remove();
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(sent()).toEqual(['2024-03-04', '2024-03-05', '2024-03-06']);
+  });
+
+  it('draws nothing while the user holds a button, and then the newest state', async () => {
+    const fake = await open('/items/i-harbor');
+    const button = k('ss-dropped');
+    button.dispatchEvent(Object.assign(new Event('pointerdown', { bubbles: true, composed: true }), { button: 0 }));
+    fake.state.items[0].title = 'New title';
+    fake.push();
+    await flush();
+    expect([k('ss-dropped') === button, text('h1')]).toEqual([true, 'The Glass Harbor']);
+    window.dispatchEvent(new Event('pointerup'));
+    button.click();
+    await flush();
+    expect(text('h1')).toBe('New title');
+    expect(fake.calls('set_status')).toEqual([{ item_id: 'i-harbor', person_id: ALEX, status: 'dropped' }]);
+  });
+
+  it('keeps a checkbox of a dialog that the user presses during a render', async () => {
+    const replies = {};
+    await open('/shelves', { replies });
+    await click('set-shelf');
+    const box = $('#dlg [type="checkbox"]');
+    box.dispatchEvent(Object.assign(new Event('pointerdown', { bubbles: true, composed: true }), { button: 0 }));
+    tab._flow.step((now) => ({ ...now, error: 'Late' }));
+    expect($('#dlg .hkm-error')).toBeNull();
+    window.dispatchEvent(new Event('pointerup'));
+    box.click();
+    await flush();
+    expect([text('#dlg .hkm-error'), $('#dlg [type="checkbox"]').checked]).toEqual(['Late', false]);
+  });
+
   it('lets an admin select the person', async () => {
     const fake = await open('/items/i-harbor');
     await change(k('sp'), SAM);
@@ -274,17 +337,13 @@ describe('an item', () => {
       const old = k('s-times');
       old.focus();
       old.value = value;
-      const html = Object.getOwnPropertyDescriptor(Element.prototype, 'innerHTML');
       const main = $('#main');
-      Object.defineProperty(main, 'innerHTML', {
-        configurable: true,
-        set(next) {
-          old.dispatchEvent(new Event('change', { bubbles: true }));
-          html.set.call(main, next);
-        },
-      });
+      main.replaceChildren = (...nodes) => {
+        old.dispatchEvent(new Event('change', { bubbles: true }));
+        Element.prototype.replaceChildren.apply(main, nodes);
+      };
       move();
-      delete main.innerHTML;
+      delete main.replaceChildren;
       expect(k('s-times').value).not.toBe(value);
     };
     leave('77', () => { tab.route = { path: '/items/i-orbit' }; });
@@ -696,6 +755,23 @@ describe('loans', () => {
     await submit();
     expect(fake.calls('add_item')).toEqual([{ title: 'Marbles', kind: 'other', other: { label: 'Toy' } }]);
     expect(fake.calls('borrow_item').at(-1)).toEqual({ item_id: 'i-new', person_id: ALEX, party: 'Kim', started: '2026-05-06', due: null, note: '', format: null });
+  });
+
+  it('offers the formats of the kind of the borrowed item', async () => {
+    await open('/loans');
+    await click('borrow');
+    const movie = ['', 'dvd', 'bluray', '4k_bluray', 'digital', 'other'];
+    expect(options('format')).toEqual(movie);
+    type('title', 'Harvest Lanterns');
+    expect(options('format')).toEqual(['', 'other', 'digital']);
+    await change($('#dlg [name="item_id"]'), 'new');
+    expect(options('format')).toEqual(movie);
+    type('title', 'Harvest');
+    expect(options('format')).toEqual(movie);
+    await change($('#dlg [name="kind"]'), 'other');
+    expect(options('format')).toEqual(['', 'other', 'digital']);
+    type('title', 'Paper Comet');
+    expect(options('format')).toEqual(movie);
   });
 
   it('borrows an item that is in the list', async () => {

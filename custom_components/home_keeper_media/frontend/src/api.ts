@@ -11,8 +11,14 @@ export const DOMAIN = 'home_keeper_media';
 /** The view that takes a poster of the user: POST with the picture as the body. */
 export const POSTER_URL = `/api/${DOMAIN}/posters`;
 
-/** The largest file that the tab reads for an import. */
-export const MAX_IMPORT_BYTES = 50 * 1024 * 1024;
+/**
+ * The largest request for an import. Home Assistant refuses a request of more than 16 MB
+ * (`MAX_CLIENT_SIZE` in its component `http`).
+ */
+export const MAX_IMPORT_BYTES = 15 * 1024 * 1024;
+
+/** The tab does not read a larger file. The spaces in a file do not go out. */
+export const MAX_FILE_BYTES = 2 * MAX_IMPORT_BYTES;
 
 /**
  * Home Assistant closes a websocket that gets a message of 4 MB or more. A larger document
@@ -31,6 +37,11 @@ export function utf8Bytes(text: string): number {
 export function compact(fields: Fields): Fields {
   return Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== undefined));
 }
+
+const importFields = (document: unknown, dryRun: boolean): Fields => ({ document, dry_run: dryRun });
+
+/** True if Home Assistant takes *document*. `false` is the longer value of `dry_run`. */
+export const canImport = (document: unknown): boolean => utf8Bytes(JSON.stringify(importFields(document, false))) <= MAX_IMPORT_BYTES;
 
 export class MediaApi {
   constructor(private hass: HomeAssistant) {}
@@ -71,7 +82,7 @@ export class MediaApi {
   }
 
   async importData(document: unknown, dryRun: boolean): Promise<ImportReply> {
-    const fields = { document, dry_run: dryRun };
+    const fields = importFields(document, dryRun);
     if (utf8Bytes(JSON.stringify(document)) <= MAX_WS_IMPORT_BYTES || !this.hass.callApi) {
       return this.call<ImportReply>('import_data', fields);
     }
@@ -119,6 +130,8 @@ export class MediaApi {
     if (typeof err === 'number') return t('common.offline');
     const e = (err ?? {}) as {
       message?: unknown;
+      error?: unknown;
+      body?: { message?: unknown } | string | null;
       translation_key?: string;
       translation_domain?: string;
       translation_placeholders?: Record<string, string>;
@@ -133,6 +146,8 @@ export class MediaApi {
         // The English text is the fallback.
       }
     }
-    return typeof err === 'object' && err && 'message' in err ? String(e.message) : String(err);
+    // An error over REST has the text in `body`, or only its status in `error`.
+    const text = (typeof e.body === 'object' && e.body?.message) || (e.message ?? e.error);
+    return String(text ?? err);
   }
 }

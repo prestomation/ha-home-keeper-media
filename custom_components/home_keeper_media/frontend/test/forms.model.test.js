@@ -1,7 +1,7 @@
 import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import * as d from '../src/dialog.ts';
-import { copyFields, FieldError, itemFields, loanFields, matchTitle, NEW_ITEM, sendForm } from '../src/forms.ts';
+import { copyFields, FieldError, itemFields, loanFields, matchTitle, NEW_ITEM, sendForm, titleKind } from '../src/forms.ts';
 import { normalizeState } from '../src/utils.ts';
 import { ALEX, state } from './fixture.js';
 
@@ -16,7 +16,7 @@ async function sent(dialog, initial, values) {
     calls.push([command, fields]);
     return { item: { id: 'new' }, room: { id: 'new' }, bookcase: { id: 'new' } };
   };
-  return [await sendForm(form(dialog, initial, values), lib, call, shelfName), calls];
+  return [await sendForm(form(dialog, initial, values), () => lib, call, shelfName), calls];
 }
 
 describe('a form with an error', () => {
@@ -44,7 +44,7 @@ describe('a form with an error', () => {
         const send = async (values, max) => {
           left = max;
           try {
-            await sendForm({ ...first, values: { note: '', ...values, shelves: String(values.shelves) } }, lib, call, shelfName);
+            await sendForm({ ...first, values: { note: '', ...values, shelves: String(values.shelves) } }, () => lib, call, shelfName);
           } catch { /* The user tries again. */ }
         };
         for (const { failAt, ...values } of tries) await send(values, failAt);
@@ -74,7 +74,7 @@ describe('a form with an error', () => {
             linked = fields.item_id;
             return {};
           };
-          const run = sendForm({ ...base, values: { title: name, item_id: name === 'The Glass Harbor' ? 'i-harbor' : '', kind: 'movie', person_id: ALEX } }, lib, call, shelfName);
+          const run = sendForm({ ...base, values: { title: name, item_id: name === 'The Glass Harbor' ? 'i-harbor' : '', kind: 'movie', person_id: ALEX } }, () => lib, call, shelfName);
           await run.catch(() => undefined);
           if (!fails) expect(linked === 'i-harbor' ? 'The Glass Harbor' : items.get(linked)).toBe(name);
         }
@@ -114,9 +114,9 @@ describe('the commands of a form', () => {
     const picked = { ref: { source: 'tmdb', id: '5' } };
     const calls = [];
     const call = async (...args) => { calls.push(args); return { item: { id: 'x' } }; };
-    await sendForm({ ...form(d1, {}, { kind: 'movie', own: false }), picked }, lib, call, shelfName);
-    await sendForm({ ...form({ kind: 'link', id: 'i-wish' }, {}), picked }, lib, call, shelfName);
-    await sendForm(form({ kind: 'link', id: 'i-wish' }, {}), lib, call, shelfName);
+    await sendForm({ ...form(d1, {}, { kind: 'movie', own: false }), picked }, () => lib, call, shelfName);
+    await sendForm({ ...form({ kind: 'link', id: 'i-wish' }, {}), picked }, () => lib, call, shelfName);
+    await sendForm(form({ kind: 'link', id: 'i-wish' }, {}), () => lib, call, shelfName);
     expect(calls).toEqual([['add_item', { kind: 'movie', ref: picked.ref }], ['refresh_item', { item_id: 'i-wish', ref: picked.ref }]]);
   });
 
@@ -135,7 +135,33 @@ describe('the commands of a form', () => {
     expect((await sent({ kind: 'move', id: 'c' }, { shelf_id: '' }, { shelf_id: 's' }))[1]).toEqual([['move_copy', { copy_id: 'c', shelf_id: 's' }]]);
     expect((await sent({ kind: 'move', id: 'c' }, { shelf_id: 's' }))[1]).toEqual([]);
     expect((await sent({ kind: 'move', id: 'c' }, { shelf_id: 's' }, { shelf_id: '' }))[1]).toEqual([['move_copy', { copy_id: 'c', shelf_id: null }]]);
-    expect((await sent({ kind: 'set-shelf' }, { shelf_id: 's', 'copy:a': true, 'copy:b': false, 'copy:c': true }))[1]).toEqual([['move_copy', { copy_id: 'a', shelf_id: 's' }], ['move_copy', { copy_id: 'c', shelf_id: 's' }]]);
+  });
+
+  it('gives a shelf only to the copies that still have none', async () => {
+    const copy = (id, more = {}) => ({ ...lib.copies[0], id, shelf_id: null, format: 'dvd', ...more });
+    const values = { shelf_id: 's', 'copy:a': true, 'copy:b': false, 'copy:c': true, 'copy:d': true, 'copy:gone': true, 'copy:e': true };
+    // While the first command runs, another person gives the copy `d` a shelf and deletes `e`.
+    let now = { ...lib, copies: [copy('a'), copy('b'), copy('c', { shelf_id: 's2' }), copy('d'), copy('e'), copy('f')] };
+    const calls = [];
+    const call = async (command, fields) => {
+      calls.push([command, fields]);
+      now = { ...lib, copies: [copy('a', { shelf_id: 's' }), copy('b'), copy('d', { shelf_id: 's2' })] };
+      return {};
+    };
+    const run = (more = {}) => sendForm(form({ kind: 'set-shelf' }, { ...values, ...more }), () => now, call, shelfName);
+    await expect(run({ shelf_id: '' })).rejects.toThrow(FieldError);
+    expect(await run()).toBe('');
+    expect(calls).toEqual([['move_copy', { copy_id: 'a', shelf_id: 's' }]]);
+    now = { ...lib, copies: [copy('c', { format: 'digital' }), copy('d')] };
+    await run();
+    expect(calls.slice(1)).toEqual([['move_copy', { copy_id: 'd', shelf_id: 's' }]]);
+  });
+
+  it('knows the kind of the item with the typed title', () => {
+    const items = [{ ...lib.items[0], id: 'o', title: 'Vinyl', kind: 'other' }, { ...lib.items[0], id: 'm', title: 'Film', kind: 'movie' }];
+    const kind = (values) => titleKind(items, values);
+    expect([kind({}), kind({ title: 'New', kind: 'other' }), kind({ title: 'vinyl', kind: 'movie' }), kind({ title: 'Film', kind: 'other' })]).toEqual(['movie', 'other', 'other', 'movie']);
+    expect(kind({ title: 'Vinyl', item_id: NEW_ITEM, kind: 'movie' })).toBe('movie');
   });
 
   it('lends, borrows and edits a loan', async () => {
@@ -198,7 +224,7 @@ describe('a field that the user must correct', () => {
       calls.push(args);
       return { item: { id: 'x' }, bookcase: { id: 'x' } };
     };
-    const error = await sendForm(form(dialog, initial, values), lib, call, shelfName).then(() => null, (err) => err);
+    const error = await sendForm(form(dialog, initial, values), () => lib, call, shelfName).then(() => null, (err) => err);
     if (error) {
       expect(error).toBeInstanceOf(FieldError);
       expect(calls).toEqual([]);
@@ -229,7 +255,7 @@ describe('a field that the user must correct', () => {
       fc.asyncProperty(text, async (price) => {
         const calls = [];
         const edit = form({ kind: 'copy', itemId: 'i', id: 'c' }, { price: 'old' }, { price });
-        const error = await sendForm(edit, lib, async (...args) => calls.push(args), shelfName).then(() => null, (err) => err);
+        const error = await sendForm(edit, () => lib, async (...args) => calls.push(args), shelfName).then(() => null, (err) => err);
         if (!price.trim()) expect(calls).toEqual([['update_copy', { copy_id: 'c', price: null }]]);
         else if (error) expect([error.field, calls]).toEqual(['price', []]);
         else expect(Number.isFinite(calls[0][1].price)).toBe(true);
@@ -276,7 +302,7 @@ describe('a title that is there', () => {
       const call = async (command, fields) => { calls.push([command, fields.item_id ?? fields.title]); return { item: { id: 'n' } }; };
       const values = { title: 'Winter Signal', item_id, kind: 'movie', person_id: ALEX };
       const state1 = form({ kind: 'wish', id: null }, {}, values);
-      await sendForm(state1, from, call, shelfName).catch((err) => calls.push([err.field, err.key]));
+      await sendForm(state1, () => from, call, shelfName).catch((err) => calls.push([err.field, err.key]));
       return calls;
     };
     expect(await send('')).toEqual([['item_id', 'common.choose']]);
@@ -298,9 +324,9 @@ describe('a title that is there', () => {
       return {};
     };
     const state1 = form({ kind: 'wish', id: null }, {}, { title: 'Dusk', kind: 'movie', person_id: ALEX });
-    await expect(sendForm(state1, lib, call, shelfName)).rejects.toThrow('no');
+    await expect(sendForm(state1, () => lib, call, shelfName)).rejects.toThrow('no');
     fails = false;
-    await sendForm(state1, now, call, shelfName);
+    await sendForm(state1, () => now, call, shelfName);
     expect(calls.map(([command]) => command)).toEqual(['add_item', 'add_to_wishlist', 'add_to_wishlist']);
     expect(calls[2][1]).toBe('n');
   });

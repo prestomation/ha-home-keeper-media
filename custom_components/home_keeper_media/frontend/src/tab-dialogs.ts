@@ -5,9 +5,9 @@
 
 import { resultKey, type DialogState } from './dialog';
 import type { Values } from './dom';
-import { matchTitle, NEW_ITEM } from './forms';
+import { matchTitle, NEW_ITEM, titleKind } from './forms';
 import { t } from './i18n';
-import { button, byline, formatLabel, ICONS, kindLabel, numberInput, options, peopleChoices, shelfChoices, tx, type Option } from './markup';
+import { button, byline, dateInput, formatLabel, ICONS, kindLabel, numberInput, options, peopleChoices, shelfChoices, tx, type Option } from './markup';
 import { lookupHint } from './tab-lists';
 import type { ViewCtx } from './tab-types';
 import { tmdbNotice } from './tmdb';
@@ -71,7 +71,6 @@ class Form {
 
 /** The longest text of a field, from the backend. */
 const max = (ctx: ViewCtx, type: keyof TextLimits): string => `maxlength="${ctx.lib.limits[type]}"`;
-const DATE = 'type="date"';
 
 const shelfOptions = (ctx: ViewCtx): Option[] => [['', t('common.no_shelf')], ...shelfChoices(ctx.lib)];
 
@@ -204,7 +203,7 @@ function copyForm(ctx: ViewCtx, f: Form, item: Item, copy: Copy | undefined): st
       ${digital ? '' : f.record('shelf_id', t('field.shelf'), shelfOptions(ctx), copy?.shelf_id, '')}
       ${f.text('edition', t('field.edition'), copy?.edition, max(ctx, 'short'))}
       ${f.select('condition', t('field.condition'), conditions, copy?.condition, 'small')}
-      ${f.text('acquired', t('field.acquired'), copy?.acquired, DATE, 'small')}
+      ${f.text('acquired', t('field.acquired'), copy?.acquired, dateInput(ctx.lib), 'small')}
       ${f.text('acquired_from', t('field.acquired_from'), copy?.acquired_from, max(ctx, 'short'))}
       ${f.text('price', t('field.price'), copy?.price, 'inputmode="decimal"', 'small')}
       ${f.text('value', t('field.value'), copy?.value, 'inputmode="decimal"', 'small')}
@@ -212,12 +211,18 @@ function copyForm(ctx: ViewCtx, f: Form, item: Item, copy: Copy | undefined): st
     ${f.area('note', t('field.note'), copy?.note, ctx.lib.limits.note)}`;
 }
 
+/** The format of a borrowed item. The list follows the kind of the item with the typed title. */
+export function borrowFormat(ctx: ViewCtx, values: Values): string {
+  const formats: Option[] = [['', t('common.none')], ...formatOptions(ctx, titleKind(ctx.lib.items, values), null)];
+  return new Form(values).select('format', t('field.format'), formats, '', 'small');
+}
+
 /** The fields that each loan has. */
 function loanInputs(ctx: ViewCtx, f: Form, party: string, loan: { party?: string; started: string; due: string | null; note: string }): string {
   return `<div class="hkm-fields">
       ${f.text('party', t(party), loan.party, `${max(ctx, 'short')} required`)}
-      ${f.text('started', t('loan.started'), loan.started, DATE, 'small')}
-      ${f.text('due', t('loan.due'), loan.due, DATE, 'small')}
+      ${f.text('started', t('loan.started'), loan.started, dateInput(ctx.lib), 'small')}
+      ${f.text('due', t('loan.due'), loan.due, dateInput(ctx.lib), 'small')}
     </div>
     <p class="hkm-muted small">${tx('loan.task_hint')}</p>
     ${f.area('note', t('field.note'), loan.note, ctx.lib.limits.note)}`;
@@ -303,17 +308,16 @@ function body(ctx: ViewCtx, state: DialogState, areas: Option[]): Body | null {
       };
     }
     case 'borrow': {
-      const formats: Option[] = [['', t('common.none')], ...formatOptions(ctx, f.value('kind', 'movie') as Kind, null)];
       return {
         title: t('action.add_borrowed'),
         submit: add,
-        html: `${titleFields(ctx, f, state)}<div class="hkm-fields">${person()}${f.select('format', t('field.format'), formats, '', 'small')}</div>${loanInputs(ctx, f, 'loan.lender', blankLoan)}`,
+        html: `${titleFields(ctx, f, state)}<div class="hkm-fields">${person()}<div class="hkm-of" data-k="d-format">${borrowFormat(ctx, state.values)}</div></div>${loanInputs(ctx, f, 'loan.lender', blankLoan)}`,
       };
     }
     case 'loan': {
       const loan = idx.loan.get(d.id);
       if (!loan) return null;
-      const returned = loan.returned ? f.text('returned', t('loan.returned'), loan.returned, DATE, 'small') : '';
+      const returned = loan.returned ? f.text('returned', t('loan.returned'), loan.returned, dateInput(ctx.lib), 'small') : '';
       return {
         title: t('dialog.edit_loan'),
         submit: save,
@@ -362,7 +366,7 @@ export function renderDialog(ctx: ViewCtx, state: DialogState, areas: Option[]):
   if (!content) return '';
   const { title, html, submit, off } = content;
   return `<div class="hkm-scrim" data-act="dialog-scrim">
-    <form class="hkm-dialog" data-form="dialog" data-scroll role="dialog" aria-modal="true" aria-labelledby="hkm-dlg-title">
+    <form class="hkm-dialog" data-form="dialog" data-dialog="${state.id}" data-scroll role="dialog" aria-modal="true" aria-labelledby="hkm-dlg-title">
       <div class="hkm-dlg-head"><h2 id="hkm-dlg-title">${escapeHTML(title)}</h2><button type="button" class="hkm-iconbtn" data-act="dialog-leave" data-k="d-x" aria-label="${tx('action.close')}">${ICONS.close}</button></div>
       <div class="hkm-dlg-body">${html}</div>
       ${state.error ? `<div class="hkm-error" role="alert" data-k="d-error">${escapeHTML(state.error)}</div>` : ''}

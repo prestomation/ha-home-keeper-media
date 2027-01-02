@@ -1,8 +1,8 @@
 // The markup that the views and the card share. Each function gives an HTML string, and
 // escapes each text of a user.
 
-import type { MediaApi } from './api';
 import { formatDate, t, tn } from './i18n';
+import { posterUrls } from './poster-signer';
 import type { Format, Item, Lib, Loan, Person, Ranges, Shelf, Status } from './types';
 import {
   buildPath,
@@ -10,8 +10,6 @@ import {
   escapeHTML,
   initials,
   posterColors,
-  PosterUrls,
-  SIGN_SECONDS,
   type TabRoute,
 } from './utils';
 
@@ -62,12 +60,9 @@ export function booksLink(shelf: Shelf | undefined): string {
 
 // ── Posters ──────────────────────────────────────────────────────────────────
 
-/** The signed addresses. The tab shares them, and each card on a page too. */
-export const posterUrls = new PosterUrls();
-
 /**
  * The poster of an item: the picture, or a colored block with the title. A poster with no
- * signed address shows the block, and `wirePosters` signs it.
+ * signed address shows the block, and `PosterSigner` signs it.
  */
 export function poster(item: Item, size: 'tile' | 'thumb' | 'large' = 'tile'): string {
   const { bg, ink } = posterColors(item.id);
@@ -78,33 +73,6 @@ export function poster(item: Item, size: 'tile' | 'thumb' | 'large' = 'tile'): s
     : `<span class="hkm-cover-title">${escapeHTML(item.title)}</span>${by}`;
   const path = item.poster ? ` data-poster="${escapeHTML(item.poster)}"` : '';
   return `<span class="hkm-cover hkm-cover-${size}${src ? ' has-img' : ''}" style="--c:${bg};--ink:${ink}"${path} aria-hidden="true">${inner}</span>`;
-}
-
-/** Signs the posters that an element shows, and signs them again before the addresses end. */
-export class PosterSigner {
-  private _timer: ReturnType<typeof setTimeout> | undefined;
-  /** The number of the last render. An older one does no more work. */
-  private _run = 0;
-
-  /** After each render of *root*. *draw* renders it again with the new addresses. */
-  wire(root: ParentNode, api: MediaApi, draw: () => void): void {
-    this.stop();
-    const run = this._run;
-    const paths = [...root.querySelectorAll<HTMLElement>('[data-poster]')].map((el) => el.dataset.poster!);
-    void posterUrls.ensure(paths, (path) => api.signPath(path, SIGN_SECONDS), Date.now()).then((signed) => {
-      if (run !== this._run) return;
-      if (signed) return draw();
-      const wait = posterUrls.wait(paths, Date.now());
-      // A page can stay open for days with no other render, such as on a tablet on a wall.
-      if (wait !== null) this._timer = setTimeout(() => this.wire(root, api, draw), wait);
-    });
-  }
-
-  /** The element left the page. */
-  stop(): void {
-    this._run += 1;
-    clearTimeout(this._timer);
-  }
 }
 
 // ── Items ────────────────────────────────────────────────────────────────────
@@ -163,6 +131,9 @@ export function button(label: string, act: string, weight: Weight, key: string, 
 /** The attributes of an input for a number, with the range from the backend. */
 export const numberInput = (lib: Lib, name: keyof Ranges): string =>
   `type="number" min="${lib.limits[name].min}" max="${lib.limits[name].max}" inputmode="numeric"`;
+
+/** The attributes of an input for a date. A year such as 0002 comes from half a text. */
+export const dateInput = (lib: Lib): string => `type="date" min="${lib.limits.year.min}-01-01" max="${lib.limits.year.max}-12-31"`;
 
 /** The attribute with the id of a record. */
 export const dataId = (id: string): string => `data-id="${escapeHTML(id)}"`;

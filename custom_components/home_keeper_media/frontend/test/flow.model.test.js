@@ -1,6 +1,6 @@
 import * as fc from 'fast-check';
 import { describe, expect, it, vi } from 'vitest';
-import { MAX_IMPORT_BYTES } from '../src/api.ts';
+import { MAX_FILE_BYTES, MAX_IMPORT_BYTES } from '../src/api.ts';
 import { Flow, markOf, readMark } from '../src/flow.ts';
 import { buildIndex, normalizeState } from '../src/utils.ts';
 import { limit, runs } from './fast-check-setup.js';
@@ -17,10 +17,15 @@ const settle = async () => {
   for (let i = 0; i < 25; i += 1) await null;
 };
 
+/** The stored notes of each item. An item has no private notes. */
+const NOTES = { shared: 'old', private: '' };
+/** The status of Sam for the item `b`. */
+const ROW = { status: 'done', rating: 3 };
+
 /** The library with only the items of *ids*. */
 function library(ids) {
   const raw = state();
-  raw.items = ids.map((id) => ({ ...raw.items[0], id, title: id, copies: [], statuses: {} }));
+  raw.items = ids.map((id) => ({ ...raw.items[0], id, title: id, notes: NOTES.shared, copies: [], statuses: id === 'b' ? { [SAM]: ROW } : {} }));
   raw.loans = [];
   const lib = normalizeState(raw);
   return [lib, buildIndex(lib)];
@@ -28,7 +33,7 @@ function library(ids) {
 
 /** A flow, its port, the open calls, and a log of what the user notices. */
 function setup() {
-  const r = { calls: [], log: [], form: null, draws: 0 };
+  const r = { calls: [], log: [], form: null, notes: null, draws: 0 };
   const wait = (command, fields) =>
     new Promise((resolve, reject) => {
       r.calls.push({ command, fields, resolve, reject });
@@ -42,11 +47,18 @@ function setup() {
     go: (path, replace) => {
       r.log.push(`go ${path} ${replace}`);
       r.flow.enter(path);
+      r.port.drawPage();
     },
     toast: (text) => r.log.push(`toast ${text}`),
     values: () => r.form && { ...r.form },
+    notes: () => r.notes?.text ?? null,
+    // The editor keeps its text in a render for the same item and the same notes.
     drawPage: () => {
       r.draws += 1;
+      const { ui, page, idx } = r.flow;
+      const key = `${page.route.id}/${ui.notesTab}`;
+      if (!ui.editor || !idx.item.has(page.route.id ?? '')) r.notes = null;
+      else if (r.notes?.key !== key) r.notes = { key, text: NOTES[ui.notesTab] };
     },
     drawDialog: () => {
       r.form = r.flow.dialog ? { ...DEFAULTS, kind: 'movie', query: '', query_year: '', ...r.flow.dialog.values } : null;
@@ -61,7 +73,7 @@ function setup() {
 
 const NO_IMPORT = { busy: false, done: false, ready: false, error: '', run: 0 };
 const model = () => ({
-  path: '/items', items: ['a', 'b'], dialog: null, ids: 0, log: [], waiting: [], last: null, field: null, file: { ...NO_IMPORT },
+  path: '/items', items: ['a', 'b'], dialog: null, ids: 0, log: [], waiting: [], last: null, field: null, file: { ...NO_IMPORT }, tab: 'shared', editor: null,
 });
 
 /** Each step ends here: the flow must be as the model. */
@@ -79,6 +91,8 @@ async function check(m, r, { draws = false } = {}) {
   expect(shown).toEqual(m.dialog && wanted);
   const at = page.route.view === 'item' ? `/items/${page.route.id}` : `/${page.route.view}`;
   expect(at).toBe(m.path);
+  // The editor on the page has the text that the user typed in it.
+  expect([page.ui.notesTab, page.ui.editor > 0, r.notes?.text ?? null]).toEqual([m.tab, m.editor !== null, m.editor?.text ?? null]);
   const { busy, done, reply, error } = page.ui.import;
   const { run: _run, ...file } = m.file;
   expect({ busy, done, ready: reply !== null, error: error && 'bad' }).toEqual({ ...file, error: file.error && 'bad' });
@@ -92,6 +106,7 @@ const move = (m, path) => {
   if (path === m.path) return;
   m.path = path;
   m.file = { ...NO_IMPORT };
+  m.editor = null;
   if (m.dialog) close(m);
 };
 const step = (name, can, run) => ({
@@ -109,8 +124,8 @@ const send = (m, command, fields, more = {}) => {
 
 const FILES = {
   good: { name: 'a.json', size: 9, text: async () => '{"format":1}' },
-  limit: { name: 'a.json', size: MAX_IMPORT_BYTES, text: async () => '{"format":1}' },
-  big: { name: 'a.json', size: MAX_IMPORT_BYTES + 1, text: async () => '{"format":1}' },
+  limit: { name: 'a.json', size: MAX_FILE_BYTES, text: async () => '{"format":1}' },
+  big: { name: 'a.json', size: MAX_FILE_BYTES + 1, text: async () => '{"format":1}' },
   text: { name: 'a.json', size: 9, text: async () => 'nope' },
   list: { name: 'a.json', size: 9, text: async () => '[1]' },
   nothing: { name: 'a.json', size: 9, text: async () => 'null' },
@@ -131,6 +146,14 @@ const REPLIES = {
       }
     }
     return { draws: !ok };
+  },
+  notes(m, call, ok) {
+    const { draws } = REPLIES.page(m, call, ok);
+    // A reply closes only its own editor, and only if the user typed nothing more.
+    if (!ok || m.editor !== call.editor) return { draws };
+    if ([null, call.text].includes(m.editor.text)) m.editor = null;
+    else m.editor.before = call.text;
+    return {};
   },
   save(m, call, ok) {
     const mine = m.dialog?.id === call.dialog;
@@ -270,6 +293,7 @@ const COMMANDS = [
       const moved = path !== m.path;
       move(m, path);
       expect(r.flow.enter(path)).toBe(moved);
+      r.port.drawPage();
     }),
   ),
   fc.subarray(['a', 'b', 'n']).map((items) =>
@@ -279,6 +303,8 @@ const COMMANDS = [
         close(m);
         m.log.push(`toast ${GONE}`);
       }
+      // An item that comes back has its stored notes in the editor.
+      if (m.editor) m.editor.text = items.includes(m.editor.item) ? (m.editor.text ?? NOTES[m.tab]) : null;
       r.flow.show(...library(items));
       return { draws: true };
     }),
@@ -293,13 +319,70 @@ const COMMANDS = [
       return REPLIES[call.type](m, call, ok);
     }),
   ),
+  fc.constantFrom(['status', 'done'], ['status', 'want'], ['rating', 3], ['rating', 4]).map(([name, value]) =>
+    step(`toggle ${name} ${value}`, (m) => m.field !== null, (m, r) => {
+      const { item, person } = m.field;
+      const now = item === 'b' && person === SAM ? ROW[name] : null;
+      if (m.items.includes(item)) send(m, 'set_status', { item_id: item, person_id: person, [name]: now === value ? null : value });
+      void r.flow.toggleStatus(r.field, name, value);
+    }),
+  ),
+  // The button is on the page of an item that is there and has no open editor.
+  fc.constant(step('edit notes', (m) => m.editor === null && m.items.some((id) => m.path === `/items/${id}`), (m, r) => {
+    m.editor = { item: m.path.slice('/items/'.length), text: NOTES[m.tab], before: NOTES[m.tab] };
+    r.flow.editNotes();
+  })),
+  fc.constant(step('cancel notes', (m) => m.editor !== null, (m, r) => {
+    m.editor = null;
+    r.flow.closeNotes();
+  })),
+  fc.constantFrom('old', 'n', 'o').map((text) =>
+    step(`type notes ${text}`, (m) => m.editor !== null && m.editor.text !== null, (m, r) => {
+      m.editor.text = text;
+      r.notes.text = text;
+    }),
+  ),
+  fc.constantFrom('shared', 'private').map((tab) =>
+    step(`notes ${tab}`, () => true, (m, r) => {
+      m.tab = tab;
+      m.editor = null;
+      r.flow.showNotes(tab);
+    }),
+  ),
+  fc.constant(step('save notes', (m) => m.editor !== null && m.editor.text !== null, (m, r) => {
+    const { editor, tab } = m;
+    const { item, text } = editor;
+    if (text === editor.before) m.editor = null;
+    else if (tab === 'shared') send(m, 'update_item', { item_id: item, notes: text }, { type: 'notes', editor, text });
+    else send(m, 'set_status', { item_id: item, person_id: ALEX, private_notes: text, status: null }, { type: 'notes', editor, text });
+    void r.flow.saveNotes(item, r.notes.text);
+  })),
 ];
 
 // The steps that need an earlier one come more often.
-const [OPEN, TYPE, CLOSE, SAVE, SEARCH, DELETE, DRAW, STATUS, REFRESH, FILE, IMPORT, GO, EVENT, REPLY] = COMMANDS;
-const OFTEN = [OPEN, OPEN, TYPE, TYPE, TYPE, CLOSE, SAVE, SAVE, SEARCH, DELETE, DELETE, DRAW, STATUS, STATUS, REFRESH, FILE, FILE, FILE, IMPORT, IMPORT, IMPORT, GO, EVENT, REPLY, REPLY, REPLY, REPLY, REPLY];
+const [OPEN, TYPE, CLOSE, SAVE, SEARCH, DELETE, DRAW, STATUS, REFRESH, FILE, IMPORT, GO, EVENT, REPLY, TOGGLE, EDIT, CANCEL, NOTE, TAB, KEEP] = COMMANDS;
+const OFTEN = [OPEN, OPEN, TYPE, TYPE, TYPE, CLOSE, SAVE, SAVE, SEARCH, DELETE, DELETE, DRAW, STATUS, STATUS, TOGGLE, EDIT, NOTE, KEEP, REFRESH, FILE, FILE, FILE, IMPORT, IMPORT, IMPORT, GO, EVENT, REPLY, REPLY, REPLY, REPLY, REPLY];
+
+// The notes need an open item first. Few other steps come between, so a late reply is frequent.
+const ITEM = fc.constantFrom('/items/a', '/items/b').map((path) =>
+  step(`item ${path}`, () => true, (m, r) => {
+    move(m, path);
+    r.flow.enter(path);
+    r.port.drawPage();
+  }),
+);
+const ON_ITEM = [ITEM, EDIT, EDIT, CANCEL, NOTE, NOTE, NOTE, TAB, KEEP, KEEP, KEEP, TOGGLE, DRAW, EVENT, REFRESH, REPLY, REPLY, REPLY];
 
 describe('the flow of the tab', () => {
+  it('saves the notes of each editor for each order of the replies', async () => {
+    await fc.assert(
+      fc.asyncProperty(fc.commands(ON_ITEM, { maxCommands: 40, size: 'max' }), async (commands) => {
+        await fc.asyncModelRun(() => ({ model: model(), real: setup() }), commands);
+      }),
+      { numRuns: runs(600) },
+    );
+  }, limit(30_000));
+
   it('is correct for each order of the replies', async () => {
     await fc.assert(
       fc.asyncProperty(fc.commands(OFTEN, { maxCommands: 50, size: 'max' }), async (commands) => {
@@ -407,6 +490,7 @@ describe('a form', () => {
   it('does nothing in a step without a dialog', async () => {
     const r = setup();
     r.flow.step();
+    r.flow.keep();
     r.flow.retitle();
     await r.flow.submit();
     await r.flow.search();
@@ -419,6 +503,9 @@ describe('a form', () => {
     Object.assign(r.form, { title: 'x', item_id: 'a' });
     r.flow.step();
     expect(r.flow.dialog.values).toMatchObject({ title: 'x', item_id: 'a' });
+    r.form.item_id = 'b';
+    r.flow.keep();
+    expect(r.flow.dialog.values).toMatchObject({ title: 'x', item_id: 'b' });
     r.form.title = 'y';
     r.flow.retitle();
     expect(r.flow.dialog.values).toMatchObject({ title: 'y', item_id: '' });
@@ -455,7 +542,7 @@ describe('a change of a status', () => {
     for (const [name, value] of [['status', 'done'], ['status', 'want'], ['rating', 3], ['rating', 4]]) {
       void r.flow.toggleStatus(mark, name, value);
     }
-    void r.flow.toggleStatus(markOf('b', SAM), 'rating', 3);
+    void r.flow.toggleStatus(markOf('b', ALEX), 'rating', 3);
     expect(r.calls.map(({ fields: { item_id, status, rating } }) => [item_id, status, rating])).toEqual([
       ['a', null, undefined], ['a', 'want', undefined], ['a', undefined, null], ['a', undefined, 4], ['b', undefined, 3],
     ]);
@@ -467,17 +554,20 @@ describe('the editor of notes', () => {
     const r = setup();
     r.flow.enter('/items/a');
     r.flow.lib.me.person_id = person;
-    Object.assign(r.flow.ui, { notesTab, editNotes: true });
+    r.flow.showNotes(notesTab);
+    r.flow.editNotes();
+    r.draws = 0;
     return r;
   };
 
   it('saves the shared notes, or the private ones of the user', async () => {
     const saved = async (r) => {
+      r.notes.text = 'N';
       void r.flow.saveNotes('a', 'N');
       const [{ command, fields }] = r.calls;
       await answer(r, {});
-      expect(r.flow.ui.editNotes).toBe(false);
-      expect(r.draws).toBeGreaterThan(1);
+      expect(r.flow.ui.editor).toBe(0);
+      expect(r.draws).toBeGreaterThan(0);
       return [command, fields];
     };
     expect(await saved(start('shared'))).toEqual(['update_item', { item_id: 'a', notes: 'N' }]);
@@ -489,24 +579,37 @@ describe('the editor of notes', () => {
     expect(await saved(r)).toEqual(['set_status', private_notes]);
   });
 
-  it('stays open after an error, or if it is the editor of other notes now', async () => {
+  it('stays open after an error, and a late reply leaves the editor after it alone', async () => {
     const r = start('shared');
+    const first = r.flow.ui.editor;
+    r.notes.text = 'N';
     void r.flow.saveNotes('a', 'N');
     await answer(r, NO);
-    expect(r.flow.ui.editNotes).toBe(true);
+    expect([r.flow.ui.editor, r.notes.text]).toEqual([first, 'N']);
     void r.flow.saveNotes('a', 'N');
-    r.flow.ui.notesTab = 'private';
+    r.flow.closeNotes();
+    r.flow.editNotes();
+    r.notes.text = 'More';
     await answer(r, {});
-    expect(r.flow.ui.editNotes).toBe(true);
+    expect([r.flow.ui.editor > first, r.notes.text]).toEqual([true, 'More']);
+  });
+
+  it('keeps the text that the user typed during the save', async () => {
+    const r = start('shared');
+    r.notes.text = 'N';
+    void r.flow.saveNotes('a', 'N');
+    r.notes.text = 'N and more';
+    await answer(r, {});
+    expect([r.flow.ui.editor > 0, r.flow.ui.notesBefore, r.notes.text]).toEqual([true, 'N', 'N and more']);
   });
 
   it('keeps the new notes of another person if the user changed nothing', async () => {
     const r = start('shared');
-    r.flow.ui.notesBefore = 'N';
+    r.flow.ui.notesBefore = r.notes.text = 'N';
     r.flow.idx.item.get('a').notes = 'New notes of another person';
     await r.flow.saveNotes('a', 'N');
     expect(r.calls).toEqual([]);
-    expect(r.flow.ui.editNotes).toBe(false);
+    expect(r.flow.ui.editor).toBe(0);
     expect(r.draws).toBeGreaterThan(0);
   });
 
@@ -524,6 +627,20 @@ describe('an import', () => {
     await r.flow.readImport({ ...FILES.big, text });
     expect(text).not.toHaveBeenCalled();
     expect(r.flow.ui.import).toMatchObject({ fileName: 'a.json', busy: false, error: expect.stringContaining('Pick an export file') });
+  });
+
+  it('checks the size of the request, not of the file', async () => {
+    const room = MAX_IMPORT_BYTES - '{"document":{"notes":""},"dry_run":false}'.length;
+    const read = async (notes) => {
+      const r = setup();
+      void r.flow.readImport({ name: 'a.json', size: MAX_FILE_BYTES, text: async () => JSON.stringify({ notes }, null, 9) });
+      await settle();
+      return [r.calls.length, r.flow.ui.import.error];
+    };
+    expect(await read('x'.repeat(room))).toEqual([1, '']);
+    expect(await read('x'.repeat(room + 1))).toEqual([0, expect.stringContaining('15 MB')]);
+    // A letter with an accent has 2 bytes.
+    expect((await read('é'.repeat(room / 2 + 1)))[0]).toBe(0);
   });
 
   it('runs 1 time for 2 clicks', async () => {

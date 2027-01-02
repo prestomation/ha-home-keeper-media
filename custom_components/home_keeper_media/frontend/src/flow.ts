@@ -6,7 +6,7 @@
 // `tab.ts` gives it the functions of `FlowPort`. `test/flow.model.test.js` runs it with each
 // order of events.
 
-import { MAX_IMPORT_BYTES, type Fields } from './api';
+import { canImport, MAX_FILE_BYTES, type Fields } from './api';
 import * as dialogs from './dialog';
 import type { Dialog, DialogState } from './dialog';
 import type { Values } from './dom';
@@ -42,6 +42,8 @@ export interface FlowPort {
   toast(text: string): void;
   /** The fields that the form on the page has now, or null for no form. */
   values(): Values | null;
+  /** The text in the editor of notes, or null for no editor on the page. */
+  notes(): string | null;
   drawPage(): void;
   /** Draw the dialog, or take it off the page. */
   drawDialog(): void;
@@ -60,6 +62,7 @@ export class Flow {
   lib: Lib | null = null;
   idx: Index | null = null;
   private _dialogId = 0;
+  private _editorId = 0;
   /** The last command that has no reply yet. */
   private _last: { key: string } | null = null;
 
@@ -142,10 +145,29 @@ export class Flow {
     return this.setStatus(mark, { [name]: now === value ? null : value });
   }
 
+  /** Show the shared or the private notes. */
+  showNotes(tab: UiState['notesTab']): void {
+    this.ui.notesTab = tab;
+    this.closeNotes();
+  }
+
+  /** Open an editor for the notes. Each one has a number, so a late reply finds its own. */
+  editNotes(): void {
+    this._editorId += 1;
+    this.ui.editor = this._editorId;
+    this._port.drawPage();
+    this.ui.notesBefore = this._port.notes() ?? '';
+  }
+
+  closeNotes(): void {
+    this.ui.editor = 0;
+    this._port.drawPage();
+  }
+
   /** Save the text of the editor of notes. If the save fails, the text stays in the editor. */
   async saveNotes(itemId: string, text: string): Promise<void> {
     const { ui } = this;
-    const tab = ui.notesTab;
+    const { editor, notesTab: tab } = ui;
     const me = this.lib!.me.person_id;
     const item = this.idx!.item.get(itemId);
     if (!item) return;
@@ -161,10 +183,11 @@ export class Flow {
             // A note on a new item is not a wish to see it.
             ...(rowOf(item, me) ? {} : { status: null }),
           }));
-    // The user can open the editor of other notes during the call.
-    if (!saved || ui.notesTab !== tab) return;
-    ui.editNotes = false;
-    this._port.drawPage();
+    // The user can open another editor or another page during the call.
+    if (!saved || this.ui.editor !== editor) return;
+    // Text that the user typed during the call is not saved.
+    if ((this._port.notes() ?? text) === text) this.closeNotes();
+    else ui.notesBefore = text;
   }
 
   // ── Dialogs ────────────────────────────────────────────────────────────────
@@ -186,6 +209,11 @@ export class Flow {
     if (!this.dialog) return;
     this.dialog = change(dialogs.typed(this.dialog, this._port.values() ?? {}));
     this._port.drawDialog();
+  }
+
+  /** Keep what the user typed. */
+  keep(): void {
+    if (this.dialog) this.dialog = dialogs.typed(this.dialog, this._port.values() ?? {});
   }
 
   /** Keep the title that the user typed. The choice between items with the old title is gone. */
@@ -230,7 +258,7 @@ export class Flow {
     try {
       const after = await sendForm(
         state,
-        this.lib!,
+        () => this.lib!,
         (command, fields) => this._port.call(command, fields),
         (n) => t('dialog.shelf_default', { n }),
       );
@@ -274,9 +302,10 @@ export class Flow {
     this.ui.import = state;
     this._port.drawPage();
     try {
-      if (file.size > MAX_IMPORT_BYTES) throw new Error('size');
+      if (file.size > MAX_FILE_BYTES) throw new Error('size');
       state.document = JSON.parse(await file.text());
       if (!state.document || typeof state.document !== 'object' || Array.isArray(state.document)) throw new Error('form');
+      if (!canImport(state.document)) throw new Error('size');
     } catch {
       state.error = t('import.bad_file');
     }

@@ -11,6 +11,7 @@ import {
   button,
   byline,
   dataId,
+  dateInput,
   dueText,
   formatLabel,
   ICONS,
@@ -253,7 +254,7 @@ function statusSection(ctx: ViewCtx, item: Item): string {
   return `<section class="hkm-card">${head}
     <div class="hkm-of" data-of="${escapeHTML(markOf(item.id, person.id))}">
     <div class="hkm-reading"><div class="hkm-segs" role="group" aria-label="${tx('field.status')}">${segs}</div>${stars(mine?.rating ?? null)}</div>
-    <div class="hkm-fields">${statusField('started', 'type="date"', mine?.started)}${statusField('finished', 'type="date"', mine?.finished)}${statusField('times', numberInput(ctx.lib, 'times'), mine?.times ?? 0)}</div>
+    <div class="hkm-fields">${statusField('started', dateInput(ctx.lib), mine?.started)}${statusField('finished', dateInput(ctx.lib), mine?.finished)}${statusField('times', numberInput(ctx.lib, 'times'), mine?.times ?? 0)}</div>
     ${mine ? button(t('item.clear_status'), 'clear-status', 'text', 'clear-status') : ''}
     </div>
     ${household}
@@ -271,7 +272,7 @@ function notesSection(ctx: ViewCtx, item: Item): string {
     .join('');
   const form = `<form data-form="notes" class="hkm-notes-form"><textarea name="text" rows="6" maxlength="${ctx.lib.limits.long}" data-k="notes-text" data-keep="${escapeHTML(item.id)}/${tab}" aria-label="${tx(`item.notes_${tab}`)}">${escapeHTML(text)}</textarea><div class="hkm-dlg-actions">${button(t('action.cancel'), 'notes-cancel', 'text', 'notes-cancel')}<button class="hkm-btn primary" type="submit" data-k="notes-save">${tx('action.save')}</button></div></form>`;
   const view = `${markdownBlock(text) || `<p class="hkm-muted">${tx('item.no_notes')}</p>`}${canEdit ? button(t('action.edit_notes'), 'notes-edit', 'text', 'notes-edit') : ''}`;
-  return `<section class="hkm-card"><div class="hkm-subtabs">${tabs}</div>${ctx.ui.editNotes && canEdit ? form : view}${tab === 'private' ? `<span class="hkm-muted small">${tx('item.private_hint')}</span>` : ''}</section>`;
+  return `<section class="hkm-card"><div class="hkm-subtabs">${tabs}</div>${ctx.ui.editor && canEdit ? form : view}${tab === 'private' ? `<span class="hkm-muted small">${tx('item.private_hint')}</span>` : ''}</section>`;
 }
 
 function itemActions(ctx: ViewCtx, item: Item): string {

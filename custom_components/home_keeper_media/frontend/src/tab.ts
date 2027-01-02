@@ -11,16 +11,18 @@ import { MediaApi } from './api';
 import { mountConfirm, type ConfirmContent, type ConfirmHandle } from './confirm-dialog';
 import * as confirms from './confirm-specs';
 import { pick, type Dialog } from './dialog';
-import { holdFocus, readForm, recordOf, renderKeepFocus } from './dom';
+import { forgetRender, holdFocus, readForm, recordOf, renderKeepFocus, watchPress, type Values } from './dom';
 import { Flow, readMark } from './flow';
 import { matchTitle } from './forms';
+import { DrawGate, TypedChange } from './gate';
 import { setLanguage, t } from './i18n';
 import { Live } from './live';
 import { ensureMarkdown, wireMarkdown } from './markdown';
-import { PosterSigner, tx, type Option } from './markup';
+import { tx, type Option } from './markup';
 import { PAGE } from './page';
+import { PosterSigner } from './poster-signer';
 import { STYLES } from './styles';
-import { renderDialog, sameTitle } from './tab-dialogs';
+import { borrowFormat, renderDialog, sameTitle } from './tab-dialogs';
 import { renderImport } from './tab-import';
 import { renderItem, renderItems } from './tab-items';
 import { renderLoans, renderSettings, renderWishlist } from './tab-lists';
@@ -61,11 +63,12 @@ export class HomeKeeperMediaTab extends HTMLElement {
     refresh: () => void this._live.refresh(),
     go: (path, replace) => this._go(path, replace),
     toast: (text) => this._toast(text),
-    values: () => this._form && readForm(this._form),
+    values: () => this._values(),
+    notes: () => this._main.querySelector<HTMLTextAreaElement>('[data-k="notes-text"]')?.value ?? null,
     drawPage: () => this._render(),
     drawDialog: () => this._renderDialog(),
-    closed: () => this._focus(this._opener),
-    focusField: (name) => this._form?.querySelector<HTMLElement>(`[name="${CSS.escape(name)}"]`)?.focus(),
+    closed: () => this._gate.draw('focus', () => this._focus(this._opener)),
+    focusField: (name) => this._gate.draw('focus', () => this._form?.querySelector<HTMLElement>(`[name="${CSS.escape(name)}"]`)?.focus()),
   });
   private _error = '';
   private _lang = '';
@@ -80,6 +83,10 @@ export class HomeKeeperMediaTab extends HTMLElement {
     },
   });
   private readonly _signer = new PosterSigner();
+  /** Each render goes through it, so a press always gets its click. */
+  private readonly _gate = new DrawGate();
+  private _stopPress: (() => void) | null = null;
+  private readonly _typed = new TypedChange();
   /** The key of the control that opened the dialog. */
   private _opener = '';
   /** The item that gets the file. The user can go to another one while the file chooser is open. */
@@ -100,6 +107,7 @@ export class HomeKeeperMediaTab extends HTMLElement {
     this._root.addEventListener('click', (ev) => this._onClick(ev as MouseEvent));
     this._root.addEventListener('change', (ev) => void this._onChange(ev));
     this._root.addEventListener('input', (ev) => this._onInput(ev));
+    this._root.addEventListener('focusout', () => this._typed.flush());
     this._root.addEventListener('submit', (ev) => this._onSubmit(ev as SubmitEvent));
     this._root.addEventListener('keydown', (ev) => this._onKey(ev as KeyboardEvent));
   }
@@ -168,10 +176,14 @@ export class HomeKeeperMediaTab extends HTMLElement {
   }
 
   connectedCallback(): void {
+    this._stopPress = watchPress(this._root, this._gate);
     this._start();
   }
 
   disconnectedCallback(): void {
+    this._typed.flush();
+    this._stopPress?.();
+    this._gate.stop();
     this._closeConfirm(false);
     this._live.disconnect();
     this._signer.stop();
@@ -261,11 +273,16 @@ export class HomeKeeperMediaTab extends HTMLElement {
     }
   }
 
+  /** Draw the page, or wait for the end of a press. */
   private _render(): void {
+    this._gate.draw('page', () => this._draw());
+  }
+
+  private _draw(): void {
     const ctx = this._ctx();
     const error = this._error ? `<div class="hkm-error" role="alert">${escapeHTML(this._error)}</div>` : '';
     if (!ctx) {
-      this._main.innerHTML = error || `<div class="hkm-loading">${tx('common.loading')}</div>`;
+      renderKeepFocus(this._root, this._main, error || `<div class="hkm-loading">${tx('common.loading')}</div>`);
       return;
     }
     // The settings have the notice at all times.
@@ -289,8 +306,16 @@ export class HomeKeeperMediaTab extends HTMLElement {
     this._dlg.toggleAttribute('inert', Boolean(this._confirmHandle));
   }
 
-  /** Draw the open dialog with the values that the user typed. */
+  /** Draw the open dialog, or wait for the end of a press. */
   private _renderDialog(): void {
+    this._gate.draw('dialog', () => {
+      // The user can change a field while the render waits.
+      this._flow.keep();
+      this._drawDialog();
+    });
+  }
+
+  private _drawDialog(): void {
     const ctx = this._ctx();
     const areas = Object.values(this._hass?.areas ?? {})
       .map((area): Option => [area.area_id, area.name])
@@ -302,6 +327,12 @@ export class HomeKeeperMediaTab extends HTMLElement {
 
   private get _form(): HTMLFormElement | null {
     return this._dlg.querySelector('form');
+  }
+
+  /** The fields of the open dialog. The page can still show the dialog before it. */
+  private _values(): Values | null {
+    const form = this._form;
+    return form && form.dataset.dialog === String(this._flow.dialog?.id) ? readForm(form) : null;
   }
 
   private _openDialog(dialog: Dialog): void {
@@ -392,6 +423,9 @@ export class HomeKeeperMediaTab extends HTMLElement {
       const fresh = this._dlg.querySelector<HTMLFieldSetElement>('[data-k="d-fresh"]')!;
       fresh.hidden = fresh.disabled = !matchTitle(ctx.lib.items, values).fresh;
       this._dlg.querySelector<HTMLElement>('[data-k="d-same"]')!.innerHTML = sameTitle(ctx, values);
+      const format = this._dlg.querySelector<HTMLElement>('[data-k="d-format"]');
+      if (format) format.innerHTML = borrowFormat(ctx, values);
+      forgetRender(this._dlg);
     }
   }
 
@@ -416,7 +450,7 @@ export class HomeKeeperMediaTab extends HTMLElement {
         this._render();
         return;
       case 'status-field':
-        await this._flow.setStatus(recordOf(el), { [key]: isNumber ? (number ?? 0) : String(value) || null });
+        this._setStatus(el, key, isNumber ? (number ?? 0) : String(value) || null);
         return;
       case 'poster-file':
         this._pickedPoster(el);
@@ -439,6 +473,16 @@ export class HomeKeeperMediaTab extends HTMLElement {
         return;
       }
     }
+  }
+
+  /** Save a field of a status. A date waits until the user stops to type. */
+  private _setStatus(el: HTMLInputElement, key: string, value: number | string | null): void {
+    const mark = recordOf(el);
+    const isDate = el.type === 'date';
+    const good = !isDate || el.validity.valid;
+    // The browser says what is wrong with a date, and nothing goes out.
+    this._typed.set(() => void (good ? this._flow.setStatus(mark, { [key]: value }) : el.reportValidity()), good);
+    if (!isDate || el !== this._root.activeElement) this._typed.flush();
   }
 
   private _onSubmit(ev: SubmitEvent): void {
@@ -523,16 +567,15 @@ export class HomeKeeperMediaTab extends HTMLElement {
         return;
       }
       case 'notes-tab':
-        this._ui.notesTab = value === 'private' ? 'private' : 'shared';
-        this._ui.editNotes = false;
-        this._render();
+        this._flow.showNotes(value === 'private' ? 'private' : 'shared');
         return;
       case 'notes-edit':
+        this._flow.editNotes();
+        this._focus('notes-text');
+        return;
       case 'notes-cancel':
-        this._ui.editNotes = act === 'notes-edit';
-        this._render();
-        this._ui.notesBefore = this._root.querySelector<HTMLTextAreaElement>('[data-k="notes-text"]')?.value ?? '';
-        this._focus(this._ui.editNotes ? 'notes-text' : 'notes-edit');
+        this._flow.closeNotes();
+        this._focus('notes-edit');
         return;
 
       case 'add-copy':

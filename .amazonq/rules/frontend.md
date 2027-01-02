@@ -27,6 +27,10 @@ summary: Rules for the Media tab and the card, such as addresses, escaping, ques
   the user can leave half done also has `data-keep`.
 - **A control that saves with no form is in an element with `data-of`**, the mark of its record
   (`markOf` in `flow.ts`). The save reads the mark, and never the page or the person of now.
+- **Draw only through `_render`**, which waits for the end of a press (`gate.ts`). A render in a
+  press takes the button away, and the browser sends no click.
+- An input for a date gets its attributes from `dateInput`. Chrome sends a change for each digit, so
+  a date with no form is saved after the user stops to type or leaves the field (`TypedChange`).
 - Show a control only to a user who can use it. The backend still checks each command.
 
 ## Questions before data loss

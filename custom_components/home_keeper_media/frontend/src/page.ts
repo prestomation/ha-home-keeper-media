@@ -11,7 +11,7 @@ export const freshImport = (): ImportState => ({ fileName: '', document: null, r
 export const freshUi = (): UiState => ({
   limit: PAGE,
   notesTab: 'shared',
-  editNotes: false,
+  editor: 0,
   notesBefore: '',
   statusPerson: null,
   import: freshImport(),
@@ -41,7 +41,7 @@ export function enterPage(old: Page, path: string): { page: Page; moved: boolean
   const ui: UiState = {
     ...old.ui,
     limit: keep ? old.ui.limit : PAGE,
-    editNotes: false,
+    editor: 0,
     notesBefore: '',
     statusPerson: null,
     import: freshImport(),

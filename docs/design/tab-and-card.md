@@ -13,6 +13,7 @@ implements:
   - custom_components/home_keeper_media/frontend/src/dom.ts
   - custom_components/home_keeper_media/frontend/src/flow.ts
   - custom_components/home_keeper_media/frontend/src/forms.ts
+  - custom_components/home_keeper_media/frontend/src/gate.ts
   - custom_components/home_keeper_media/frontend/src/global.d.ts
   - custom_components/home_keeper_media/frontend/src/i18n.ts
   - custom_components/home_keeper_media/frontend/src/live.ts
@@ -20,6 +21,7 @@ implements:
   - custom_components/home_keeper_media/frontend/src/markdown.ts
   - custom_components/home_keeper_media/frontend/src/markup.ts
   - custom_components/home_keeper_media/frontend/src/page.ts
+  - custom_components/home_keeper_media/frontend/src/poster-signer.ts
   - custom_components/home_keeper_media/frontend/src/styles.ts
   - custom_components/home_keeper_media/frontend/src/tab-dialogs.ts
   - custom_components/home_keeper_media/frontend/src/tab-import.ts
@@ -33,7 +35,7 @@ implements:
   - custom_components/home_keeper_media/frontend/src/types.ts
   - custom_components/home_keeper_media/frontend/src/utils.ts
 related: [architecture, store-and-services, shared-places, confirm-dialog]
-source_hash: 7928630663f5
+source_hash: 0fca8ece634c
 ---
 
 # Tab and card
@@ -70,6 +72,7 @@ frontend. Never both, because the element can then be missing on a dashboard.
 | Module | Rule |
 |---|---|
 | `flow.ts` | What a late reply and a second click do, and to which record a change goes |
+| `gate.ts` | When a render must wait, and when a typed date goes out |
 | `live.ts` | When to subscribe, to read and to try again. The tab and the card share it. |
 | `page.ts` | What a move to another page keeps and closes |
 | `dialog.ts` | The steps of a dialog, and which late reply still counts |
@@ -80,8 +83,7 @@ frontend. Never both, because the element can then be missing on a dashboard.
 **State.** `api.ts` has each websocket command. `get_state` also has the day in the home, the kinds,
 the formats, the limits of the texts and the numbers, and the days to each due date. So a rule of
 the core has no copy here. 1 read runs at a time, and a change in that time gives 1 more read. A
-connection that comes back gives a new read too. `utils.normalizeState` makes flat lists of the
-reply, and `utils.buildIndex` the lookups of a render.
+connection that comes back gives a new read too. `utils.normalizeState` makes flat lists of it.
 
 **Pages of the tab.** The panel gives the element `hass`, `narrow`, `route` and `host`. The setter
 of `route` is the only place that changes the page. `utils.parseRoute` reads the path, and
@@ -96,13 +98,13 @@ path, such as `/items;q=ferry;status=done`.
 | `/wishlist`, `/settings` | The wishlist, and the settings of each person | `tab-lists.ts` |
 | `/import` | The import with its test run | `tab-import.ts` |
 
-The filters are `q`, `kind`, `status`, `format`, `shelf`, `owned`, `sort` and `view`. An unknown
-path shows the list.
+The filters are `q`, `kind`, `status`, `format`, `shelf`, `owned`, `sort` and `view`.
 
-**Render.** A page is a function that gives HTML. `dom.renderKeepFocus` puts it on the page and
-keeps the focus and the typed text. Chrome sends `change` when a render removes a field, so
-`data-of` names the record for its text and its save (`flow.markOf`). The dialogs are a separate
-layer. The layers behind the top one are `inert`. The file inputs are outside the page.
+**Render.** A page is a function that gives HTML. `dom.renderKeepFocus` puts it on the page, and
+the field with the focus stays as it is. Chrome sends `change` when a render removes a field, so
+`data-of` names the record for its text and its save (`flow.markOf`). A new button gets no click,
+so a render waits for a press, for at most 3 seconds (`dom.watchPress`). The layers behind the top
+one, such as the page behind a dialog, are `inert`. The file inputs are outside the page.
 
 **Forms.** Only the changed fields go out, also in a move and the notes, so 2 users can edit 1
 record. A number that is not clear, such as `1,234`, stops the form with a text. If an item has the
@@ -119,13 +121,12 @@ notice that the terms of TMDB require. They are in the lookup, in the settings, 
 with a linked item.
 
 **Posters.** The view of a poster needs a login, and an image cannot send one. `utils.PosterUrls`
-gets a signed address for 1 hour, and a new one after 45 minutes. `markup.PosterSigner` has the
-timer for it, because a dashboard on a wall can stay for days with no render. An item with no poster
-gets a colored tile with its title.
+gets a signed address for 1 hour, and a new one after 45 minutes. `PosterSigner` has the timer,
+because a dashboard can stay for days with no render. An item with no poster gets a colored tile.
 
 **The card.** It shows the person of the user. An admin can select another person. Its parts are the
-search, the started items, the items to watch, the goal of the year and the activity of the
-household. Each can be off. Without the Media tab the card has no links.
+search, the started items, the items to watch, the goal of the year and the activity of the home.
+Each can be off. Without the Media tab the card has no links.
 
 **Camera scanner.** The page `/scan` is free for it. Its module is `tab-scan.ts`, and its button is
 the first one in `listActions` of `tab-items.ts`.
@@ -136,8 +137,7 @@ repositories.
 
 ## Trade-offs
 
-- Each change reads the full state again. In return, each filter works on data that is here. 5000
-  items are a few MB.
+- Each change reads the full state again. In return, each filter works on data that is here.
 - Each render makes the full page. In return, a page is a function that a test can call.
 - The texts of all languages are in both modules. In return, the page needs no second request.
 

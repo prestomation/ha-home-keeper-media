@@ -28,7 +28,7 @@ reads the details again. A backup of Home Assistant has the pictures too.
 ## Import a file
 
 1. Select **Import** on the **Items** page or the **Settings** page.
-2. Select **Choose file**. The file must be 50 MB or smaller.
+2. Select **Choose file**. The file must be 15 MB or smaller.
 3. Read the **Preview**.
 4. Select **Import**.
 5. Read the totals, then select **Import** again.

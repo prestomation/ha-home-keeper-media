@@ -18,7 +18,8 @@ export interface UiState {
   /** The number of items that the list shows. */
   limit: number;
   notesTab: 'shared' | 'private';
-  editNotes: boolean;
+  /** The number of the open editor of notes, or 0. */
+  editor: number;
   /** The notes in the editor when it opened. */
   notesBefore: string;
   /** The person of the status section. Null is the user. */

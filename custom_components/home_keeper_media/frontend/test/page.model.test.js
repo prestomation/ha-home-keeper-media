@@ -57,7 +57,7 @@ class Go {
       return;
     }
     // A move loses what belongs to the old page, and keeps the choice of the notes.
-    expect([page.ui.editNotes, page.ui.statusPerson, page.ui.import]).toEqual([false, null, freshImport()]);
+    expect([page.ui.editor, page.ui.statusPerson, page.ui.import]).toEqual([0, null, freshImport()]);
     expect(page.ui.notesTab).toBe(old.ui.notesTab);
     if (this.route.view !== 'item' && old.route.view !== 'item') expect(page.ui.limit).toBe(PAGE);
     else expect(page.ui.limit).toBe(old.ui.limit);
@@ -69,7 +69,7 @@ class Go {
 class Work {
   check() { return true; }
   run(model, real) {
-    Object.assign(real.page.ui, { limit: real.page.ui.limit + PAGE, editNotes: true, notesBefore: 'Old', statusPerson: 'p', notesTab: 'private', import: { ...freshImport(), busy: true } });
+    Object.assign(real.page.ui, { limit: real.page.ui.limit + PAGE, editor: 3, notesBefore: 'Old', statusPerson: 'p', notesTab: 'private', import: { ...freshImport(), busy: true } });
   }
   toString() { return 'work'; }
 }
@@ -93,7 +93,7 @@ describe('the first page', () => {
     expect(firstPage()).toEqual({
       route: { view: 'items', id: null, query: {} },
       listPath: '/items',
-      ui: { limit: PAGE, notesTab: 'shared', editNotes: false, notesBefore: '', statusPerson: null, todoLists: [], import: { fileName: '', document: null, reply: null, busy: false, error: '', done: false } },
+      ui: { limit: PAGE, notesTab: 'shared', editor: 0, notesBefore: '', statusPerson: null, todoLists: [], import: { fileName: '', document: null, reply: null, busy: false, error: '', done: false } },
     });
   });
 });
