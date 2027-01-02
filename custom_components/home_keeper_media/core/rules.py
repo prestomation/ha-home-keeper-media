@@ -6,6 +6,7 @@ A value that the code can calculate has a function here and no field in the docu
 from __future__ import annotations
 
 from collections import Counter
+from datetime import date
 from typing import Any
 
 from .fields import MAX_ORDER, fold, name_key
@@ -86,6 +87,16 @@ def is_open(loan: Record) -> bool:
 def is_overdue(loan: Record, today: str) -> bool:
     """Whether the loan is open and its due date is before *today*."""
     return is_open(loan) and loan["due"] is not None and loan["due"] < today
+
+
+def days_left(loan: Record, today: str) -> int | None:
+    """The days to the due date. It is below 0 if the loan is overdue.
+
+    A returned loan and a loan with no due date have None.
+    """
+    if not is_open(loan) or loan["due"] is None:
+        return None
+    return (date.fromisoformat(loan["due"]) - date.fromisoformat(today)).days
 
 
 def open_loan(state: State, copy_id: str) -> Record | None:

@@ -5,7 +5,7 @@ implements:
   - custom_components/home_keeper_media/frontend/src/confirm-dialog.ts
   - custom_components/home_keeper_media/frontend/src/confirm-specs.ts
 related: [tab-and-card, store-and-services]
-source_hash: f7a27d4ea705
+source_hash: 88d489141dbe
 ---
 
 # Questions before data loss
@@ -33,7 +33,8 @@ Keeper.
 and the name of the action on the button.
 
 The question is there for an item, a copy, a loan, a room, a bookcase, a shelf, an entry of the
-wishlist, a status, a poster, the link to TMDB and an import. A new picture asks only when it
+wishlist, a status, a poster, the link to TMDB and an import. Escape or a tap outside asks too if a
+form has text that is not saved. A new picture asks only when it
 replaces a picture of the user. A poster of the lookup can come back, so it needs no question.
 
 If the page changes or the tab closes, the question closes too. A command that fails shows its

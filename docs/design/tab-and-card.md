@@ -5,15 +5,20 @@ implements:
   - custom_components/home_keeper_media/card.py
   - custom_components/home_keeper_media/card_resource.py
   - custom_components/home_keeper_media/frontend_assets.py
+  - custom_components/home_keeper_media/frontend/src/access.ts
   - custom_components/home_keeper_media/frontend/src/api.ts
   - custom_components/home_keeper_media/frontend/src/card-index.ts
   - custom_components/home_keeper_media/frontend/src/card.ts
+  - custom_components/home_keeper_media/frontend/src/dialog.ts
   - custom_components/home_keeper_media/frontend/src/dom.ts
+  - custom_components/home_keeper_media/frontend/src/forms.ts
   - custom_components/home_keeper_media/frontend/src/global.d.ts
   - custom_components/home_keeper_media/frontend/src/i18n.ts
+  - custom_components/home_keeper_media/frontend/src/live.ts
   - custom_components/home_keeper_media/frontend/src/locales/index.ts
   - custom_components/home_keeper_media/frontend/src/markdown.ts
   - custom_components/home_keeper_media/frontend/src/markup.ts
+  - custom_components/home_keeper_media/frontend/src/page.ts
   - custom_components/home_keeper_media/frontend/src/styles.ts
   - custom_components/home_keeper_media/frontend/src/tab-dialogs.ts
   - custom_components/home_keeper_media/frontend/src/tab-import.ts
@@ -27,7 +32,7 @@ implements:
   - custom_components/home_keeper_media/frontend/src/types.ts
   - custom_components/home_keeper_media/frontend/src/utils.ts
 related: [architecture, store-and-services, shared-places, confirm-dialog]
-source_hash: dbb770041052
+source_hash: 799510ef6bea
 ---
 
 # Tab and card
@@ -59,9 +64,21 @@ Keeper gets the address of the tab. `card.py` adds the card as a resource of the
 resources are in YAML, or the resource cannot be written, it adds the card to each page of the
 frontend. Never both, because the element can then be missing on a dashboard.
 
-**State.** `api.ts` has each websocket command. The tab and the card subscribe first and then read
-`get_state`, so no change is lost between the 2. Each `changed` message starts a new read. Changes
-during a read give 1 more read. `utils.normalizeState` makes flat lists of the reply, and
+**Rules.** These modules know no page and no Home Assistant, and a test runs them alone:
+
+| Module | Rule |
+|---|---|
+| `live.ts` | When to subscribe, to read and to try again. The tab and the card share it. |
+| `page.ts` | What a move to another page keeps and closes |
+| `dialog.ts` | The steps of a dialog, and which late reply still counts |
+| `forms.ts` | From a form to the commands, also for a new try after an error |
+| `access.ts` | What a user can do |
+| `utils.ts` | The addresses, the filters, the order, the counts and the card |
+
+**State.** `api.ts` has each websocket command. `get_state` also has the day in the home, the kinds,
+the formats, the limits of the texts and the days to each due date. So a rule of the core has no
+copy here. 1 read runs at a time, and a change in that time gives 1 more read. A connection that
+comes back gives a new read too. `utils.normalizeState` makes flat lists of the reply, and
 `utils.buildIndex` the lookups of a render.
 
 **Pages of the tab.** The panel gives the element `hass`, `narrow`, `route` and `host`. The setter
@@ -83,7 +100,8 @@ path shows the list.
 **Render.** A page is a function that gives HTML. `dom.renderKeepFocus` puts it on the page and
 keeps the focus, the caret and the typed text. 1 listener for each type of event reads the `data-`
 attributes of a control. The dialogs of `tab-dialogs.ts` are a separate layer, so a change of the
-data clears no form. Only the changed fields of a form go out, so 2 users can edit 1 item.
+data clears no form. Only the changed fields of a form go out, so 2 users can edit 1 item. If
+another user deletes the record, its form closes with a message.
 
 **Books on a shelf.** A shelf can have `library_books`. Then the drawing of the shelf and the page
 of the shelf show a link such as "12 books" to the library. With 0 books there is no line.
@@ -104,6 +122,9 @@ household. Each part can be off. Without the panel of Home Keeper the card works
 
 **Camera scanner.** The page `/scan` is free for it. Its module is `tab-scan.ts`, and its button is
 the first one in `listActions` of `tab-items.ts`.
+
+**Same as the library.** `confirm-dialog.ts`, `i18n.ts`, `markdown.ts`, `card.py` and `card_resource.py`
+are copies from Home Keeper Library. A fix in one of them goes to both repositories.
 
 ## Trade-offs
 

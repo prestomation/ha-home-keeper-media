@@ -15,6 +15,7 @@ const ID = /^(id|.*_id)$/;
 
 /** The same state, with markup at the end of each free text and each id. */
 function poison(value, key = '') {
+  if (key === 'choices') return value;
   if (Array.isArray(value)) return value.map((row) => poison(row, key));
   if (value && typeof value === 'object') {
     return Object.fromEntries(Object.entries(value).map(([name, row]) => [name, poison(row, name)]));

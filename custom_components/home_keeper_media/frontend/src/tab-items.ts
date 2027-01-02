@@ -36,20 +36,18 @@ import {
   buildPath,
   escapeHTML,
   filterItems,
-  FORMATS,
+  formatsOf,
   hasFilters,
-  KINDS,
+  kindsOf,
   LAYOUTS,
   locationLabel,
-  makers,
   OWNED,
   readFilters,
   rowOf,
   shelfPath,
   shortLocation,
   SORT_KEYS,
-  STATUS_FILTERS,
-  STATUSES,
+  statusFilters,
   type ItemFilters,
 } from './utils';
 
@@ -72,7 +70,7 @@ function peopleDots(ctx: ViewCtx, item: Item): string {
 function loanPill(ctx: ViewCtx, item: Item): string {
   const loan = ctx.idx.openLoans.get(item.id)?.[0];
   if (!loan) return '';
-  const due = loan.due ? ` · ${dueText(loan, ctx.today).text}` : '';
+  const due = loan.due ? ` · ${dueText(loan).text}` : '';
   return `<span class="hkm-pill loan${loan.overdue ? ' late' : ''}">${escapeHTML(loanLabel(loan) + due)}</span>`;
 }
 
@@ -115,15 +113,15 @@ function summaryLine(ctx: ViewCtx, f: ItemFilters, count: number): string {
 }
 
 function listActions(ctx: ViewCtx): string {
-  if (!ctx.isAdmin) return '';
+  if (!ctx.can.edit) return '';
   return button(t('action.add_item'), 'add-item', 'primary', 'add-item') + button(t('action.import'), 'nav', 'text', 'import', 'data-path="/import"');
 }
 
 /** The list of the items. With the filter `shelf` it is the page of a shelf. */
 export function renderItems(ctx: ViewCtx): string {
-  const f = readFilters(ctx.route.query);
-  const { items, counts } = filterItems(ctx.lib.items, f, ctx.me);
-  const chips = STATUS_FILTERS.map((status) => {
+  const f = readFilters(ctx.route.query, ctx.lib.choices);
+  const { items, counts } = filterItems(ctx.lib.items, f, ctx.me, ctx.lib.choices);
+  const chips = statusFilters(ctx.lib.choices).map((status) => {
     const on = f.status === status;
     const label = status === 'all' ? t('filter.all') : statusLabel(status === 'none' ? null : status);
     return `<button type="button" class="hkm-seg${on ? ' on' : ''}" data-act="filter" data-key="status" data-value="${status}" data-k="st-${status}" aria-pressed="${on}">${escapeHTML(label)} <span class="hkm-seg-n">${counts[status]}</span></button>`;
@@ -139,15 +137,15 @@ export function renderItems(ctx: ViewCtx): string {
     ? `<div class="hkm-rows">${shown.map((item) => row(ctx, item)).join('')}</div>`
     : `<div class="hkm-grid">${shown.map((item) => tile(ctx, item)).join('')}</div>`;
   const left = items.length - shown.length;
-  const empty = ctx.lib.items.length ? 'items.no_match' : ctx.isAdmin ? 'items.empty' : 'items.empty_user';
+  const empty = ctx.lib.items.length ? 'items.no_match' : ctx.can.edit ? 'items.empty' : 'items.empty_user';
   return `${navBar(ctx.lib, ctx.route, listActions(ctx))}
   <div class="hkm-filterbar">
     <div class="hkm-segs" role="group" aria-label="${tx('filter.status')}">${chips}</div>
     <label class="hkm-search">${ICONS.search}<input type="search" data-input="q" data-k="q" aria-label="${tx('items.search')}" placeholder="${tx('items.search_hint')}" value="${escapeHTML(f.q)}" /></label>
   </div>
   <div class="hkm-menus">
-    ${menu('kind', [['all', t('filter.any')], ...KINDS.map((kind): Option => [kind, t(`kind.${kind}`)])], f.kind)}
-    ${menu('format', [any, ...FORMATS.map((format): Option => [format, formatLabel(format)])], f.format)}
+    ${menu('kind', [['all', t('filter.any')], ...kindsOf(ctx.lib.choices).map((kind): Option => [kind, t(`kind.${kind}`)])], f.kind)}
+    ${menu('format', [any, ...formatsOf(ctx.lib.choices).map((format): Option => [format, formatLabel(format)])], f.format)}
     ${menu('shelf', [any, ['none', t('common.no_shelf')], ...shelfChoices(ctx.lib)], f.shelf)}
     ${menu('owned', OWNED.map((value): Option => [value, t(`filter.owned_${value}`)]), f.owned)}
     ${menu('sort', SORT_KEYS.map((key): Option => [key, t(`sort.${key}`)]), f.sort)}
@@ -171,12 +169,12 @@ const fact = (label: string, value: string): string =>
 function loanBox(ctx: ViewCtx, loan: Loan): string {
   const person = ctx.idx.person.get(loan.person_id ?? '')?.name;
   const since = t('loan.since', { date: formatDate(loan.started) });
-  const actions = ctx.isAdmin
+  const actions = ctx.can.edit
     ? `<span class="hkm-box-actions">${button(t('action.return'), 'return-loan', 'tonal', `ret-${loan.id}`, dataId(loan.id))}${button(t('action.edit'), 'edit-loan', 'text', `el-${loan.id}`, dataId(loan.id))}</span>`
     : '';
   return `<div class="hkm-box${loan.overdue ? ' late' : ''}">
     <span class="hkm-box-main">${escapeHTML(loanLabel(loan))}</span>
-    <span class="hkm-box-sub">${escapeHTML([person, since, dueText(loan, ctx.today).text].filter(Boolean).join(' · '))}</span>
+    <span class="hkm-box-sub">${escapeHTML([person, since, dueText(loan).text].filter(Boolean).join(' · '))}</span>
     ${loan.note ? `<span class="hkm-box-sub">${escapeHTML(loan.note)}</span>` : ''}
     ${actions}
   </div>`;
@@ -192,7 +190,7 @@ function copyBox(ctx: ViewCtx, copy: Copy): string {
   const loan = ctx.idx.loan.get(copy.loan_id ?? '');
   const acquired = [copy.acquired ? formatDate(copy.acquired) : '', copy.acquired_from].filter(Boolean).join(' · ');
   const id = dataId(copy.id);
-  const actions = ctx.isAdmin
+  const actions = ctx.can.edit
     ? `<span class="hkm-box-actions">${digital ? '' : button(t('action.move'), 'move-copy', 'tonal', `mv-${copy.id}`, id)}${digital || loan ? '' : button(t('action.lend'), 'lend', 'text', `lend-${copy.id}`, id)}${button(t('action.edit'), 'edit-copy', 'text', `ec-${copy.id}`, id)}${button(t('action.delete'), 'delete-copy', 'text', `dc-${copy.id}`, id)}</span>`
     : '';
   return `<div class="hkm-box" data-copy="${escapeHTML(copy.id)}">
@@ -209,7 +207,7 @@ function copyBox(ctx: ViewCtx, copy: Copy): string {
 
 function copiesSection(ctx: ViewCtx, item: Item): string {
   const boxes = item.copies.map((copy) => copyBox(ctx, copy)).join('');
-  const add = ctx.isAdmin ? button(t('action.add_copy'), 'add-copy', 'tonal', 'add-copy') : '';
+  const add = ctx.can.edit ? button(t('action.add_copy'), 'add-copy', 'tonal', 'add-copy') : '';
   return `<section class="hkm-card"><div class="hkm-card-head"><h2>${tx('item.copies')}</h2><span class="hkm-spacer"></span>${add}</div>
     ${boxes ? `<div class="hkm-boxes">${boxes}</div>` : `<p class="hkm-muted">${tx('item.no_copies')}</p>`}
   </section>`;
@@ -241,12 +239,12 @@ function statusSection(ctx: ViewCtx, item: Item): string {
     })
     .join('');
   const household = others ? `<span class="hkm-eyebrow">${tx('item.household')}</span><div class="hkm-household">${others}</div>` : '';
-  const pick = ctx.isAdmin && ctx.lib.people.length > 1
+  const pick = ctx.can.edit && ctx.lib.people.length > 1
     ? `<label class="hkm-inline">${tx('field.person')} <select data-chg="status-person" data-k="sp">${options([...(person ? [] : [['', t('common.none')] as Option]), ...peopleChoices(ctx.lib)], pid)}</select></label>`
     : `<span class="hkm-muted">${escapeHTML(person?.name ?? '')}</span>`;
   const head = `<div class="hkm-card-head"><h2>${tx('field.status')}</h2><span class="hkm-spacer"></span>${pick}</div>`;
   if (!person) return `<section class="hkm-card">${head}<p class="hkm-muted">${tx('common.no_person')}</p>${household}</section>`;
-  const segs = STATUSES.map((status) => {
+  const segs = ctx.lib.choices.statuses.map((status) => {
     const on = mine?.status === status;
     return `<button type="button" class="hkm-seg${on ? ' on' : ''}" data-act="set-status" data-value="${status}" data-k="ss-${status}" aria-pressed="${on}">${on ? ICONS.check : ''}${escapeHTML(statusLabel(status))}</button>`;
   }).join('');
@@ -262,18 +260,18 @@ function statusSection(ctx: ViewCtx, item: Item): string {
 function notesSection(ctx: ViewCtx, item: Item): string {
   const tab = ctx.me ? ctx.ui.notesTab : 'shared';
   const text = tab === 'shared' ? item.notes : rowOf(item, ctx.me)?.private_notes;
-  const canEdit = tab === 'private' || ctx.isAdmin;
+  const canEdit = tab === 'private' || ctx.can.edit;
   const names = ctx.me ? (['shared', 'private'] as const) : (['shared'] as const);
   const tabs = names
     .map((name) => `<button type="button" class="hkm-subtab${tab === name ? ' on' : ''}" data-act="notes-tab" data-value="${name}" data-k="nt-${name}" aria-pressed="${tab === name}">${tx(`item.notes_${name}`)}</button>`)
     .join('');
-  const form = `<form data-form="notes" class="hkm-notes-form"><textarea name="text" rows="6" maxlength="20000" data-k="notes-text" data-keep="${escapeHTML(item.id)}/${tab}" aria-label="${tx(`item.notes_${tab}`)}">${escapeHTML(text)}</textarea><div class="hkm-dlg-actions">${button(t('action.cancel'), 'notes-cancel', 'text', 'notes-cancel')}<button class="hkm-btn primary" type="submit" data-k="notes-save">${tx('action.save')}</button></div></form>`;
+  const form = `<form data-form="notes" class="hkm-notes-form"><textarea name="text" rows="6" maxlength="${ctx.lib.limits.long}" data-k="notes-text" data-keep="${escapeHTML(item.id)}/${tab}" aria-label="${tx(`item.notes_${tab}`)}">${escapeHTML(text)}</textarea><div class="hkm-dlg-actions">${button(t('action.cancel'), 'notes-cancel', 'text', 'notes-cancel')}<button class="hkm-btn primary" type="submit" data-k="notes-save">${tx('action.save')}</button></div></form>`;
   const view = `${markdownBlock(text) || `<p class="hkm-muted">${tx('item.no_notes')}</p>`}${canEdit ? button(t('action.edit_notes'), 'notes-edit', 'text', 'notes-edit') : ''}`;
   return `<section class="hkm-card"><div class="hkm-subtabs">${tabs}</div>${ctx.ui.editNotes && canEdit ? form : view}${tab === 'private' ? `<span class="hkm-muted small">${tx('item.private_hint')}</span>` : ''}</section>`;
 }
 
 function itemActions(ctx: ViewCtx, item: Item): string {
-  if (!ctx.isAdmin) return '';
+  if (!ctx.can.edit) return '';
   const lookup = item.ref
     ? button(t('lookup.refresh'), 'refresh-item', 'tonal', 'refresh') + button(t('lookup.change'), 'link-item', 'text', 'link') + button(t('lookup.unlink'), 'unlink-item', 'text', 'unlink')
     : item.kind === 'movie' && ctx.lib.lookupReady
@@ -286,7 +284,7 @@ function itemActions(ctx: ViewCtx, item: Item): string {
 export function renderItem(ctx: ViewCtx, item: Item | undefined): string {
   const back = `<button type="button" class="hkm-back" data-act="back" data-k="back">${ICONS.back}${tx('action.back')}</button>`;
   if (!item) return `${navBar(ctx.lib, ctx.route)}${back}<div class="hkm-empty">${tx('item.gone')}</div>`;
-  const by = makers(item)
+  const by = item.made_by
     .map((name) => `<a ${nav(buildPath({ view: 'items', query: { q: name } }))}>${escapeHTML(name)}</a>`)
     .join(', ');
   const movie = item.kind === 'movie' ? item.movie : undefined;
@@ -295,10 +293,10 @@ export function renderItem(ctx: ViewCtx, item: Item | undefined): string {
   const tmdb = item.ref?.source === 'tmdb' ? ` · <a href="${escapeHTML(tmdbPage(item.ref))}" target="_blank" rel="noreferrer noopener">TMDB</a>` : '';
   const wisher = ctx.idx.person.get(item.wishlist?.person_id ?? '')?.name ?? '';
   const wish = item.wishlist
-    ? `<div class="hkm-banner">${tx('item.on_wishlist', { name: wisher })}${ctx.isAdmin ? button(t('action.got_it'), 'got-it', 'tonal', 'got-it', dataId(item.id)) : ''}</div>`
+    ? `<div class="hkm-banner">${tx('item.on_wishlist', { name: wisher })}${ctx.can.edit ? button(t('action.got_it'), 'got-it', 'tonal', 'got-it', dataId(item.id)) : ''}</div>`
     : '';
   const loans = (ctx.idx.openLoans.get(item.id) ?? []).map((loan) => loanBox(ctx, loan)).join('');
-  const posterActions = ctx.isAdmin
+  const posterActions = ctx.can.edit
     ? `<div class="hkm-cover-actions">${button(t(item.poster ? 'poster.change' : 'poster.add'), 'pick-poster', 'tonal', 'pick-poster')}${item.poster ? button(t('poster.remove'), 'remove-poster', 'text', 'remove-poster') : ''}</div>
       <input type="file" accept="image/jpeg,image/png,image/webp" data-chg="poster-file" data-k="poster-file" aria-label="${tx('poster.add')}" hidden />`
     : '';

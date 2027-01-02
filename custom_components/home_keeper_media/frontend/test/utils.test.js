@@ -4,8 +4,9 @@ import { ALEX, JO, SAM, state, userState } from './fixture.js';
 
 const lib = () => u.normalizeState(state());
 const ids = (rows) => rows.map((row) => row.id);
-const filters = (query = {}) => u.readFilters(query);
-const list = (query, who = ALEX) => ids(u.filterItems(lib().items, filters(query), who).items);
+const { choices } = state();
+const filters = (query = {}) => u.readFilters(query, choices);
+const list = (query, who = ALEX) => ids(u.filterItems(lib().items, filters(query), who, choices).items);
 
 describe('text', () => {
   it('escapes each character of markup', () => {
@@ -24,18 +25,13 @@ describe('text', () => {
 
 describe('kinds', () => {
   it('has the formats of each kind, and all formats 1 time', () => {
-    expect(u.KINDS).toEqual(['movie', 'other']);
-    expect(u.FORMATS).toEqual(['dvd', 'bluray', '4k_bluray', 'digital', 'other']);
-    expect(u.formatsFor('other')).toEqual(['other', 'digital']);
+    expect(u.kindsOf(choices)).toEqual(['movie', 'other']);
+    expect(u.formatsOf(choices)).toEqual(['dvd', 'bluray', '4k_bluray', 'digital', 'other']);
+    expect(u.formatsFor(choices, 'other')).toEqual(['other', 'digital']);
   });
   it('keeps a format that the kind does not have', () => {
-    expect(u.formatsFor('other', 'dvd')).toEqual(['other', 'digital', 'dvd']);
-    expect(u.formatsFor('movie', 'dvd')).toEqual(u.KIND_FORMATS.movie);
-  });
-  it('reads who made an item', () => {
-    const [movie, , game] = state().items;
-    expect([u.makers(movie), u.makers(game)]).toEqual([['Mira Voss', 'Ola Lind'], ['Nell Okafor']]);
-    expect(u.makers({ ...movie, movie: undefined })).toEqual([]);
+    expect(u.formatsFor(choices, 'other', 'dvd')).toEqual(['other', 'digital', 'dvd']);
+    expect(u.formatsFor(choices, 'movie', 'dvd')).toEqual(choices.kinds.movie);
   });
   it('gives each used label 1 time, sorted', () => {
     const labels = ['Vinyl', 'Board game', '', 'Vinyl'].map((label) => ({ other: { label } }));
@@ -61,8 +57,8 @@ describe('state', () => {
   it('sorts the people by name, then by id, and gives colors in turn', () => {
     const people = u.normalizePeople(state().people);
     expect(people.map((p) => p.name)).toEqual(['Alex', 'Jo', 'Sam']);
-    expect(people[1]).toEqual({ id: JO, name: 'Jo', share_status: false, yearly_goal: null, wishlist_todo: null, color: u.PERSON_COLORS[1] });
-    expect([people[0].yearly_goal, people[2].wishlist_todo]).toEqual([10, 'todo.shop']);
+    expect(people[1]).toEqual({ id: JO, name: 'Jo', share_status: false, yearly_goal: null, wishlist_todo: null, done: 0, color: u.PERSON_COLORS[1] });
+    expect([people[0].yearly_goal, people[0].done, people[2].wishlist_todo]).toEqual([10, 1, 'todo.shop']);
     const many = u.normalizePeople(Array.from({ length: 9 }, (_, i) => ({ person_id: `${9 - i}`, name: 'A' })));
     expect([many[0].id, many[8].color]).toEqual(['1', u.PERSON_COLORS[0]]);
   });
@@ -136,35 +132,35 @@ describe('filters', () => {
     expect(filters({ kind: 'x', status: 'x', format: 'x', owned: 'x', sort: 'x', view: 'x' })).toEqual(none);
     const all = { q: 'a', kind: 'other', status: 'none', format: 'digital', shelf: 's', owned: 'no', sort: 'rating', view: 'rows' };
     expect(filters(all)).toEqual(all);
-    expect(u.STATUS_FILTERS).toEqual(['all', 'want', 'started', 'done', 'dropped', 'none']);
+    expect(u.statusFilters(choices)).toEqual(['all', 'want', 'started', 'done', 'dropped', 'none']);
   });
   it('knows if a filter is on', () => {
     expect([{}, { sort: 'year' }, { view: 'rows' }].map((q) => u.hasFilters(filters(q)))).toEqual([false, false, false]);
     for (const q of [{ q: 'a' }, { format: 'dvd' }, { shelf: 's' }, { kind: 'movie' }, { status: 'done' }, { owned: 'yes' }]) expect(u.hasFilters(filters(q)), JSON.stringify(q)).toBe(true);
   });
   it('filters by kind, format, shelf and ownership', () => {
-    expect(list({})).toEqual(['i-game', 'i-orbit', 'i-wish', 'i-harbor', 'i-borrowed']);
+    expect(list({})).toEqual(['i-harbor', 'i-orbit', 'i-game', 'i-wish', 'i-borrowed']);
     expect(list({ kind: 'other' })).toEqual(['i-game']);
     expect(list({ format: 'digital' })).toEqual(['i-orbit']);
-    expect(list({ shelf: 's-top' })).toEqual(['i-orbit', 'i-harbor']);
+    expect(list({ shelf: 's-top' })).toEqual(['i-harbor', 'i-orbit']);
     expect(list({ shelf: 's-top', format: 'dvd' })).toEqual(['i-orbit']);
     // The digital copy of this item is not "no shelf".
     expect(list({ shelf: 'none' })).toEqual(['i-game']);
     expect(list({ shelf: 's-top', format: 'digital' })).toEqual([]);
-    expect(list({ owned: 'yes' })).toEqual(['i-game', 'i-orbit', 'i-harbor']);
+    expect(list({ owned: 'yes' })).toEqual(['i-harbor', 'i-orbit', 'i-game']);
     expect(list({ owned: 'no' })).toEqual(['i-wish', 'i-borrowed']);
   });
   it('filters by the status of the person, and counts each status', () => {
     expect(list({ status: 'done' })).toEqual(['i-harbor']);
     expect(list({ status: 'none' })).toEqual(['i-borrowed']);
     expect(list({ status: 'done' }, JO)).toEqual(['i-game']);
-    const { counts } = u.filterItems(lib().items, filters({ kind: 'movie', status: 'done' }), ALEX);
+    const { counts } = u.filterItems(lib().items, filters({ kind: 'movie', status: 'done' }), ALEX, choices);
     expect(counts).toEqual({ all: 4, want: 1, started: 1, done: 1, dropped: 0, none: 1 });
   });
   it('counts an item with only a rating as "no status"', () => {
     const [item] = state().items;
     item.statuses[ALEX].status = null;
-    expect(u.filterItems([item], filters({ status: 'none' }), ALEX).items).toHaveLength(1);
+    expect(u.filterItems([item], filters({ status: 'none' }), ALEX, choices).items).toHaveLength(1);
   });
   it('searches each text, word by word', () => {
     const [harbor, , game] = state().items;
@@ -176,12 +172,12 @@ describe('filters', () => {
     // A word does not go over the end of a text.
     expect(u.matchesSearch(harbor, 'dramaclassic', ALEX)).toBe(false);
   });
-  it('sorts, with the title for 2 equal items', () => {
+  it('sorts, and keeps the order of the backend for 2 equal items', () => {
     expect(list({ sort: 'year' })).toEqual(['i-wish', 'i-game', 'i-orbit', 'i-harbor', 'i-borrowed']);
     expect(list({ sort: 'added' })).toEqual(['i-game', 'i-harbor', 'i-orbit', 'i-wish', 'i-borrowed']);
-    expect(list({ sort: 'rating' })).toEqual(['i-harbor', 'i-game', 'i-orbit', 'i-wish', 'i-borrowed']);
+    expect(list({ sort: 'rating' })).toEqual(['i-harbor', 'i-orbit', 'i-game', 'i-wish', 'i-borrowed']);
     const rows = [{ title: 'b', year: null }, { title: 'Á', year: null }, { title: 'c', year: 1 }];
-    expect(u.sortItems(rows, 'year', null).map((r) => r.title)).toEqual(['c', 'Á', 'b']);
+    expect(u.sortItems(rows, 'year', null).map((r) => r.title)).toEqual(['c', 'b', 'Á']);
     expect(rows[0].title).toBe('b');
   });
   it('finds 1 item by its title', () => {
@@ -220,10 +216,7 @@ describe('dates and numbers', () => {
     expect([u.daysBetween('2026-02-28', '2026-03-01'), u.daysBetween('2026-03-01T23:00:00Z', '2026-02-28T01:00:00Z')]).toEqual([1, -1]);
   });
   it('rates a due date', () => {
-    const at = (due) => u.dueState(due, '2026-05-10');
-    expect([null, '2026-05-08', '2026-05-10', '2026-05-11', '2026-05-13', '2026-05-14'].map(at)).toEqual([
-      { kind: 'none', days: 0 }, { kind: 'overdue', days: 2 }, { kind: 'today', days: 0 }, { kind: 'soon', days: 1 }, { kind: 'soon', days: 3 }, { kind: 'later', days: 4 },
-    ]);
+    expect([null, -2, -1, 0, 1, 3, 4].map(u.dueKind)).toEqual(['none', 'overdue', 'overdue', 'today', 'soon', 'soon', 'later']);
   });
   it('reads a number', () => {
     expect(['7,5', ' 12 ', '0', 3, '', null, undefined, 'x', '1/0'].map(u.numberOrNull)).toEqual([7.5, 12, 0, 3, null, null, null, null, null]);
@@ -248,32 +241,29 @@ describe('loans', () => {
 });
 
 describe('card model', () => {
-  const now = new Date(2026, 4, 6);
   it('has the rows of the person and the activity of the others', () => {
-    const model = u.cardModel(lib(), ALEX, now);
-    expect([ids(model.started), ids(model.want), model.done, model.year]).toEqual([['i-orbit'], ['i-wish', 'i-game'], 1, 2026]);
+    const model = u.cardModel(lib(), ALEX);
+    expect([ids(model.started), ids(model.want)]).toEqual([['i-orbit'], ['i-wish', 'i-game']]);
     // Jo does not share, and a wish is not an activity.
     expect(model.household.map((a) => [a.person.name, a.item.id, a.row.status])).toEqual([['Sam', 'i-harbor', 'started']]);
   });
   it('sorts the newest first and limits the activity', () => {
-    const model = u.cardModel(lib(), JO, now);
+    const model = u.cardModel(lib(), JO);
     expect(model.household.map((a) => a.item.id + a.person.name)).toEqual(['i-harborAlex', 'i-harborSam', 'i-orbitAlex']);
-    expect(u.cardModel(lib(), JO, now, 1).household).toHaveLength(1);
+    expect(u.cardModel(lib(), JO, 1).household).toHaveLength(1);
     const two = lib();
     two.items[0].statuses[ALEX] = { ...two.items[1].statuses[ALEX], updated_at: '2026-05-09T00:00:00+00:00' };
-    expect(ids(u.cardModel(two, ALEX, now).started)).toEqual(['i-harbor', 'i-orbit']);
+    expect(ids(u.cardModel(two, ALEX).started)).toEqual(['i-harbor', 'i-orbit']);
   });
-  it('counts only what ended in the year, and skips a row with no status or person', () => {
-    expect(u.cardModel(lib(), ALEX, new Date(2027, 0, 1)).done).toBe(0);
+  it('skips a row with no status or person', () => {
     const l = lib();
-    l.items[0].statuses[ALEX].finished = null;
     l.items[0].statuses[SAM].status = null;
     l.items[1].statuses.gone = { ...l.items[0].statuses[SAM], status: 'done' };
-    const model = u.cardModel(l, ALEX, now);
-    expect([model.done, model.household]).toEqual([0, []]);
+    const model = u.cardModel(l, ALEX);
+    expect(model.household).toEqual([]);
   });
   it('works for a user who sees less', () => {
-    const model = u.cardModel(u.normalizeState(userState()), SAM, now);
+    const model = u.cardModel(u.normalizeState(userState()), SAM);
     expect(ids(model.started)).toEqual(['i-harbor']);
   });
 });

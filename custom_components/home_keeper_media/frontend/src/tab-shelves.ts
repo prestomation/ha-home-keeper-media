@@ -52,7 +52,7 @@ function bookcaseCard(ctx: ViewCtx, bookcase: Bookcase, canEdit: boolean): strin
 
 /** The line that says who keeps the places, if it is not this integration. */
 function ownerNote(ctx: ViewCtx, roomId: string): string {
-  if (ctx.lib.places === 'own' || !ctx.isAdmin) return '';
+  if (ctx.lib.places === 'own' || !ctx.can.edit) return '';
   if (ctx.lib.places === 'waiting') return `<div class="hkm-banner warn" data-k="places-waiting">${tx('shelves.waiting')}</div>`;
   const path = `${LIBRARY_BASE}/shelves${roomId && `/${encodeURIComponent(roomId)}`}`;
   return `<div class="hkm-banner info" data-k="places-shared">${tx('shelves.shared')} <a href="${escapeHTML(path)}" data-k="places-link">${tx('shelves.open_library')}</a></div>`;
@@ -60,7 +60,7 @@ function ownerNote(ctx: ViewCtx, roomId: string): string {
 
 /** The rooms and shelves. */
 export function renderShelves(ctx: ViewCtx): string {
-  const canEdit = ctx.isAdmin && ctx.lib.places === 'own';
+  const canEdit = ctx.can.places;
   const { rooms } = ctx.lib;
   const room = rooms.find((r) => r.id === ctx.route.id) ?? rooms[0];
   const count = (roomId: string): number => itemsOn(ctx.idx, shelvesOfRoom(ctx.lib, roomId)).length;
@@ -73,7 +73,7 @@ export function renderShelves(ctx: ViewCtx): string {
   const aside = `<section class="hkm-rooms" aria-label="${tx('shelves.rooms')}"><span class="hkm-eyebrow">${tx('shelves.rooms')}</span>${list}${canEdit ? button(t('action.add_room'), 'add-room', 'text', 'add-room') : ''}</section>`;
   const loose = ctx.idx.copiesByShelf.get('')?.length ?? 0;
   const noShelf = loose
-    ? `<div class="hkm-banner"><a href="${escapeHTML(href('/items;shelf=none'))}" data-act="nav" data-path="/items;shelf=none" data-k="loose">${txn('shelves.no_shelf_count', loose)}</a><span class="hkm-spacer"></span>${ctx.isAdmin && ctx.lib.shelves.length ? button(t('action.set_shelf'), 'set-shelf', 'tonal', 'set-shelf') : ''}</div>`
+    ? `<div class="hkm-banner"><a href="${escapeHTML(href('/items;shelf=none'))}" data-act="nav" data-path="/items;shelf=none" data-k="loose">${txn('shelves.no_shelf_count', loose)}</a><span class="hkm-spacer"></span>${ctx.can.edit && ctx.lib.shelves.length ? button(t('action.set_shelf'), 'set-shelf', 'tonal', 'set-shelf') : ''}</div>`
     : '';
   const note = ownerNote(ctx, room?.id ?? '');
   const top = `${navBar(ctx.lib, ctx.route)}${note}`;

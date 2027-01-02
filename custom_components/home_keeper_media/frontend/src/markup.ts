@@ -6,10 +6,9 @@ import { formatDate, t, tn } from './i18n';
 import type { Format, Item, Lib, Loan, Person, Shelf, Status } from './types';
 import {
   buildPath,
-  dueState,
+  dueKind,
   escapeHTML,
   initials,
-  makers,
   posterColors,
   PosterUrls,
   SIGN_SECONDS,
@@ -73,7 +72,7 @@ export const posterUrls = new PosterUrls();
 export function poster(item: Item, size: 'tile' | 'thumb' | 'large' = 'tile'): string {
   const { bg, ink } = posterColors(item.id);
   const src = item.poster ? posterUrls.get(item.poster, Date.now()) : undefined;
-  const by = size === 'thumb' ? '' : `<span class="hkm-cover-author">${escapeHTML(makers(item)[0] ?? '')}</span>`;
+  const by = size === 'thumb' ? '' : `<span class="hkm-cover-author">${escapeHTML(item.made_by[0] ?? '')}</span>`;
   const inner = src
     ? `<img src="${escapeHTML(src)}" alt="" loading="lazy" />`
     : `<span class="hkm-cover-title">${escapeHTML(item.title)}</span>${by}`;
@@ -97,7 +96,7 @@ export const kindLabel = (item: Item): string => (item.kind === 'other' && item.
 export const formatLabel = (format: Format): string => t(`format.${format}`);
 
 /** "Ridley Scott · 1979". */
-export const byline = (item: Item): string => [makers(item).join(', '), item.year].filter(Boolean).join(' · ');
+export const byline = (item: Item): string => [item.made_by.join(', '), item.year].filter(Boolean).join(' · ');
 
 export const statusLabel = (status: Status | null): string => t(`status.${status ?? 'none'}`);
 
@@ -123,9 +122,10 @@ export function loanLabel(loan: Loan): string {
 }
 
 /** The text and the class of the date of a loan. */
-export function dueText(loan: Loan, today: string): { text: string; cls: string } {
+export function dueText(loan: Loan): { text: string; cls: string } {
   if (loan.returned) return { text: t('loan.returned_on', { date: formatDate(loan.returned) }), cls: '' };
-  const { kind, days } = dueState(loan.due, today);
+  const kind = dueKind(loan.days_left);
+  const days = Math.abs(loan.days_left ?? 0);
   if (kind === 'none') return { text: t('loan.no_date'), cls: '' };
   if (kind === 'overdue') return { text: tn('loan.overdue_days', days), cls: 'late' };
   if (kind === 'today') return { text: t('loan.due_today'), cls: 'soon' };

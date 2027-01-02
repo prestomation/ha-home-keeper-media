@@ -5,6 +5,7 @@
 
 import type {
   Bookcase,
+  Choices,
   Copy,
   Format,
   Item,
@@ -48,26 +49,18 @@ export function initials(name: string): string {
 
 // ── Kinds ────────────────────────────────────────────────────────────────────
 
-/** The kinds, and the formats of each one. The first format is for a new copy. */
-export const KIND_FORMATS: Record<Kind, Format[]> = {
-  movie: ['dvd', 'bluray', '4k_bluray', 'digital', 'other'],
-  other: ['other', 'digital'],
-};
-export const KINDS = Object.keys(KIND_FORMATS) as Kind[];
+export const kindsOf = (choices: Choices): Kind[] => Object.keys(choices.kinds) as Kind[];
+
 /** The formats of all kinds, each one 1 time. */
-export const FORMATS = [...new Set(Object.values(KIND_FORMATS).flat())];
-export const CONDITIONS = ['new', 'fine', 'good', 'fair', 'poor'] as const;
-export const STATUSES: Status[] = ['want', 'started', 'done', 'dropped'];
+export const formatsOf = (choices: Choices): Format[] => [...new Set(Object.values(choices.kinds).flat())];
 
-/** The formats for a copy of *kind*. *current* stays in the list, also after a change of the kind. */
-export function formatsFor(kind: Kind, current: Format | null = null): Format[] {
-  const formats = KIND_FORMATS[kind];
+/**
+ * The formats for a copy of *kind*. The first one is for a new copy. *current* stays in the
+ * list, also after a change of the kind.
+ */
+export function formatsFor(choices: Choices, kind: Kind, current: Format | null = null): Format[] {
+  const formats = choices.kinds[kind];
   return current && !formats.includes(current) ? [...formats, current] : formats;
-}
-
-/** Who made an item: the directors of a movie, or the creators of another item. */
-export function makers(item: Item): string[] {
-  return item.kind === 'movie' ? (item.movie?.directors ?? []) : item.creators;
 }
 
 /** The labels of the kind "other" that the library has, sorted. */
@@ -89,6 +82,7 @@ export function normalizePeople(raw: RawPerson[]): Person[] {
       share_status: row.share_status,
       yearly_goal: row.yearly_goal ?? null,
       wishlist_todo: row.wishlist_todo ?? null,
+      done: row.done_this_year ?? 0,
     }))
     .sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id))
     .map((person, i) => ({ ...person, color: PERSON_COLORS[i % PERSON_COLORS.length] }));
@@ -117,6 +111,9 @@ export function normalizeState(raw: RawState): Lib {
     people: normalizePeople(raw.people),
     me: raw.me,
     lookupReady: raw.lookup?.ready === true,
+    today: raw.today,
+    choices: raw.choices,
+    limits: raw.limits,
   };
 }
 
@@ -282,7 +279,7 @@ export function withQuery(query: Record<string, string>, key: string, value: str
 
 /** "none" is an item with no status of the person. */
 export type StatusFilter = 'all' | 'none' | Status;
-export const STATUS_FILTERS: StatusFilter[] = ['all', ...STATUSES, 'none'];
+export const statusFilters = (choices: Choices): StatusFilter[] => ['all', ...choices.statuses, 'none'];
 export type SortKey = 'title' | 'year' | 'added' | 'rating';
 export const SORT_KEYS: SortKey[] = ['title', 'year', 'added', 'rating'];
 export const OWNED = ['all', 'yes', 'no'] as const;
@@ -305,12 +302,12 @@ function oneOf<T extends string>(value: string | undefined, allowed: readonly T[
 }
 
 /** Read the filters from the parameters. An unknown value is the same as no filter. */
-export function readFilters(query: Record<string, string>): ItemFilters {
+export function readFilters(query: Record<string, string>, choices: Choices): ItemFilters {
   return {
     q: query.q ?? '',
-    kind: oneOf(query.kind, ['all', ...KINDS]),
-    status: oneOf(query.status, STATUS_FILTERS),
-    format: oneOf(query.format, ['', ...FORMATS]),
+    kind: oneOf(query.kind, ['all', ...kindsOf(choices)]),
+    status: oneOf(query.status, statusFilters(choices)),
+    format: oneOf(query.format, ['', ...formatsOf(choices)]),
     shelf: query.shelf ?? '',
     owned: oneOf(query.owned, OWNED),
     sort: oneOf(query.sort, SORT_KEYS),
@@ -372,16 +369,15 @@ function matchesBase(item: Item, f: ItemFilters, me: string | null): boolean {
   return hasCopy(item, f) && matchesSearch(item, f.q, me);
 }
 
-/** Sort items. The title decides between 2 equal items. */
+/** Sort items. The backend sends them by title, and 2 equal items keep that order. */
 export function sortItems(items: Item[], key: SortKey, me: string | null): Item[] {
-  const byTitle = (a: Item, b: Item): number => fold(a.title).localeCompare(fold(b.title));
   const compare: Record<SortKey, (a: Item, b: Item) => number> = {
     title: () => 0,
     year: (a, b) => (b.year ?? 0) - (a.year ?? 0),
     added: (a, b) => b.created_at.localeCompare(a.created_at),
     rating: (a, b) => (rowOf(b, me)?.rating ?? 0) - (rowOf(a, me)?.rating ?? 0),
   };
-  return [...items].sort((a, b) => compare[key](a, b) || byTitle(a, b));
+  return [...items].sort(compare[key]);
 }
 
 /** The items that fit each filter, sorted, and the number of items for each status. */
@@ -389,10 +385,11 @@ export function filterItems(
   items: Item[],
   f: ItemFilters,
   me: string | null,
+  choices: Choices,
 ): { items: Item[]; counts: Record<StatusFilter, number> } {
   const base = items.filter((item) => matchesBase(item, f, me));
   const counts = Object.fromEntries(
-    STATUS_FILTERS.map((status) => [status, base.filter((item) => matchesStatus(item, status, me)).length]),
+    statusFilters(choices).map((status) => [status, base.filter((item) => matchesStatus(item, status, me)).length]),
   ) as Record<StatusFilter, number>;
   return { items: sortItems(base.filter((item) => matchesStatus(item, f.status, me)), f.sort, me), counts };
 }
@@ -459,13 +456,12 @@ export function daysBetween(a: string, b: string): number {
 
 export type DueKind = 'none' | 'overdue' | 'today' | 'soon' | 'later';
 
-/** How a due date relates to *today*. "soon" is 1 to 3 days from now. */
-export function dueState(due: string | null, today: string): { kind: DueKind; days: number } {
-  if (!due) return { kind: 'none', days: 0 };
-  const days = daysBetween(today, due);
-  if (days < 0) return { kind: 'overdue', days: -days };
-  if (days === 0) return { kind: 'today', days };
-  return { kind: days <= 3 ? 'soon' : 'later', days };
+/** The color of a due date with *left* days from the backend. "soon" is 1 to 3 days. */
+export function dueKind(left: number | null): DueKind {
+  if (left === null) return 'none';
+  if (left < 0) return 'overdue';
+  if (left === 0) return 'today';
+  return left <= 3 ? 'soon' : 'later';
 }
 
 /** A number from a field, or null for an empty one. A comma is a decimal point too. */
@@ -520,16 +516,12 @@ export interface Activity {
 export interface CardModel {
   started: Item[];
   want: Item[];
-  /** The items that the person finished in *year*. */
-  done: number;
-  year: number;
   household: Activity[];
 }
 
-/** The data that the card shows for a person at *now*. */
-export function cardModel(lib: Lib, personId: string, now: Date, maxActivity = 5): CardModel {
-  const year = now.getFullYear();
-  const model: CardModel = { started: [], want: [], done: 0, year, household: [] };
+/** The data that the card shows for a person. */
+export function cardModel(lib: Lib, personId: string, maxActivity = 5): CardModel {
+  const model: CardModel = { started: [], want: [], household: [] };
   const people = new Map(lib.people.map((person) => [person.id, person]));
   const updated = (item: Item): string => rowOf(item, personId)!.updated_at;
   for (const item of lib.items) {
@@ -537,7 +529,6 @@ export function cardModel(lib: Lib, personId: string, now: Date, maxActivity = 5
       if (id === personId) {
         if (row.status === 'started') model.started.push(item);
         if (row.status === 'want') model.want.push(item);
-        if (row.status === 'done' && row.finished?.startsWith(`${year}-`)) model.done += 1;
       } else if (row.status && row.status !== 'want' && people.get(id)?.share_status) {
         model.household.push({ person: people.get(id)!, item, row });
       }

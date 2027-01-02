@@ -125,7 +125,7 @@ describe('the card', () => {
   it('shows another person only for an admin', async () => {
     await open({ person: JO });
     expect($('h2').textContent).toBe('Media: Jo');
-    expect(text()).toContain('Finished in 2026: 1');
+    expect(text()).toContain('Finished in 2026: 0');
     card.remove();
     await open({ person: ALEX }, { state: userState() });
     expect($('h2').textContent).toBe('Media: Sam');

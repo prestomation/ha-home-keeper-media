@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import pytest
 from core_support import context, small
+from hypothesis import given
+from hypothesis import strategies as st
 
 from custom_components.home_keeper_media.core import models, rules
 from custom_components.home_keeper_media.core import transitions as tr
@@ -15,6 +17,21 @@ def test_overdue():
     assert rules.is_overdue(loan, "2026-10-05")
     assert not rules.is_overdue(loan | {"returned": "2026-10-05"}, "2026-10-06")
     assert not rules.is_overdue(loan | {"due": None}, "2026-10-06")
+
+
+def test_days_left():
+    loan = models.blank_loan("2026-10-01") | {"due": "2026-10-04"}
+    for today, days in (("2026-10-01", 3), ("2026-10-04", 0), ("2026-11-04", -31)):
+        assert rules.days_left(loan, today) == days
+    assert rules.days_left(loan | {"returned": "2026-10-02"}, "2026-10-03") is None
+    assert rules.days_left(loan | {"due": None}, "2026-10-03") is None
+
+
+@given(due=st.dates(), today=st.dates())
+def test_a_loan_is_overdue_if_no_day_is_left(due, today):
+    loan = models.blank_loan("0001-01-01") | {"due": due.isoformat()}
+    left = rules.days_left(loan, today.isoformat())
+    assert (left < 0) == rules.is_overdue(loan, today.isoformat())
 
 
 def test_copies_are_in_the_order_of_their_time():

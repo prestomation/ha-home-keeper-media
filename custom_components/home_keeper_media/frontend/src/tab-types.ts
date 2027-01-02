@@ -1,5 +1,6 @@
 // The state that the views of the tab read. A view is a function from `ViewCtx` to markup.
 
+import type { Access } from './access';
 import type { ImportReply, Lib } from './types';
 import type { Index, TabRoute } from './utils';
 
@@ -29,8 +30,7 @@ export interface ViewCtx {
   idx: Index;
   route: TabRoute;
   me: string | null;
-  isAdmin: boolean;
-  today: string;
+  can: Access;
   currency: string;
   ui: UiState;
   /** The path of the list to go back to from an item. */

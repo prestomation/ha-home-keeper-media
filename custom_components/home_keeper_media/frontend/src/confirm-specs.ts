@@ -92,6 +92,11 @@ export function deleteShelf(idx: Index, shelf: Shelf): ConfirmContent {
   };
 }
 
+/** The text of a form that the user did not save. */
+export function discardForm(): ConfirmContent {
+  return { title: t('confirm.discard_title'), body: t('confirm.discard'), confirmLabel: t('action.discard') };
+}
+
 /** The import, with the totals of the test run. */
 export function importFile(reply: ImportReply): ConfirmContent {
   const total = (name: 'created' | 'updated' | 'dropped'): number =>

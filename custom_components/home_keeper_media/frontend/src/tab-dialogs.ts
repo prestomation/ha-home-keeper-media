@@ -3,49 +3,16 @@
 // A dialog keeps the typed values in `DialogState.values`. Each render reads them back, so
 // a new kind, a result of the lookup or an error changes the form and loses no text.
 
+import { resultKey, type DialogState } from './dialog';
 import type { Values } from './dom';
+import { isNewTitle } from './forms';
 import { t } from './i18n';
 import { button, formatLabel, ICONS, options, peopleChoices, shelfChoices, tx, type Option } from './markup';
 import { lookupHint } from './tab-lists';
 import type { ViewCtx } from './tab-types';
 import { tmdbNotice } from './tmdb';
-import type { Copy, Item, Kind, LookupResult } from './types';
-import { CONDITIONS, escapeHTML, formatsFor, itemByTitle, KINDS, locationLabel, usedLabels } from './utils';
-
-export type Dialog =
-  | { kind: 'item'; id: string | null }
-  /** Find the record of the lookup for an item. */
-  | { kind: 'link'; id: string }
-  | { kind: 'copy'; itemId: string; id: string | null; wished?: boolean }
-  | { kind: 'move'; id: string }
-  | { kind: 'set-shelf' }
-  | { kind: 'lend'; copyId: string | null }
-  | { kind: 'borrow' }
-  | { kind: 'loan'; id: string }
-  | { kind: 'wish'; id: string | null }
-  | { kind: 'room'; id: string | null }
-  | { kind: 'bookcase'; roomId: string; id: string | null }
-  | { kind: 'shelf'; bookcaseId: string; id: string | null };
-
-export interface DialogState {
-  dialog: Dialog;
-  /** What the fields have now, by name. */
-  values: Values;
-  /** What the fields had at the start, by name. */
-  initial: Values;
-  busy: boolean;
-  error: string;
-  /** The search in the lookup. `results` is null before the first search. */
-  results: LookupResult[] | null;
-  searching: boolean;
-  picked: LookupResult | null;
-  /** An item that this dialog added before a later step failed. */
-  addedId: string | null;
-}
-
-export function newDialog(dialog: Dialog): DialogState {
-  return { dialog, values: {}, initial: {}, busy: false, error: '', results: null, searching: false, picked: null, addedId: null };
-}
+import type { Copy, Item, Kind, Limits, LookupResult } from './types';
+import { escapeHTML, formatsFor, kindsOf, locationLabel, usedLabels } from './utils';
 
 // ── Fields ───────────────────────────────────────────────────────────────────
 
@@ -82,23 +49,23 @@ class Form {
   }
 }
 
-const SHORT = 'maxlength="200"';
-const NAME = 'maxlength="100"';
+/** The longest text of a field, from the backend. */
+const max = (ctx: ViewCtx, type: keyof Limits): string => `maxlength="${ctx.lib.limits[type]}"`;
 const DATE = 'type="date"';
 
 const shelfOptions = (ctx: ViewCtx): Option[] => [['', t('common.no_shelf')], ...shelfChoices(ctx.lib)];
 
-const formatOptions = (kind: Kind, current: Copy['format'] | null): Option[] =>
-  formatsFor(kind, current).map((format) => [format, formatLabel(format)]);
+const formatOptions = (ctx: ViewCtx, kind: Kind, current: Copy['format'] | null): Option[] =>
+  formatsFor(ctx.lib.choices, kind, current).map((format) => [format, formatLabel(format)]);
 
-function kindField(f: Form, first: Kind): string {
-  return f.select('kind', t('field.kind'), KINDS.map((kind): Option => [kind, t(`kind.${kind}`)]), first, 'small', true);
+function kindField(ctx: ViewCtx, f: Form, first: Kind): string {
+  return f.select('kind', t('field.kind'), kindsOf(ctx.lib.choices).map((kind): Option => [kind, t(`kind.${kind}`)]), first, 'small', true);
 }
 
 /** What an item of the kind "other" is. The used labels are suggestions. */
 function labelField(ctx: ViewCtx, f: Form, first = ''): string {
   const list = usedLabels(ctx.lib.items).map((label) => `<option value="${escapeHTML(label)}"></option>`).join('');
-  return `${f.text('label', t('field.label'), first, `${NAME} required list="hkm-labels" placeholder="${tx('field.label_hint')}"`)}<datalist id="hkm-labels">${list}</datalist>`;
+  return `${f.text('label', t('field.label'), first, `${max(ctx, 'name')} required list="hkm-labels" placeholder="${tx('field.label_hint')}"`)}<datalist id="hkm-labels">${list}</datalist>`;
 }
 
 // ── Item ─────────────────────────────────────────────────────────────────────
@@ -121,12 +88,11 @@ function lookupBox(ctx: ViewCtx, state: DialogState, f: Form, query = '', year: 
   if (state.picked) {
     return `<div class="hkm-lookup" data-k="lookup-picked">${resultCard(state.picked, button(t('action.change'), 'lookup-unpick', 'text', 'lookup-unpick'))}${tmdbNotice()}</div>`;
   }
-  const key = (result: LookupResult): string => `${result.ref.source}:${result.ref.id}`;
   const results = state.results
-    ?.map((result) => resultCard(result, button(t('lookup.pick'), 'lookup-pick', 'tonal', `pick-${key(result)}`, `data-value="${escapeHTML(key(result))}"`)))
+    ?.map((result) => resultCard(result, button(t('lookup.pick'), 'lookup-pick', 'tonal', `pick-${resultKey(result)}`, `data-value="${escapeHTML(resultKey(result))}"`)))
     .join('');
   return `<div class="hkm-lookup">
-    <div class="hkm-inline-form">${f.text('query', t('lookup.search_label'), query, 'maxlength="500" type="search" data-enter="lookup"')}${f.text('query_year', t('field.year'), year, 'type="number" min="1870" max="2200" data-enter="lookup"', 'small')}${button(t('action.search'), 'lookup', 'tonal', 'lookup', state.searching ? 'disabled' : '')}</div>
+    <div class="hkm-inline-form">${f.text('query', t('lookup.search_label'), query, `${max(ctx, 'title')} type="search" data-enter="lookup"`)}${f.text('query_year', t('field.year'), year, 'type="number" min="1870" max="2200" data-enter="lookup"', 'small')}${button(t('action.search'), 'lookup', 'tonal', 'lookup')}</div>
     ${state.searching ? `<div class="hkm-muted" role="status">${tx('lookup.searching')}</div>` : ''}
     ${results === undefined ? '' : `<div class="hkm-results" data-k="lookup-results">${results || `<span class="hkm-muted">${tx('lookup.nothing')}</span>`}</div>`}
     ${tmdbNotice()}
@@ -137,19 +103,19 @@ function addItemForm(ctx: ViewCtx, state: DialogState, f: Form): string {
   const kind = f.value('kind', 'movie') as Kind;
   const movie = kind === 'movie';
   const own = state.values.own ?? true;
-  const format = f.value('format', formatsFor(kind)[0]);
+  const format = f.value('format', formatsFor(ctx.lib.choices, kind)[0]);
   const details = state.picked
     ? ''
     : `<div class="hkm-fields">
-        ${f.text('title', t('field.title'), '', 'maxlength="500" required', 'wide')}
+        ${f.text('title', t('field.title'), '', `${max(ctx, 'title')} required`, 'wide')}
         ${f.text('makers', t(movie ? 'field.directors' : 'field.creators'), '', `placeholder="${tx('common.commas')}"`)}
         ${f.text('year', t('field.year'), '', 'type="number" min="1000" max="2200"', 'small')}
         ${f.text('barcode', t('field.barcode'), '', 'inputmode="numeric"')}
       </div>`;
   const copy = own
-    ? `<div class="hkm-fields">${f.select('format', t('field.format'), formatOptions(kind, null), format, '', true)}${format === 'digital' ? '' : f.select('shelf_id', t('field.shelf'), shelfOptions(ctx))}</div>`
+    ? `<div class="hkm-fields">${f.select('format', t('field.format'), formatOptions(ctx, kind, null), format, '', true)}${format === 'digital' ? '' : f.select('shelf_id', t('field.shelf'), shelfOptions(ctx))}</div>`
     : '';
-  return `<div class="hkm-fields">${kindField(f, 'movie')}${movie ? '' : labelField(ctx, f)}</div>
+  return `<div class="hkm-fields">${kindField(ctx, f, 'movie')}${movie ? '' : labelField(ctx, f)}</div>
     ${movie ? lookupBox(ctx, state, f) : ''}
     ${details}
     ${f.check('own', t('dialog.own_copy'), true, '', true)}
@@ -161,26 +127,23 @@ function editItemForm(ctx: ViewCtx, f: Form, item: Item): string {
   const list = (values: string[] | undefined): string => (values ?? []).join(', ');
   const commas = `placeholder="${tx('common.commas')}"`;
   const special = kind === 'movie'
-    ? f.text('original_title', t('field.original_title'), item.movie?.original_title, 'maxlength="500"', 'wide') +
+    ? f.text('original_title', t('field.original_title'), item.movie?.original_title, max(ctx, 'title'), 'wide') +
       f.text('directors', t('field.directors'), list(item.movie?.directors), commas, 'wide') +
       f.text('cast', t('field.cast'), list(item.movie?.cast), commas, 'wide') +
       f.text('runtime', t('field.runtime'), item.movie?.runtime, 'type="number" min="1" max="100000"', 'small')
     : f.text('creators', t('field.creators'), list(item.creators), commas, 'wide');
-  return `<div class="hkm-fields">${kindField(f, item.kind)}${kind === 'other' ? labelField(ctx, f, item.other?.label) : ''}</div>
+  return `<div class="hkm-fields">${kindField(ctx, f, item.kind)}${kind === 'other' ? labelField(ctx, f, item.other?.label) : ''}</div>
     ${kind === item.kind ? '' : `<p class="hkm-muted small" data-k="kind-note">${tx('dialog.kind_change')}</p>`}
     <div class="hkm-fields">
-      ${f.text('title', t('field.title'), item.title, 'maxlength="500" required', 'wide')}
+      ${f.text('title', t('field.title'), item.title, `${max(ctx, 'title')} required`, 'wide')}
       ${special}
       ${f.text('year', t('field.year'), item.year, 'type="number" min="1000" max="2200"', 'small')}
       ${f.text('barcode', t('field.barcode'), item.barcode, 'inputmode="numeric"')}
       ${f.text('genres', t('field.genres'), list(item.genres), commas, 'wide')}
       ${f.text('tags', t('field.tags'), list(item.tags), commas, 'wide')}
     </div>
-    ${f.area('description', t('field.description'), item.description, 20000)}`;
+    ${f.area('description', t('field.description'), item.description, ctx.lib.limits.long)}`;
 }
-
-/** True if *title* is not the title of 1 item in the library. */
-export const isNewTitle = (items: Item[], title: string): boolean => Boolean(title.trim()) && !itemByTitle(items, title);
 
 /**
  * The title of an item: one that is there, or a new one with its kind. The fields of a new
@@ -190,9 +153,9 @@ export const isNewTitle = (items: Item[], title: string): boolean => Boolean(tit
 function titleFields(ctx: ViewCtx, f: Form): string {
   const titles = ctx.lib.items.map((item) => `<option value="${escapeHTML(item.title)}"></option>`).join('');
   const other = f.value('kind', 'movie') === 'other';
-  return `${f.text('title', t('field.title'), '', 'maxlength="500" required list="hkm-titles" data-input="dialog-title"', 'wide')}<datalist id="hkm-titles">${titles}</datalist>
+  return `${f.text('title', t('field.title'), '', `${max(ctx, 'title')} required list="hkm-titles" data-input="dialog-title"`, 'wide')}<datalist id="hkm-titles">${titles}</datalist>
     <fieldset class="hkm-plain" data-k="d-fresh"${isNewTitle(ctx.lib.items, f.value('title')) ? '' : ' hidden disabled'}>
-      <div class="hkm-fields">${kindField(f, 'movie')}${other ? labelField(ctx, f) : ''}</div>
+      <div class="hkm-fields">${kindField(ctx, f, 'movie')}${other ? labelField(ctx, f) : ''}</div>
       <p class="hkm-muted small">${tx('dialog.new_item')}</p>
     </fieldset>`;
 }
@@ -200,31 +163,31 @@ function titleFields(ctx: ViewCtx, f: Form): string {
 // ── Copies and loans ─────────────────────────────────────────────────────────
 
 function copyForm(ctx: ViewCtx, f: Form, item: Item, copy: Copy | undefined): string {
-  const first = copy?.format ?? formatsFor(item.kind)[0];
+  const first = copy?.format ?? formatsFor(ctx.lib.choices, item.kind)[0];
   const digital = f.value('format', first) === 'digital';
-  const conditions: Option[] = [['', t('common.none')], ...CONDITIONS.map((c): Option => [c, t(`condition.${c}`)])];
+  const conditions: Option[] = [['', t('common.none')], ...ctx.lib.choices.conditions.map((c): Option => [c, t(`condition.${c}`)])];
   return `<div class="hkm-fields">
-      ${f.select('format', t('field.format'), formatOptions(item.kind, copy?.format ?? null), first, '', true)}
+      ${f.select('format', t('field.format'), formatOptions(ctx, item.kind, copy?.format ?? null), first, '', true)}
       ${digital ? '' : f.select('shelf_id', t('field.shelf'), shelfOptions(ctx), copy?.shelf_id)}
-      ${f.text('edition', t('field.edition'), copy?.edition, SHORT)}
+      ${f.text('edition', t('field.edition'), copy?.edition, max(ctx, 'short'))}
       ${f.select('condition', t('field.condition'), conditions, copy?.condition, 'small')}
       ${f.text('acquired', t('field.acquired'), copy?.acquired, DATE, 'small')}
-      ${f.text('acquired_from', t('field.acquired_from'), copy?.acquired_from, SHORT)}
+      ${f.text('acquired_from', t('field.acquired_from'), copy?.acquired_from, max(ctx, 'short'))}
       ${f.text('price', t('field.price'), copy?.price, 'inputmode="decimal"', 'small')}
       ${f.text('value', t('field.value'), copy?.value, 'inputmode="decimal"', 'small')}
     </div>
-    ${f.area('note', t('field.note'), copy?.note, 2000)}`;
+    ${f.area('note', t('field.note'), copy?.note, ctx.lib.limits.note)}`;
 }
 
 /** The fields that each loan has. */
-function loanFields(f: Form, party: string, loan: { party?: string; started: string; due: string | null; note: string }): string {
+function loanInputs(ctx: ViewCtx, f: Form, party: string, loan: { party?: string; started: string; due: string | null; note: string }): string {
   return `<div class="hkm-fields">
-      ${f.text('party', t(party), loan.party, `${SHORT} required`)}
+      ${f.text('party', t(party), loan.party, `${max(ctx, 'short')} required`)}
       ${f.text('started', t('loan.started'), loan.started, DATE, 'small')}
       ${f.text('due', t('loan.due'), loan.due, DATE, 'small')}
     </div>
     <p class="hkm-muted small">${tx('loan.task_hint')}</p>
-    ${f.area('note', t('field.note'), loan.note, 2000)}`;
+    ${f.area('note', t('field.note'), loan.note, ctx.lib.limits.note)}`;
 }
 
 /** The copies that can go out: physical, and not lent out now. */
@@ -255,7 +218,7 @@ function body(ctx: ViewCtx, state: DialogState, areas: Option[]): Body | null {
   const d = state.dialog;
   const f = new Form(state.values);
   const person = (): string => f.select('person_id', t('field.person'), peopleChoices(lib), ctx.me ?? lib.people[0]?.id);
-  const blankLoan = { started: ctx.today, due: null, note: '' };
+  const blankLoan = { started: ctx.lib.today, due: null, note: '' };
   const add = t('action.add');
   const save = t('action.save');
   switch (d.kind) {
@@ -302,16 +265,16 @@ function body(ctx: ViewCtx, state: DialogState, areas: Option[]): Body | null {
         submit: t('action.lend'),
         off: !copies.length,
         html: copies.length
-          ? `${f.select('copy_id', t('loan.copy'), copies, d.copyId ?? copies[0][0], 'wide')}${loanFields(f, 'loan.borrower', blankLoan)}`
+          ? `${f.select('copy_id', t('loan.copy'), copies, d.copyId ?? copies[0][0], 'wide')}${loanInputs(ctx, f, 'loan.borrower', blankLoan)}`
           : `<p class="hkm-muted">${tx('loan.no_copies')}</p>`,
       };
     }
     case 'borrow': {
-      const formats: Option[] = [['', t('common.none')], ...formatOptions(f.value('kind', 'movie') as Kind, null)];
+      const formats: Option[] = [['', t('common.none')], ...formatOptions(ctx, f.value('kind', 'movie') as Kind, null)];
       return {
         title: t('action.add_borrowed'),
         submit: add,
-        html: `${titleFields(ctx, f)}<div class="hkm-fields">${person()}${f.select('format', t('field.format'), formats, '', 'small')}</div>${loanFields(f, 'loan.lender', blankLoan)}`,
+        html: `${titleFields(ctx, f)}<div class="hkm-fields">${person()}${f.select('format', t('field.format'), formats, '', 'small')}</div>${loanInputs(ctx, f, 'loan.lender', blankLoan)}`,
       };
     }
     case 'loan': {
@@ -321,7 +284,7 @@ function body(ctx: ViewCtx, state: DialogState, areas: Option[]): Body | null {
       return {
         title: t('dialog.edit_loan'),
         submit: save,
-        html: `<p><b>${escapeHTML(loan.title)}</b></p>${loanFields(f, loan.direction === 'out' ? 'loan.borrower' : 'loan.lender', loan)}${returned}`,
+        html: `<p><b>${escapeHTML(loan.title)}</b></p>${loanInputs(ctx, f, loan.direction === 'out' ? 'loan.borrower' : 'loan.lender', loan)}${returned}`,
       };
     }
     case 'wish': {
@@ -337,7 +300,7 @@ function body(ctx: ViewCtx, state: DialogState, areas: Option[]): Body | null {
       return {
         title: t(room ? 'dialog.edit_room' : 'action.add_room'),
         submit: room ? save : add,
-        html: `${f.text('name', t('field.name'), room?.name, `${NAME} required`, 'wide')}${f.select('area_id', t('field.area'), [['', t('common.none')], ...areas], room?.area_id, 'wide')}<p class="hkm-muted small">${tx('shelves.area_hint')}</p>`,
+        html: `${f.text('name', t('field.name'), room?.name, `${max(ctx, 'name')} required`, 'wide')}${f.select('area_id', t('field.area'), [['', t('common.none')], ...areas], room?.area_id, 'wide')}<p class="hkm-muted small">${tx('shelves.area_hint')}</p>`,
       };
     }
     case 'bookcase': {
@@ -345,7 +308,7 @@ function body(ctx: ViewCtx, state: DialogState, areas: Option[]): Body | null {
       return {
         title: t(bookcase ? 'dialog.edit_bookcase' : 'action.add_bookcase'),
         submit: bookcase ? save : add,
-        html: `${f.text('name', t('field.name'), bookcase?.name, `${NAME} required`, 'wide')}${f.text('note', t('field.note'), bookcase?.note, 'maxlength="2000"', 'wide')}${bookcase ? '' : f.text('shelves', t('dialog.shelf_count'), 4, 'type="number" min="0" max="20"', 'small')}`,
+        html: `${f.text('name', t('field.name'), bookcase?.name, `${max(ctx, 'name')} required`, 'wide')}${f.text('note', t('field.note'), bookcase?.note, max(ctx, 'note'), 'wide')}${bookcase ? '' : f.text('shelves', t('dialog.shelf_count'), 4, 'type="number" min="0" max="20"', 'small')}`,
       };
     }
     case 'shelf': {
@@ -354,7 +317,7 @@ function body(ctx: ViewCtx, state: DialogState, areas: Option[]): Body | null {
       return {
         title: t(shelf ? 'dialog.edit_shelf' : 'action.add_shelf'),
         submit: shelf ? save : add,
-        html: f.text('name', t('field.name'), shelf?.name ?? t('dialog.shelf_default', { n }), `${NAME} required`, 'wide'),
+        html: f.text('name', t('field.name'), shelf?.name ?? t('dialog.shelf_default', { n }), `${max(ctx, 'name')} required`, 'wide'),
       };
     }
   }
@@ -367,7 +330,7 @@ export function renderDialog(ctx: ViewCtx, state: DialogState, areas: Option[]):
   const { title, html, submit, off } = content;
   return `<div class="hkm-scrim" data-act="dialog-scrim">
     <form class="hkm-dialog" data-form="dialog" data-scroll role="dialog" aria-modal="true" aria-labelledby="hkm-dlg-title">
-      <div class="hkm-dlg-head"><h2 id="hkm-dlg-title">${escapeHTML(title)}</h2><button type="button" class="hkm-iconbtn" data-act="dialog-close" data-k="d-x" aria-label="${tx('action.close')}">${ICONS.close}</button></div>
+      <div class="hkm-dlg-head"><h2 id="hkm-dlg-title">${escapeHTML(title)}</h2><button type="button" class="hkm-iconbtn" data-act="dialog-leave" data-k="d-x" aria-label="${tx('action.close')}">${ICONS.close}</button></div>
       <div class="hkm-dlg-body">${html}</div>
       ${state.error ? `<div class="hkm-error" role="alert" data-k="d-error">${escapeHTML(state.error)}</div>` : ''}
       <div class="hkm-dlg-actions">

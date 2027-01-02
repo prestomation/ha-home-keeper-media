@@ -57,10 +57,14 @@ summary: Rules for the Media tab and the card, such as addresses, escaping, ques
 - Deliver the card by 1 path only (`card.py`).
 - An unload keeps the card. Only the removal of the integration deletes it.
 
-## Rules in 2 languages
+## Rules
 
-- A list or a limit that is in Python and in TypeScript goes in
-  `tests/unit/test_frontend_registry.py`.
+- **A rule of the core stays in the core.** If a page needs a value, such as the days to a due date
+  or a limit, `get_state` sends it. Do not calculate it again in TypeScript.
+- A name that must be in both languages goes in `tests/unit/test_frontend_registry.py`.
+- **A rule of a page goes in a module with no page**, such as `page.ts` or `forms.ts`. `tab.ts` and
+  `card.ts` only connect these modules to the page.
+- Each such module is in `mutate` of `stryker.conf.json`.
 
 ## The camera scanner
 
@@ -68,6 +72,10 @@ summary: Rules for the Media tab and the card, such as addresses, escaping, ques
   the first one in `listActions`. Its commands go in `api.ts`, and its deletes through `_confirm`.
 
 ## Tests and pictures
+
+- **Something with steps gets a model test** with the commands of `fast-check`, such as
+  `live.model.test.js`. A rule for all values gets a property test. Break the code 1 time and see
+  the test fail.
 
 - **A change that a user sees gets a screenshot at desktop and at phone width.** Read each picture
   before you commit it. Put its name in `docs/image-manifest.json`.

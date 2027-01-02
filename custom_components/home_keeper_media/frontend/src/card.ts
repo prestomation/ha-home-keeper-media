@@ -5,13 +5,15 @@
 // which leaves out what a user cannot read. The card works without Home Keeper: then it
 // has no links to the tab.
 
+import { accessOf, personFor } from './access';
 import { MediaApi } from './api';
 import { renderKeepFocus } from './dom';
 import { formatAgo, setLanguage, t, tn } from './i18n';
+import { Live } from './live';
 import { button, byline, dataId, href, itemPath, options, personDot, poster, statusPill, tx, txn, wirePosters, type Option } from './markup';
 import { TOKENS } from './styles';
 import { TMDB_CSS, tmdbNotice } from './tmdb';
-import type { HomeAssistant, Item, Lib } from './types';
+import type { HomeAssistant, Item, Lib, Person, RawState } from './types';
 import { buildIndex, cardModel, daysBetween, debounce, escapeHTML, locationLabel, matchesSearch, normalizeState, pickRandom, rowOf, todayISO, type Index } from './utils';
 
 /** The parts of the card. Each one is an option, and a part with no option shows. */
@@ -89,8 +91,18 @@ export class HomeKeeperMediaCard extends HTMLElement {
   private _error = '';
   private _q = '';
   private _pick: string | null = null;
-  private _unsub?: () => void | Promise<void>;
-  private _subscribing = false;
+  private readonly _live = new Live<RawState>({
+    subscribe: (changed) => this._api!.subscribe(changed),
+    onReady: (ready) => this._api!.onReady(ready),
+    read: () => this._api!.getState(),
+    show: (raw) => {
+      this._lib = normalizeState(raw);
+      this._idx = buildIndex(this._lib);
+      this._error = '';
+      this._render();
+    },
+    fail: (err) => this._fail(err),
+  });
   private _lang = '';
   private readonly _root: ShadowRoot;
   private readonly _body: HTMLElement;
@@ -143,59 +155,34 @@ export class HomeKeeperMediaCard extends HTMLElement {
       setLanguage(lang);
       if (!first) this._render();
     }
-    if (first) void this._start();
+    if (first) this._start();
   }
 
   connectedCallback(): void {
-    if (this._hass && !this._unsub) void this._start();
+    this._start();
   }
 
   disconnectedCallback(): void {
-    void this._unsub?.();
-    this._unsub = undefined;
+    this._live.disconnect();
     this._search.cancel();
   }
 
   // ── Data ───────────────────────────────────────────────────────────────────
 
-  private async _start(): Promise<void> {
+  private _start(): void {
+    if (!this._hass || !this.isConnected) return;
     this._render();
-    await this._subscribe();
-    await this._refresh();
+    void this._live.connect();
   }
 
-  private async _subscribe(): Promise<void> {
-    if (this._unsub || this._subscribing) return;
-    this._subscribing = true;
-    try {
-      this._unsub = await this._api!.subscribe(() => void this._refresh());
-      // The card can leave the page while the subscription starts.
-      if (!this.isConnected) {
-        void this._unsub();
-        this._unsub = undefined;
-      }
-    } catch {
-      // The read that comes next shows the error.
-    } finally {
-      this._subscribing = false;
-    }
-  }
-
-  private async _refresh(): Promise<void> {
-    try {
-      this._lib = normalizeState(await this._api!.getState());
-      this._idx = buildIndex(this._lib);
-      this._error = '';
-    } catch (err) {
-      this._error = await this._api!.errorText(err);
-    }
+  private async _fail(err: unknown): Promise<void> {
+    this._error = await this._api!.errorText(err);
     this._render();
   }
 
   /** The person that the card shows. */
   private _person(): string | null {
-    const me = this._lib?.me;
-    return (me?.is_admin && this._config.person) || me?.person_id || null;
+    return this._lib && personFor(this._lib, this._config.person);
   }
 
   // ── Render ─────────────────────────────────────────────────────────────────
@@ -220,7 +207,7 @@ export class HomeKeeperMediaCard extends HTMLElement {
 
   private _sections(lib: Lib, idx: Index, pid: string): string {
     const on = sectionsOn(this._config);
-    const model = cardModel(lib, pid, new Date());
+    const model = cardModel(lib, pid);
     const parts: string[] = [];
     if (on.search) parts.push(this._searchHtml(lib, idx, pid));
     if (on.started) {
@@ -230,7 +217,7 @@ export class HomeKeeperMediaCard extends HTMLElement {
       parts.push(section(t('status.started'), rows || muted('card.no_started')));
     }
     if (on.want) parts.push(this._wantHtml(idx, model.want));
-    if (on.goal) parts.push(this._goalHtml(model.done, idx.person.get(pid)!.yearly_goal, model.year));
+    if (on.goal) parts.push(this._goalHtml(idx.person.get(pid)!, lib.today.slice(0, 4)));
     if (on.household) {
       const today = todayISO(new Date());
       const rows = model.household
@@ -248,7 +235,7 @@ export class HomeKeeperMediaCard extends HTMLElement {
 
   /** The address of the page of an item, or ''. Home Keeper shows its tabs only to an admin. */
   private _href(item: Item): string {
-    return this._lib?.me.is_admin && this._hass?.panels?.['home-keeper'] ? escapeHTML(href(itemPath(item.id))) : '';
+    return this._lib && accessOf(this._lib).openTab && this._hass?.panels?.['home-keeper'] ? escapeHTML(href(itemPath(item.id))) : '';
   }
 
   private _link(item: Item, key: string): string {
@@ -277,7 +264,7 @@ export class HomeKeeperMediaCard extends HTMLElement {
     return section(`${t('status.want')} · ${want.length}`, body);
   }
 
-  private _goalHtml(done: number, goal: number | null, year: number): string {
+  private _goalHtml({ done, yearly_goal: goal }: Person, year: string): string {
     const around = 2 * Math.PI * 26;
     const part = goal ? Math.min(1, done / goal) * around : 0;
     const line = goal ? t('card.goal_of', { done, goal, year }) : t('card.goal_none', { done, year });
@@ -312,16 +299,15 @@ export class HomeKeeperMediaCard extends HTMLElement {
     if (!el) return;
     const { act, id } = el.dataset;
     if (act === 'random') {
-      this._pick = pickRandom(cardModel(this._lib!, this._person()!, new Date()).want, Math.random())?.id ?? null;
+      this._pick = pickRandom(cardModel(this._lib!, this._person()!).want, Math.random())?.id ?? null;
       this._render();
     } else if (act === 'want' || act === 'done') {
       try {
         // The backend sets the dates and the count of a finished item.
         await this._api!.call('set_status', { item_id: id, person_id: this._person(), status: act });
-        await this._refresh();
+        await this._live.refresh();
       } catch (err) {
-        this._error = await this._api!.errorText(err);
-        this._render();
+        await this._fail(err);
       }
     }
   }

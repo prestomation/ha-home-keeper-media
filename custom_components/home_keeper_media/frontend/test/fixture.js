@@ -16,12 +16,13 @@ const copy = (id, item_id, fields) => ({
 const item = (id, title, fields) => ({
   id, kind: 'movie', title, creators: [], year: null, barcode: '', description: '', genres: [], tags: [], notes: '',
   wishlist: null, created_at: '2026-01-01T00:00:00+00:00', updated_at: '2026-01-01T00:00:00+00:00', copies: [], statuses: {},
-  movie: { original_title: '', runtime: null, directors: [], cast: [] }, ref: null, poster: null, poster_source: null, ...fields,
+  movie: { original_title: '', runtime: null, directors: [], cast: [] }, ref: null, poster: null, poster_source: null,
+  made_by: fields.movie?.directors ?? fields.creators ?? [], ...fields,
 });
 
 const loan = (id, direction, item_id, title, fields) => ({
   id, direction, item_id, title, copy_id: null, person_id: null, party: 'Robin', started: '2026-05-01', due: null,
-  returned: null, note: '', format: null, overdue: false, ...fields,
+  returned: null, note: '', format: null, overdue: false, days_left: null, ...fields,
 });
 
 export function state() {
@@ -51,7 +52,7 @@ export function state() {
       item('i-borrowed', 'Winter Signal', { year: 1984 }),
     ],
     loans: [
-      loan('l-out', 'out', 'i-harbor', 'The Glass Harbor', { copy_id: 'c-harbor', due: '2026-05-10', format: 'bluray', note: 'For the holidays' }),
+      loan('l-out', 'out', 'i-harbor', 'The Glass Harbor', { copy_id: 'c-harbor', due: '2026-05-10', days_left: 4, format: 'bluray', note: 'For the holidays' }),
       loan('l-in', 'in', 'i-borrowed', 'Winter Signal', { person_id: ALEX, format: 'dvd' }),
       loan('l-old', 'out', 'i-orbit', 'Orbit of Élan', { copy_id: 'c-orbit', started: '2026-01-02', returned: '2026-02-01' }),
     ],
@@ -75,12 +76,19 @@ export function state() {
       ],
     },
     people: [
-      { person_id: SAM, name: 'Sam', share_status: true, yearly_goal: null, wishlist_todo: 'todo.shop' },
-      { person_id: ALEX, name: 'Alex', share_status: true, yearly_goal: 10, wishlist_todo: null },
+      { person_id: SAM, name: 'Sam', share_status: true, yearly_goal: null, wishlist_todo: 'todo.shop', done_this_year: 0 },
+      { person_id: ALEX, name: 'Alex', share_status: true, yearly_goal: 10, wishlist_todo: null, done_this_year: 1 },
       { person_id: JO, name: 'Jo', share_status: false },
     ],
     me: { person_id: ALEX, is_admin: true },
     lookup: { ready: true },
+    today: '2026-05-06',
+    choices: {
+      kinds: { movie: ['dvd', 'bluray', '4k_bluray', 'digital', 'other'], other: ['other', 'digital'] },
+      statuses: ['want', 'started', 'done', 'dropped'],
+      conditions: ['new', 'fine', 'good', 'fair', 'poor'],
+    },
+    limits: { name: 100, short: 200, title: 500, note: 2000, long: 20000 },
   };
 }
 

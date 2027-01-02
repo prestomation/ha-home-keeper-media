@@ -17,11 +17,12 @@ from homeassistant.components import websocket_api
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError, Unauthorized
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
+from homeassistant.helpers.event import async_track_time_change
 
 from . import people
 from .api_surface import SERVICES, Call
 from .const import DOMAIN, SIGNAL_BOOKS, SIGNAL_CHANGED
-from .core.projections import View
+from .core.projections import View, choices, limits
 from .runtime import loaded
 from .services import FIELDS, async_run, people_rows, todo_lists
 from .store import today
@@ -105,7 +106,9 @@ async def ws_get_state(
 
     view, reply = await hass.async_add_executor_job(read)
     me = {"person_id": caller.person_id, "is_admin": caller.is_admin}
-    reply |= {"people": people_rows(hass, view), "me": me}
+    rows = [row | view.progress(row["person_id"]) for row in people_rows(hass, view)]
+    reply |= {"people": rows, "me": me, "today": day}
+    reply |= {"choices": choices(), "limits": limits()}
     reply["places"]["status"] = media.library.status
     connection.send_result(msg["id"], reply)
 
@@ -117,7 +120,10 @@ def ws_subscribe(
     connection: websocket_api.ActiveConnection,
     msg: dict[str, Any],
 ) -> None:
-    """Tell the client to read again after a change of the document or of the books."""
+    """Tell the client to read again after a change of the document or of the books.
+
+    The client gets the message at midnight too, because ``days_left`` then changes.
+    """
 
     @callback
     def changed(_change: Any = None) -> None:
@@ -127,6 +133,7 @@ def ws_subscribe(
     stops = (
         async_dispatcher_connect(hass, SIGNAL_CHANGED, changed),
         async_dispatcher_connect(hass, SIGNAL_BOOKS, changed),
+        async_track_time_change(hass, changed, hour=0, minute=0, second=0),
     )
 
     @callback

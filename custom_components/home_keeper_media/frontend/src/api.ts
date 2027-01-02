@@ -3,18 +3,13 @@
 // Each command is `home_keeper_media/<service>`, with the fields, the gate and the reply of
 // the service.
 
+import { t } from './i18n';
 import type { ExportReply, HomeAssistant, ImportReply, LookupResult, RawState } from './types';
 
 export const DOMAIN = 'home_keeper_media';
 
 /** The view that takes a poster of the user: POST with the picture as the body. */
 export const POSTER_URL = `/api/${DOMAIN}/posters`;
-
-/** The largest picture that the tab sends. */
-export const MAX_POSTER_BYTES = 10 * 1024 * 1024;
-
-/** The picture types of a poster. */
-export const POSTER_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 
 /** The largest file that the tab reads for an import. */
 export const MAX_IMPORT_BYTES = 50 * 1024 * 1024;
@@ -61,6 +56,13 @@ export class MediaApi {
       },
       { type: `${DOMAIN}/subscribe` },
     );
+  }
+
+  /** Call *ready* each time the connection to Home Assistant comes back. */
+  onReady(ready: () => void): () => void {
+    const { connection } = this.hass;
+    connection.addEventListener?.('ready', ready);
+    return () => connection.removeEventListener?.('ready', ready);
   }
 
   async lookup(query: string, year: number | null): Promise<LookupResult[]> {
@@ -113,6 +115,8 @@ export class MediaApi {
    * and the key of its translation. Home Assistant has the text for each language.
    */
   async errorText(err: unknown): Promise<string> {
+    // A lost connection gives a number.
+    if (typeof err === 'number') return t('common.offline');
     const e = (err ?? {}) as {
       message?: unknown;
       translation_key?: string;

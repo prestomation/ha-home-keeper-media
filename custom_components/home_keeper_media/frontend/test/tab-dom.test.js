@@ -165,6 +165,15 @@ describe('the list', () => {
     expect(host.navigate.mock.calls.every(([, opts]) => opts.replace)).toBe(true);
   });
 
+  it('forgets a search that waits when the user opens an item', async () => {
+    await open();
+    k('q').value = 'gla';
+    k('q').dispatchEvent(new Event('input', { bubbles: true }));
+    await click('i-i-harbor');
+    await new Promise((done) => setTimeout(done, 300));
+    expect(paths()).toEqual(['/items/i-harbor']);
+  });
+
   it('searches after the user stops', async () => {
     await open();
     k('q').value = 'comet';
@@ -351,12 +360,11 @@ describe('the poster', () => {
     expect(host.showToast).toHaveBeenCalledWith('Bad picture');
   });
 
-  it('refuses a file of another type', async () => {
-    const fetchWithAuth = vi.fn();
+  it('shows why the backend refuses a file', async () => {
+    const fetchWithAuth = vi.fn(async () => new Response('{"message":"This is no picture"}', { status: 400 }));
     await open('/items/i-orbit', { fetchWithAuth });
     await upload(new File(['x'], 'a.gif', { type: 'image/gif' }));
-    expect(host.showToast).toHaveBeenCalledWith('Pick a JPEG, PNG or WebP picture of 10 MB or less.');
-    expect(fetchWithAuth).not.toHaveBeenCalled();
+    expect(host.showToast).toHaveBeenCalledWith('This is no picture');
   });
 
   it('asks before it removes the poster', async () => {
@@ -479,6 +487,50 @@ describe('add an item', () => {
       expect(tab.shadowRoot.activeElement).toBe(k('add-item'));
     }
   });
+
+  it('asks before Escape or a tap outside loses typed text', async () => {
+    await open();
+    await click('add-item');
+    type('title', 'Dusk');
+    $('.hkm-scrim').click();
+    expect(confirmText()).toContain('not save');
+    await click('confirm-cancel');
+    expect($('#dlg [name="title"]').value).toBe('Dusk');
+    $('#dlg [name="title"]').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await click('confirm-ok');
+    expect($('#dlg form')).toBeNull();
+    // Cancel says what it does, so it asks nothing.
+    await click('add-item');
+    type('title', 'Dusk');
+    await click('d-cancel');
+    expect([$('#dlg form'), $('.hkm-confirm')]).toEqual([null, null]);
+  });
+
+  it('stays on the page that the user opened while an item was added', async () => {
+    let done;
+    await open('/items', { replies: { add_item: () => new Promise((next) => { done = next; }) } });
+    await click('add-item');
+    type('title', 'Dusk');
+    await submit();
+    tab.route = { path: '/loans' };
+    done({ item: { id: 'i-new' } });
+    await flush();
+    expect(paths()).toEqual([]);
+  });
+
+  it('goes on with the same bookcase after an error', async () => {
+    let fail = true;
+    const add_shelf = () => (fail ? new Error('Busy') : {});
+    const fake = await open('/shelves/r-living', { replies: { add_bookcase: { bookcase: { id: 'b-2' } }, add_shelf } });
+    await click('add-bookcase');
+    type('name', 'New case');
+    type('shelves', '2');
+    await submit();
+    expect(text('[data-k="d-error"]')).toBe('Busy');
+    fail = false;
+    await submit();
+    expect([fake.calls('add_bookcase').length, fake.calls('add_shelf').map((row) => row.name)]).toEqual([1, ['Shelf 1', 'Shelf 1', 'Shelf 2']]);
+  });
 });
 
 describe('edit an item', () => {
@@ -528,8 +580,8 @@ describe('edit an item', () => {
     fake.state.items.shift();
     fake.push();
     await flush();
-    await change($('#dlg [name="kind"]'), 'other');
     expect($('#dlg form')).toBeNull();
+    expect(host.showToast).toHaveBeenCalledWith('The form closed, because its record was deleted.');
   });
 });
 
@@ -668,12 +720,12 @@ describe('rooms and shelves', () => {
     type('name', 'New case');
     type('shelves', '2');
     await submit();
-    expect(fake.calls('add_bookcase')).toEqual([{ room_id: 'r-living', name: 'New case', note: '', order: 1 }]);
-    expect(fake.calls('add_shelf')).toEqual([{ bookcase_id: 'b-2', name: 'Shelf 1', order: 0 }, { bookcase_id: 'b-2', name: 'Shelf 2', order: 1 }]);
+    expect(fake.calls('add_bookcase')).toEqual([{ room_id: 'r-living', name: 'New case', note: '' }]);
+    expect(fake.calls('add_shelf')).toEqual([{ bookcase_id: 'b-2', name: 'Shelf 1' }, { bookcase_id: 'b-2', name: 'Shelf 2' }]);
     await click('as-b-wall');
     expect($('#dlg [name="name"]').value).toBe('Shelf 4');
     await submit();
-    expect(fake.calls('add_shelf').at(-1)).toEqual({ bookcase_id: 'b-wall', name: 'Shelf 4', order: 3 });
+    expect(fake.calls('add_shelf').at(-1)).toEqual({ bookcase_id: 'b-wall', name: 'Shelf 4' });
     await click('eb-b-wall');
     type('note', 'Pine');
     await submit();
@@ -689,7 +741,7 @@ describe('rooms and shelves', () => {
     await click('add-room');
     type('name', 'Den');
     await submit();
-    expect(fake.calls('add_room')).toEqual([{ name: 'Den', area_id: null, order: 2 }]);
+    expect(fake.calls('add_room')).toEqual([{ name: 'Den', area_id: null }]);
     expect(paths().at(-1)).toBe('/shelves/r-attic');
   });
 

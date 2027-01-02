@@ -12,7 +12,7 @@ import { PANEL_VERSION } from 'panel-version';
 
 function loanRow(ctx: ViewCtx, loan: Loan): string {
   const item = ctx.idx.item.get(loan.item_id);
-  const due = dueText(loan, ctx.today);
+  const due = dueText(loan);
   const meta = [
     loan.returned ? loanLabel(loan) : loan.party,
     ctx.idx.person.get(loan.person_id ?? '')?.name,
@@ -23,7 +23,7 @@ function loanRow(ctx: ViewCtx, loan: Loan): string {
   const back = loan.returned
     ? button(t('action.reopen'), 'reopen-loan', 'text', `ro-${loan.id}`, id)
     : button(t('action.return'), 'return-loan', 'tonal', `rl-${loan.id}`, id);
-  const actions = ctx.isAdmin
+  const actions = ctx.can.edit
     ? `${back}${button(t('action.edit'), 'edit-loan', 'text', `el-${loan.id}`, id)}${button(t('action.delete'), 'delete-loan', 'text', `dl-${loan.id}`, id)}`
     : '';
   return `<div class="hkm-listrow ${due.cls}" data-loan="${escapeHTML(loan.id)}">
@@ -42,7 +42,7 @@ export function renderLoans(ctx: ViewCtx): string {
     const on = name === tab;
     return `<a class="hkm-subtab${on ? ' on' : ''}" ${nav(buildPath({ view: 'loans', query: { tab: name } }))} data-replace="1" data-k="lt-${name}"${on ? ' aria-current="page"' : ''}>${tx(`loans.tab_${name}`)} <span class="hkm-seg-n">${loansFor(ctx.lib.loans, name).length}</span></a>`;
   }).join('');
-  const actions = ctx.isAdmin
+  const actions = ctx.can.edit
     ? button(t('action.lend_item'), 'lend', 'primary', 'lend') + button(t('action.add_borrowed'), 'borrow', 'tonal', 'borrow')
     : '';
   const rows = loansFor(ctx.lib.loans, tab).map((loan) => loanRow(ctx, loan)).join('');
@@ -59,7 +59,7 @@ function wishRow(ctx: ViewCtx, item: Item): string {
   const wish = item.wishlist!;
   const person = ctx.idx.person.get(wish.person_id);
   const id = dataId(item.id);
-  const buy = ctx.isAdmin
+  const buy = ctx.can.edit
     ? `<label class="hkm-check"><input type="checkbox" data-chg="wish-buy" ${id} data-k="buy-${escapeHTML(item.id)}"${wish.buy ? ' checked' : ''} />${tx('wishlist.buy')}</label>
       <span class="hkm-row-acts">${button(t('action.got_it'), 'got-it', 'tonal', `got-${item.id}`, id)}${button(t('action.remove'), 'wish-remove', 'text', `wr-${item.id}`, id)}</span>`
     : wish.buy ? `<span class="hkm-pill">${tx('wishlist.buy')}</span>` : '';
@@ -83,10 +83,10 @@ export function renderWishlist(ctx: ViewCtx): string {
       return `<span class="hkm-todo">${personDot(person)}${escapeHTML(`${person.name}: ${list}`)}</span>`;
     })
     .join('');
-  const info = ctx.isAdmin
+  const info = ctx.can.edit
     ? `<div class="hkm-banner info"><div class="hkm-todos">${lists}<span class="hkm-muted small">${tx('wishlist.buy_hint')}</span></div><span class="hkm-spacer"></span>${button(t('action.change'), 'nav', 'text', 'wish-change', 'data-path="/settings"')}</div>`
     : '';
-  const add = ctx.isAdmin ? button(t('action.add_to_wishlist'), 'wish-add', 'primary', 'wish-add') : '';
+  const add = ctx.can.edit ? button(t('action.add_to_wishlist'), 'wish-add', 'primary', 'wish-add') : '';
   return `${navBar(ctx.lib, ctx.route, add)}
   ${info}
   <section class="hkm-card"><div class="hkm-list">${items.map((item) => wishRow(ctx, item)).join('') || `<div class="hkm-empty">${tx('wishlist.empty')}</div>`}</div></section>`;
@@ -100,7 +100,7 @@ function personRow(ctx: ViewCtx, person: Person, lists: Option[]): string {
   const list = person.wishlist_todo;
   // A list that is gone now stays in the menu, so a save does not change it.
   const choices = list && !lists.some(([value]) => value === list) ? [...lists, [list, ctx.todoName(list)] as Option] : lists;
-  const todo = ctx.isAdmin
+  const todo = ctx.can.edit
     ? `<td><select class="hkm-input" data-chg="person" data-key="wishlist_todo" ${id} data-k="pt-${k}" aria-label="${tx('settings.wishlist_list')}">${options(choices, list)}</select></td>`
     : '';
   return `<tr>
@@ -113,16 +113,16 @@ function personRow(ctx: ViewCtx, person: Person, lists: Option[]): string {
 
 /** The settings of the people, the files and the lookup. A user sees only their own row. */
 export function renderSettings(ctx: ViewCtx): string {
-  const people = ctx.lib.people.filter((person) => ctx.isAdmin || person.id === ctx.me);
+  const people = ctx.lib.people.filter((person) => ctx.can.edit || person.id === ctx.me);
   const lists: Option[] = [['', t('settings.no_list')], ...ctx.ui.todoLists.map((list): Option => [list.entity_id, list.name])];
-  const heads = ['field.person', 'settings.share_status', 'settings.yearly_goal', ...(ctx.isAdmin ? ['settings.wishlist_list'] : [])];
+  const heads = ['field.person', 'settings.share_status', 'settings.yearly_goal', ...(ctx.can.edit ? ['settings.wishlist_list'] : [])];
   const table = people.length
     ? `<div class="hkm-tablewrap"><table class="hkm-table">
         <thead><tr>${heads.map((key) => `<th scope="col">${tx(key)}</th>`).join('')}</tr></thead>
         <tbody>${people.map((person) => personRow(ctx, person, lists)).join('')}</tbody>
       </table></div>`
     : `<p class="hkm-muted">${tx('common.no_person')}</p>`;
-  const files = ctx.isAdmin
+  const files = ctx.can.edit
     ? `<section class="hkm-card">
         <h2>${tx('settings.files')}</h2>
         <p class="hkm-muted small">${tx('settings.files_hint')}</p>
@@ -139,7 +139,7 @@ export function renderSettings(ctx: ViewCtx): string {
   <section class="hkm-card">
     <h2>${tx('settings.about')}</h2>
     <p>${tx('common.version', { version: PANEL_VERSION })}</p>
-    ${ctx.isAdmin && !ctx.lib.lookupReady ? lookupHint() : ''}
+    ${ctx.can.edit && !ctx.lib.lookupReady ? lookupHint() : ''}
     ${tmdbNotice()}
   </section>`;
 }

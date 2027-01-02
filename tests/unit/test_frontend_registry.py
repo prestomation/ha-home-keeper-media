@@ -6,10 +6,11 @@ file has each one, so a change on 1 side fails here. It reads the TypeScript as 
 
 from __future__ import annotations
 
+import json
 import re
 from pathlib import Path
 
-from custom_components.home_keeper_media.core import models
+from custom_components.home_keeper_media.core.projections import choices, limits
 
 ROOT = Path(__file__).parents[2] / "custom_components" / "home_keeper_media"
 SRC = ROOT / "frontend" / "src"
@@ -30,23 +31,33 @@ def _words(text: str) -> list[str]:
     return re.findall(r"""['"]([^'"]+)['"]""", text)
 
 
+TYPES = _text(SRC / "types.ts")
 UTILS = _text(SRC / "utils.ts")
 CONST = _text(ROOT / "const.py")
 
 
-def test_kinds_and_formats() -> None:
-    """Each kind has the same formats, with the same first one for a new copy."""
-    block = re.search(r"KIND_FORMATS: [^=]+= \{(.*?)\n\};", UTILS, re.S)
-    assert block
-    rows = re.findall(r"(\w+): \[(.*?)\]", block[1])
-    assert {kind: tuple(_words(formats)) for kind, formats in rows} == {
-        name: kind.formats for name, kind in models.KINDS.items()
-    }
+def _union(name: str) -> tuple[str, ...]:
+    """The texts of a TypeScript type such as ``'a' | 'b'``."""
+    return tuple(_words(_const(TYPES, f"export type {name}")))
 
 
-def test_statuses_and_conditions() -> None:
-    assert tuple(_words(_const(UTILS, "STATUSES"))) == models.STATUSES
-    assert tuple(_words(_const(UTILS, "CONDITIONS"))) == models.CONDITIONS
+def test_types_and_labels() -> None:
+    """The frontend knows each value that ``get_state`` sends, and has its label."""
+    labels = json.loads(_text(SRC / "locales" / "en.json"))
+    values = choices()
+    formats = dict.fromkeys(f for kind in values["kinds"].values() for f in kind)
+    for name, backend in (
+        ("Kind", values["kinds"]),
+        ("Format", formats),
+        ("Status", values["statuses"]),
+        ("Condition", values["conditions"]),
+    ):
+        assert set(_union(name)) == set(backend)
+        for value in backend:
+            assert labels[f"{name.lower()}.{value}"]
+    limit = re.search(r"type Limits = Record<([^,]+),", TYPES)
+    assert limit
+    assert set(_words(limit[1])) == set(limits())
 
 
 def test_names_and_addresses() -> None:

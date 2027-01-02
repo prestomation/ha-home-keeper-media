@@ -1,7 +1,7 @@
 // The data that the tab and the card read.
 //
 // The raw shapes are the reply of `home_keeper_media/get_state` (`core/projections.py`).
-// `state.normalizeState` turns them into `Lib`, which has flat lists in display order.
+// `utils.normalizeState` turns them into `Lib`, which has flat lists in display order.
 
 export type Kind = 'movie' | 'other';
 export type Status = 'want' | 'started' | 'done' | 'dropped';
@@ -68,6 +68,8 @@ export interface Item {
   updated_at: string;
   movie?: { original_title: string; runtime: number | null; directors: string[]; cast: string[] };
   other?: { label: string };
+  /** The directors of a movie, or the creators. */
+  made_by: string[];
   copies: Copy[];
   statuses: Record<string, StatusRow>;
   /** From the lookup. */
@@ -93,6 +95,8 @@ export interface Loan {
   format: Format | null;
   title: string;
   overdue: boolean;
+  /** Below 0 if the loan is overdue. Null for no due date and for a returned loan. */
+  days_left: number | null;
 }
 
 export interface Shelf {
@@ -128,12 +132,25 @@ export interface RawPerson {
   share_status: boolean;
   yearly_goal?: number | null;
   wishlist_todo?: string | null;
+  /** The items that the person finished this year. */
+  done_this_year?: number;
 }
 
 export interface Me {
   person_id: string | null;
   is_admin: boolean;
 }
+
+/** The values that a user can select, in the order of the menus. */
+export interface Choices {
+  /** The formats of each kind. The first one is for a new copy. */
+  kinds: Record<Kind, Format[]>;
+  statuses: Status[];
+  conditions: Condition[];
+}
+
+/** The number of characters that each type of text can have. */
+export type Limits = Record<'name' | 'short' | 'title' | 'note' | 'long', number>;
 
 export interface RawState {
   items: Item[];
@@ -145,6 +162,10 @@ export interface RawState {
   people: RawPerson[];
   me: Me;
   lookup?: { ready: boolean };
+  /** The day in the home, as YYYY-MM-DD. */
+  today: string;
+  choices: Choices;
+  limits: Limits;
 }
 
 export interface Person {
@@ -153,6 +174,8 @@ export interface Person {
   share_status: boolean;
   yearly_goal: number | null;
   wishlist_todo: string | null;
+  /** The items that the person finished this year. */
+  done: number;
   /** The color of the mark, from the order of the people. */
   color: string;
 }
@@ -170,6 +193,9 @@ export interface Lib {
   me: Me;
   /** True if an admin gave the key of the lookup. */
   lookupReady: boolean;
+  today: string;
+  choices: Choices;
+  limits: Limits;
 }
 
 /** 1 result of `lookup`. */
@@ -211,6 +237,8 @@ export interface HomeAssistant {
   panels?: Record<string, unknown>;
   connection: {
     sendMessagePromise<T = unknown>(msg: Record<string, unknown>): Promise<T>;
+    addEventListener?(event: 'ready', cb: () => void): void;
+    removeEventListener?(event: 'ready', cb: () => void): void;
     subscribeMessage<T = unknown>(cb: (msg: T) => void, msg: Record<string, unknown>): Promise<() => void | Promise<void>>;
   };
   fetchWithAuth?: (path: string, init?: RequestInit) => Promise<Response>;
