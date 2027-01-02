@@ -5,8 +5,9 @@ from __future__ import annotations
 import pytest
 from conftest import settle
 from ha_harness import async_capture_events
+from homeassistant.helpers.dispatcher import async_dispatcher_send
 
-from custom_components.home_keeper_media.const import DOMAIN
+from custom_components.home_keeper_media.const import DOMAIN, SIGNAL_LOOKUP
 
 
 @pytest.fixture
@@ -45,7 +46,7 @@ async def test_an_error_has_its_key_and_its_text(ask) -> None:
 
 async def test_get_state(hass, home, ask) -> None:
     result = (await ask("get_state"))["result"]
-    assert set(result) == {"items", "loans", "places", "people", "me"}
+    assert set(result) == {*("items", "loans", "places", "people", "me", "lookup")}
     assert [item["title"] for item in result["items"]] == ["Night Ferry"]
     assert result["places"]["status"] == "own"
     assert result["people"][0]["name"] == "Alex"
@@ -59,6 +60,9 @@ async def test_subscribe(hass, home, ask, call) -> None:
     await call("update_item", item_id=home["item"], year=2000)
     reply = await ask("list_places")
     assert reply["type"] == "result"
+    # The title search started to work.
+    async_dispatcher_send(hass, SIGNAL_LOOKUP)
+    assert (await ask.client.receive_json())["event"] == {"type": "changed"}
 
 
 async def test_the_to_do_lists(hass, ask) -> None:

@@ -40,7 +40,11 @@ from blockbuster import BlockBuster, blockbuster_ctx
 
 ROOT = Path(__file__).resolve().parents[2]
 LIBRARY_SRC = os.environ.get("LIBRARY_SRC", "")
-_PATHS = [ROOT, Path(__file__).parent / "fake_home_keeper"]
+_PATHS = [
+    ROOT,
+    Path(__file__).parent / "fake_home_keeper",
+    ROOT / "tests" / "fake_tmdb",
+]
 if LIBRARY_SRC:
     _PATHS.append(Path(LIBRARY_SRC).resolve())
 for _path in _PATHS:
@@ -50,12 +54,21 @@ for _path in _PATHS:
 # Import the namespace package now. Home Assistant imports ``custom_components`` when it
 # starts, with the test config directory of the harness first on ``sys.path``, and that
 # directory has a regular ``custom_components`` package that would hide the others.
-from ha_harness import MockConfigEntry, async_fire_time_changed  # noqa: E402
+import server as tmdb_server  # noqa: E402
+from ha_harness import (  # noqa: E402
+    AiohttpClientMockResponse,
+    MockConfigEntry,
+    async_fire_time_changed,
+)
 from homeassistant.core import Context  # noqa: E402
 from homeassistant.util import dt as dt_util  # noqa: E402
 
 import custom_components  # noqa: E402, F401
-from custom_components.home_keeper_media.const import DOMAIN  # noqa: E402
+from custom_components.home_keeper_media import tmdb_client  # noqa: E402
+from custom_components.home_keeper_media.const import (  # noqa: E402
+    CONF_TMDB_TOKEN,
+    DOMAIN,
+)
 from custom_components.home_keeper_media.home_keeper import RECHECK_DELAY  # noqa: E402
 from custom_components.home_keeper_media.runner import DELAY  # noqa: E402
 
@@ -207,8 +220,10 @@ def auto_enable_custom_integrations(enable_custom_integrations: Any) -> Any:
 
 
 @pytest.fixture
-async def hk_entry(hass) -> MockConfigEntry:
+async def hk_entry(hass, tmp_path) -> MockConfigEntry:
     """A loaded config entry of the fake Home Keeper."""
+    # The harness of an older Home Assistant has 1 directory for all tests.
+    hass.config.config_dir = str(tmp_path)
     entry = MockConfigEntry(domain="home_keeper", title="Home Keeper")
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
@@ -301,3 +316,74 @@ async def home(hass, media, call) -> dict[str, str]:
     item = await call("add_item", title="Night Ferry", copy={"shelf_id": ids["shelf"]})
     ids |= {"item": item["item"]["id"], "copy": item["item"]["copies"][0]["id"]}
     return ids
+
+
+class FakeTmdb:
+    """TMDB with the invented records of ``tests/fake_tmdb``.
+
+    ``answer`` replaces the reply of each address that has its key in it. It is a status
+    with a body and headers, or an error to raise. ``hold`` stops each read until a test
+    sets it.
+    """
+
+    def __init__(self, mocker: Any) -> None:
+        self._mocker = mocker
+        self.token = tmdb_server.TOKEN
+        self.answer: dict[str, Any] = {}
+        self.hold: asyncio.Event | None = None
+        self.waiting = asyncio.Event()
+        mocker.get(
+            re.compile(r"^https://(api\.themoviedb|image\.tmdb)\.org/"),
+            side_effect=self._reply,
+        )
+
+    @property
+    def calls(self) -> list[Any]:
+        """The address of each request."""
+        return [call[1] for call in self._mocker.mock_calls]
+
+    @property
+    def headers(self) -> list[dict[str, str]]:
+        """The headers of each request."""
+        return [call[3] for call in self._mocker.mock_calls]
+
+    def paths(self) -> list[str]:
+        """The path of each request since the last call of this method."""
+        paths = [url.path for url in self.calls]
+        self._mocker.mock_calls.clear()
+        return paths
+
+    async def _reply(self, method: str, url: Any, _data: Any) -> Any:
+        sent = self._mocker.mock_calls[-1][3].get("Authorization")
+        if self.hold is not None:
+            self.waiting.set()
+            await self.hold.wait()
+        status, body, _ = tmdb_server.reply(str(url), sent)
+        headers = {}
+        for key, answer in self.answer.items():
+            if key in str(url):
+                if isinstance(answer, Exception):
+                    raise answer
+                status, body, *more = answer
+                headers = more[0] if more else {}
+        return AiohttpClientMockResponse(
+            method, url, status=status, response=body, headers=headers
+        )
+
+
+@pytest.fixture
+def tmdb(aioclient_mock, monkeypatch) -> FakeTmdb:
+    """TMDB for a test, with no time between 2 requests."""
+    monkeypatch.setattr(tmdb_client, "INTERVAL", 0.0)
+    return FakeTmdb(aioclient_mock)
+
+
+@pytest.fixture
+async def keyed(hass, tmdb, hk_entry) -> MockConfigEntry:
+    """A loaded config entry with a token of TMDB. It writes real files."""
+    data = {CONF_TMDB_TOKEN: tmdb.token}
+    entry = MockConfigEntry(domain=DOMAIN, title="Home Keeper Media", data=data)
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await settle(hass)
+    return entry

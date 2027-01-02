@@ -40,6 +40,9 @@ ALLOWED_LOGS = {
     "test_store.py::test_a_first_save_that_fails_gets_a_new_try",
     "test_store_file.py::test_a_removal_keeps_a_file_that_cannot_be_read",
     "test_opt_outs.py::test_the_log_check_sees_an_allowed_warning",
+    "test_posters.py::test_a_delete_that_fails_stops_nothing",
+    "test_posters.py::test_a_removal_that_keeps_the_document_keeps_the_own_posters",
+    "test_posters.py::test_an_error_has_a_key_and_a_text",
 }
 
 

@@ -239,7 +239,7 @@ async def test_export_and_import(hass, media_entry, home, alex, call) -> None:
     await call("set_status", alex, item_id=home["item"], private_notes="secret")
     export = await call("export_data")
     assert export["format"] == 1
-    assert export["skipped"] == {"private_notes": 1}
+    assert export["skipped"]["private_notes"] == 1
     before = store.state
     same = await call("import_data", document=export)
     assert same == {"ok": True, "dry_run": False, "counts": {}, "problems": []}

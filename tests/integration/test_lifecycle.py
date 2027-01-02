@@ -43,5 +43,6 @@ def test_the_user_can_download_the_diagnostics(ha: Client) -> None:
         "entry": {"version": 1, "minor_version": 1},
         "home_keeper": "ready",
         "library": "own",
+        "lookup": {"status": "no_key", "links": 0, "with_content": 0},
         "format": 1,
     }
