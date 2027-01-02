@@ -55,9 +55,9 @@ class FakeLibrary:
         self.hass = hass
         self.rooms: list[dict[str, Any]] = []
         self.calls: list[str] = []
-        self.called = asyncio.Event()
         self.error: Exception | None = None
         self.wait: asyncio.Event | None = None
+        self.called = asyncio.Event()
         mock_integration(
             hass,
             MockModule(
@@ -243,7 +243,8 @@ async def test_a_slow_library_stops_nothing(hass, library, home, media, call) ->
     await library.start()
     with patch.object(link_module, "CALL_TIMEOUT", 0.01):
         async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=2))
-        await hass.async_block_till_done()
+        async with asyncio.timeout(5):
+            await library.called.wait()
         # The places are own places until the library answers.
         assert (await call("add_room", name="Attic"))["room"]["name"] == "Attic"
         await hass.async_block_till_done(wait_background_tasks=True)
@@ -258,8 +259,9 @@ async def test_an_unload_during_a_slow_call(hass, library, home, media_entry) ->
     library.wait = asyncio.Event()
     await library.start()
     async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=2))
-    # The pass is a background task, and it stops in its first call.
-    await asyncio.wait_for(library.called.wait(), 10)
+    # The call is in a background task, so Home Assistant does not wait for it.
+    async with asyncio.timeout(5):
+        await library.called.wait()
     store = media_entry.runtime_data.store
     assert await hass.config_entries.async_unload(media_entry.entry_id)
     library.wait.set()
