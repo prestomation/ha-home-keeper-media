@@ -10,7 +10,7 @@ implements:
   - custom_components/home_keeper_media/texts.py
   - custom_components/home_keeper_media/core/projections.py
 related: [core, architecture, shared-places]
-source_hash: df16d4598cca
+source_hash: e8984f3cbcbd
 ---
 
 # Store and services

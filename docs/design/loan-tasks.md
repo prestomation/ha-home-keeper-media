@@ -5,7 +5,7 @@ implements:
   - custom_components/home_keeper_media/core/loan_tasks.py
   - custom_components/home_keeper_media/loan_sync.py
 related: [store-and-services, architecture]
-source_hash: a4b8a2982f54
+source_hash: ad15332fc7d5
 ---
 
 # Loan tasks
@@ -55,6 +55,7 @@ Each user can add a task with such a source. So only the task in the link can en
 | Open | Open, a new due date | Change the due date of the loan |
 | Open, no due date now | Open | Delete the task |
 | Open | The linked one is completed | Return the loan |
+| Open, and the user deleted its task | Open, from this config entry | Delete the task |
 | Returned | Open, with a link | Complete the task |
 | Deleted | Any that this config entry made | Delete the task |
 
@@ -67,6 +68,11 @@ loan does not fit the loan, so the task gets the date of the loan back.
 The user can change a loan or a task during each call of Home Keeper. So a step runs only while the
 loan and its link are the ones of the plan. Each change asks for the next pass. The model test does
 each call in small steps, and the user, an error or a stop can come between them.
+
+**A refusal during a call.** The user can delete a task while a call adds one. So the add waits for
+the changes that are on their way to the disk, and looks at the link again. A refusal in the link
+stays until the loan ends, and a task of ours that comes later goes away. `loan_tasks.Deleted` knows
+which deletion is our own, and for which loans a call adds a task without a link yet.
 
 A step that fails leaves the other steps as they are. The next pass comes 60 seconds later, with 1
 warning in the log until all steps work.
