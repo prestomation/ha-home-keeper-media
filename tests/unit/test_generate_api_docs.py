@@ -5,6 +5,8 @@ from __future__ import annotations
 import importlib.util
 import json
 import re
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -18,12 +20,33 @@ assert _spec and _spec.loader
 gen = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(gen)
 
+#: Runs the script of the first argument, and stops an import of Home Assistant.
+_ALONE = """
+import runpy, sys
+sys.modules["homeassistant"] = None
+del sys.argv[0]
+runpy.run_path(sys.argv[0], run_name="__main__")
+"""
+
 
 @pytest.fixture(scope="module")
 def page() -> str:
     described = yaml.safe_load((gen.COMPONENT / "services.yaml").read_text("utf-8"))
     strings = json.loads((gen.COMPONENT / "strings.json").read_text("utf-8"))
     return gen.render(gen.load_surface(), described, strings)
+
+
+def test_the_script_runs_alone(page: str) -> None:
+    """The docs build runs it with no Home Assistant and no stubs of the tests."""
+    script = ROOT / "ci" / "generate_api_docs.py"
+    done = subprocess.run(
+        [sys.executable, "-c", _ALONE, str(script), "--stdout"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert done.returncode == 0, done.stderr
+    assert done.stdout.strip() == page.strip()
 
 
 def test_each_name_is_there(page: str) -> None:

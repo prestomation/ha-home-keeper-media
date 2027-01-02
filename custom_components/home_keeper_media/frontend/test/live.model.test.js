@@ -1,4 +1,5 @@
 import * as fc from 'fast-check';
+import { runs } from './fast-check-setup.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Live, RETRY_MS } from '../src/live.ts';
 
@@ -78,7 +79,7 @@ describe('Live', () => {
           expect(world.shown).toBe(world.version);
         }
       }),
-      { numRuns: 400 },
+      { numRuns: runs(400) },
     );
   });
 

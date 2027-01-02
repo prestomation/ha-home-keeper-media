@@ -1,4 +1,5 @@
 import * as fc from 'fast-check';
+import { runs } from './fast-check-setup.js';
 import { describe, expect, it } from 'vitest';
 import * as d from '../src/dialog.ts';
 import { buildIndex, normalizeState } from '../src/utils.ts';
@@ -124,7 +125,7 @@ describe('a dialog', () => {
         // The text of a search is no data of the library.
         expect(d.isDirty(s)).toBe(model.title !== 'x' || model.picked !== null);
       }),
-      { numRuns: 300 },
+      { numRuns: runs(300) },
     );
   });
 

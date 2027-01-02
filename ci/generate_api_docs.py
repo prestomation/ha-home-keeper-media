@@ -12,7 +12,7 @@ this after ``sync-docs.mjs``, and the page is not in git.
 
 from __future__ import annotations
 
-import importlib.util
+import importlib
 import json
 import sys
 from pathlib import Path
@@ -21,6 +21,8 @@ from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
 COMPONENT = ROOT / "custom_components" / "home_keeper_media"
+#: The name that the integration has in this script only.
+PACKAGE = "hkm_docs"
 OUT = ROOT / "website" / "developer" / "api.md"
 #: website/scripts/doc-map.mjs has the same title and position.
 TITLE = "API reference"
@@ -42,15 +44,15 @@ descriptions are the text that Home Assistant shows in its dialogs. To start, re
 
 
 def load_surface() -> ModuleType:
-    """Load ``api_surface.py`` alone, because the package needs Home Assistant."""
-    spec = importlib.util.spec_from_file_location(
-        "hkm_api_surface", COMPONENT / "api_surface.py"
-    )
-    assert spec and spec.loader
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[spec.name] = module
-    spec.loader.exec_module(module)
-    return module
+    """Load ``api_surface.py`` with no Home Assistant.
+
+    The ``__init__.py`` of the integration imports Home Assistant. An empty package with
+    the same folder takes its place, so the imports from ``core`` work.
+    """
+    package = ModuleType(PACKAGE)
+    package.__path__ = [str(COMPONENT)]
+    sys.modules[PACKAGE] = package
+    return importlib.import_module(f"{PACKAGE}.api_surface")
 
 
 def cell(text: object) -> str:

@@ -1,4 +1,5 @@
 import * as fc from 'fast-check';
+import { limit, runs } from './fast-check-setup.js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import '../src/tab-index.ts';
 import { fakeHass, flush } from './fake-hass.js';
@@ -95,7 +96,7 @@ describe('the tab', () => {
         const checked = [...commands].map((c) => ({ check: (m) => c.check(m), toString: () => String(c), async run(m, r) { await c.run(m, r); shown(m); } }));
         await fc.asyncModelRun(() => ({ model, real: { fake } }), checked);
       }),
-      { numRuns: 300 },
+      { numRuns: runs(300) },
     );
-  }, 60_000);
+  }, limit(60_000));
 });
