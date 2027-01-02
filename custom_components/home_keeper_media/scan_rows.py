@@ -12,10 +12,12 @@ from collections.abc import Callable, Collection, Iterable
 from .core import rules, scan, transitions
 from .core.fields import MediaError
 from .core.lookup import recognized
-from .core.models import KIND_OTHER, Record, State, blank_read
+from .core.models import Record, State, blank_read
 from .core.transitions import Change, Context
 from .scan_kit import proposal, readers, view
 from .scan_kit import queue as q
+
+_PAIR = {"kind", "label"}
 
 
 def typed_fields(row: q.Row) -> set[str]:
@@ -81,9 +83,9 @@ def _use(state: State, row: q.Row, fields: Collection[str], ctx: Context) -> Cha
     item = transitions.get(state, "items", row.item_id)
     shown = differences(row, item)
     accepted = set(fields)
-    if "label" in accepted and item["kind"] != KIND_OTHER:
-        # Only an item of this kind has a label, so 1 goes with the other.
-        accepted |= {d.field for d in shown if d.field == "kind"}
+    if accepted & _PAIR:
+        # Only an item of the kind "other" has a label, so 1 goes with the other.
+        accepted |= {d.field for d in shown if d.field in _PAIR}
     try:
         values = proposal.accept(rules.scan_values(item), shown, accepted)
     except proposal.StaleProposal as err:
@@ -161,6 +163,14 @@ def without_item_photos(queue: q.Queue) -> q.Queue:
         if row.item_id is not None:
             queue = q.photos_deleted(queue, row.item_id)
     return queue
+
+
+def used_files(
+    queue: q.Queue, of_items: Collection[str], sent: Iterable[Collection[str]]
+) -> set[str]:
+    """The photos that must stay: of an item, of a scan, or that an AI reads now."""
+    of_scans = {photo.file for row in queue.rows for photo in row.photos}
+    return of_scans.union(of_items, *sent)
 
 
 def lost_items(state: State, queue: q.Queue) -> set[str]:

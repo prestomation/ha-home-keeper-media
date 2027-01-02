@@ -87,7 +87,7 @@ def _item_data(kind: str, values: Record, creators: list[str]) -> Record:
     data = {name: values[name] for name in names if name in values}
     if "creator" in values:
         creators = [values["creator"]]
-    if "creator" in values or "kind" in values:
+    if "creator" in values or ("kind" in values and creators):
         # Each kind has its own field for them, so a new kind takes them along.
         if field := KINDS[kind].creators:
             data[kind] = {field: creators}

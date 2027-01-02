@@ -945,6 +945,35 @@ async def test_a_late_second_try_adds_no_second_scan(call, scan, rows) -> None:
     assert len((await call("list_items"))["items"]) == 2
 
 
+async def test_a_late_second_try_of_a_typed_title(call, rows, home) -> None:
+    await call("add_scan", scan_id=A, title="Heat")
+    await call("confirm_scan", scan_id=A)
+    with refused("scan_already_added"):
+        await call("add_scan", scan_id=A, title="Heat")
+    assert await rows() == []
+
+
+async def test_a_second_try_while_the_ai_still_reads(hass, fake, call, scan) -> None:
+    """The item is there, and its answer comes later as a proposal."""
+    fake.go.clear()
+    await scan()
+    await idle(hass)
+    await call("update_scan", scan_id=A, titles=["HEAT"])
+    await call("confirm_scan", scan_id=A)
+    assert await scan() is None
+    assert len((await call("list_items"))["items"]) == 2
+
+
+async def test_a_second_try_after_the_reader_changed(hass, fake, call, scan) -> None:
+    """The scan is there already, so the retry is not for another reader."""
+    await scan(reader_id=ENTITY)
+    await call("set_scan_settings", scan_with="phone")
+    assert (await scan(reader_id=ENTITY))["id"] == A
+    # A title goes to no AI, so its reader does not matter.
+    reply = await call("add_scan", scan_id=B, title="Ronin", reader_id="ai_task.old")
+    assert reply["scan"]["state"] == "ready"
+
+
 async def test_a_photo_with_no_text_for_a_text_ai(
     hass, fake, call, scan, upload, rows
 ) -> None:

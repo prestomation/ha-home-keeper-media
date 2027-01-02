@@ -25,6 +25,7 @@ from custom_components.home_keeper_media.core.fields import MediaError
 from custom_components.home_keeper_media.scan_form import SCAN_FORM
 from custom_components.home_keeper_media.scan_kit import queue as q
 from custom_components.home_keeper_media.scan_kit import view
+from custom_components.home_keeper_media.scan_kit.proposal import FIELDS
 from custom_components.home_keeper_media.scan_kit.readers import ON_PHONE, Reader
 
 sys.path.insert(0, str(Path(__file__).parent / "core"))
@@ -184,9 +185,28 @@ def test_an_accepted_title_that_the_user_typed(state, ctx):
     assert item["read"]["by_hand"] == []
 
 
-def test_a_label_brings_its_kind(state, ctx):
+@pytest.mark.parametrize(
+    "field", list(rules.scan_values(small(context())["items"]["n5"]))
+)
+def test_each_field_that_the_user_accepts_is_used(state, ctx, field):
+    """1 list of fields is in the core, and 1 is in the kit."""
+    other = {
+        "title": "Kite",
+        "kind": "other",
+        "label": "Vinyl",
+        "creator": "Ana",
+        "year": 1999,
+        "barcode": "4006381333931",
+    }
+    assert set(other) <= set(FIELDS)
+    _, item = proposal(state, ctx, other, [field])
+    assert rules.scan_values(item)[field] == other[field]
+
+
+@pytest.mark.parametrize("field", ["kind", "label"])
+def test_a_kind_and_its_label_go_together(state, ctx, field):
     fields = HEAT | {"kind": "other", "label": "Vinyl"}
-    _, item = proposal(state, ctx, fields, ["label"])
+    _, item = proposal(state, ctx, fields, [field])
     assert (item["kind"], rules.label_of(item)) == ("other", "Vinyl")
     assert rules.creators_of(item) == ["Michael Mann"]
     # An item that has a label already keeps its kind.
@@ -246,6 +266,17 @@ def test_read_again_with_no_text(state, ctx):
     assert (queue, scans, skipped) == (q.Queue(), [], ids)
 
 
+def test_the_photos_that_must_stay():
+    queue = q.add(q.Queue(), scanned())
+    used = scan_rows.used_files(queue, {"i.jpg"}, [{"old.jpg"}, {"x.jpg", "a.jpg"}])
+    assert used == {"a.jpg", "b.jpg", "i.jpg", "old.jpg", "x.jpg"}
+
+
+def test_read_again_on_the_phone_needs_a_photo(state):
+    queue, scans, skipped = again(state, q.Queue(), ["n5"], ON_PHONE)
+    assert (queue, scans, skipped) == (q.Queue(), [], ["n5"])
+
+
 # ── All steps ────────────────────────────────────────────────────────────────
 
 
@@ -256,6 +287,7 @@ READING = st.fixed_dictionaries(
         "kind": st.sampled_from(["movie", "other", "other", "book"]),
         "label": st.sampled_from(["CD", "x" * 120]),
         "creator": st.sampled_from(["Ann", "Ben"]),
+        "year": st.sampled_from([1995, 2027]),
     },
 )
 
@@ -270,6 +302,9 @@ class PhotosModel(RuleBasedStateMachine):
         self.queue = q.Queue()
         self.now = 0.0
         self.ids = itertools.count(1)
+        self.disk: set[str] = set()
+        self.reading: dict[str, set[str]] = {}
+        """The photos that the AI has open, by request."""
         self.kept: dict[str, set[str]] = {}
         """The photos of each item that must be there."""
 
@@ -290,6 +325,7 @@ class PhotosModel(RuleBasedStateMachine):
         self.now += 1
         row_id = self.new("s")
         photo = q.Photo(file=f"{row_id}.jpg", side="cover")
+        self.disk.add(photo.file)
         row = q.Row(
             id=row_id,
             user_id="u",
@@ -313,24 +349,57 @@ class PhotosModel(RuleBasedStateMachine):
     def add_the_back(self, number: int) -> None:
         row = self.pick(self.open_rows(), number)
         photo = q.Photo(file=f"{self.new('b')}.jpg", side="back")
+        self.disk.add(photo.file)
         self.queue = q.add_photo(self.queue, row.id, photo, "", AI, self.now, "u")
 
     @rule(fields=READING)
     def answer(self, fields: dict[str, Any]) -> None:
+        """The AI answers the open request, or else the next one."""
         self.now += 1
-        self.queue, row = q.start(self.queue, self.new("r"), self.now)
-        if row is None or row.request is None:
-            return
-        self.queue = q.answer(self.queue, row.request.id, fields, self.now)
+        if not self.reading:
+            self.start_request()
+        if self.reading:
+            request = next(iter(self.reading))
+            del self.reading[request]
+            self.queue = q.answer(self.queue, request, fields, self.now)
+
+    @precondition(lambda self: not self.reading)
+    @rule()
+    def start_request(self) -> None:
+        request = self.new("r")
+        self.queue, row = q.start(self.queue, request, self.now)
+        if row is not None:
+            self.reading[request] = {p.file for p in row.photos}
+
+    @precondition(lambda self: self.reading)
+    @rule()
+    def stop_request(self) -> None:
+        request = self.reading.popitem()[0]
+        self.queue = q.fail(self.queue, request, "scan_stopped", self.now)
+
+    @precondition(lambda self: self.open_rows())
+    @rule(number=st.integers(0, 9))
+    def delete_scan(self, number: int) -> None:
+        row = self.pick(self.open_rows(), number)
+        self.queue, _ = q.remove(self.queue, row.id)
+
+    @rule(days=st.sampled_from([1, 40]))
+    def clean_up(self, days: int) -> None:
+        self.now += days * 86400
+        self.queue, _ = q.expire(self.queue, self.now)
+
+    @rule()
+    def on_this_phone(self) -> None:
+        self.queue = q.phone_only(self.queue, self.now)
 
     @precondition(lambda self: self.ready())
-    @rule(number=st.integers(0, 9), every=st.booleans())
-    def confirm(self, number: int, every: bool) -> None:
+    @rule(number=st.integers(0, 9), part=st.integers(0, 255))
+    def confirm(self, number: int, part: int) -> None:
+        """``part`` has 1 bit for each field that the user accepts."""
         row = self.pick(self.ready(), number)
         old = self.state["items"].get(row.item_id or "")
-        fields = (
-            [d.field for d in scan_rows.differences(row, old)] if old and every else []
-        )
+        shown = scan_rows.differences(row, old) if old else []
+        fields = [d.field for i, d in enumerate(shown) if part >> i & 1]
         before = self.state
         data = {"seen": scan_rows.seen(row, old), "fields": fields}
         change = scan_rows.confirm(self.state, row, data, self.ctx)
@@ -341,9 +410,8 @@ class PhotosModel(RuleBasedStateMachine):
                 assert self.state[section] == before[section]
             if "creator" not in fields:
                 assert rules.creators_of(item) == rules.creators_of(old)
-            # After all fields, nothing is left to accept.
-            if every:
-                assert scan_rows.differences(row, item) == []
+            left = {d.field for d in scan_rows.differences(row, item)}
+            assert not left & set(fields), "an accepted field did not change"
         self.kept[item["id"]] = {p.file for p in row.photos}
         self.queue = q.confirm(self.queue, row.id, item["id"], self.now)
 
@@ -374,7 +442,7 @@ class PhotosModel(RuleBasedStateMachine):
             row_id = self.queue.rows[-1].id
             while q.find(self.queue, row_id).state == q.WAITING:
                 self.answer(fields)
-            self.confirm([r.id for r in self.ready()].index(row_id), True)
+            self.confirm([r.id for r in self.ready()].index(row_id), 255)
             if fields is first:
                 (item_id,) = set(self.kept) - known
                 self.read_again(sorted(self.kept).index(item_id))
@@ -400,6 +468,12 @@ class PhotosModel(RuleBasedStateMachine):
     def the_photos_are_there(self) -> None:
         if not hasattr(self, "kept"):
             return
+        # As `Scans._async_tidy`: a file that nothing uses goes away.
+        of_items = scan.photo_files(self.state)
+        sent = self.reading.values()
+        self.disk &= scan_rows.used_files(self.queue, of_items, sent)
+        rows = {p.file for row in self.queue.rows for p in row.photos}
+        assert self.disk >= rows | of_items | set().union(*sent)
         assert q.problems(self.queue) == []
         assert scan_rows.lost_items(self.state, self.queue) == set()
         for item_id, files in self.kept.items():

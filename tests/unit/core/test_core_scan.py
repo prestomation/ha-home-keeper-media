@@ -187,8 +187,13 @@ def test_a_new_kind_takes_the_creators_along(state, ctx):
     other = use(both.state, item_id, {"kind": "other", "label": "Vinyl"})
     assert rules.creators_of(other.record) == ["Michael Mann", "Ann Lee"]
     assert other.record["creators"] == ["Michael Mann", "Ann Lee"]
-    back = use(other.state, item_id, {"kind": "movie"}).record
-    assert back["kinds"]["movie"]["directors"] == ["Michael Mann", "Ann Lee"]
+    new = tr.update_item(other.state, item_id, {"creators": ["Rin Oda"]}, ctx)
+    back = use(new.state, item_id, {"kind": "movie"}).record
+    assert back["kinds"]["movie"]["directors"] == ["Rin Oda"]
+    # An item with no general creators keeps the directors that it had.
+    bare = tr.update_item(other.state, item_id, {"creators": []}, ctx)
+    back = use(bare.state, item_id, {"kind": "movie"}).record
+    assert rules.creators_of(back) == ["Michael Mann", "Ann Lee"]
     # With the same kind, the creators stay as they are.
     same = use(both.state, item_id, {"year": 1996}).record
     assert rules.creators_of(same) == ["Michael Mann", "Ann Lee"]

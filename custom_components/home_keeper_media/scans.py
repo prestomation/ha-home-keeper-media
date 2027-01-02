@@ -11,6 +11,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import uuid
+from collections import deque
 from collections.abc import Callable, Coroutine, Mapping
 from contextlib import suppress
 from dataclasses import replace
@@ -125,6 +126,8 @@ class Scans:
         )
         #: The photos that the AI has now, by request.
         self._sent: dict[str, set[str]] = {}
+        #: The newest scans that became an item. A title has no photo to know it by.
+        self._confirmed: deque[str] = deque(maxlen=200)
         self._item_files = scan.photo_files(media.state)
         self._used = self._used_files()
         self._reader = self.reader()
@@ -344,8 +347,10 @@ class Scans:
             raise MediaError("field_required", field="title")
 
         def add(queue: q.Queue, now: float) -> q.Queue:
-            known = any(row.id == scan_id for row in queue.rows)
-            if not known and file in self._item_files:
+            if any(row.id == scan_id for row in queue.rows):
+                # Also if another reader is used now, because nothing new goes out.
+                return queue
+            if scan_id in self._confirmed or file in self._item_files:
                 # A late second try, after the user confirmed the scan.
                 raise MediaError("scan_already_added")
             row = q.Row(
@@ -513,6 +518,7 @@ class Scans:
                 )
 
             item = (await self._store.async_apply(step, context=context)).record
+            self._confirmed.append(scan_id)
             # The item is saved. If this fails, the next change saves the queue.
             with suppress(HomeAssistantError, MediaError):
                 await self._runner.put(
@@ -549,9 +555,9 @@ class Scans:
         return user.is_admin or file in self._item_files
 
     def _used_files(self) -> set[str]:
-        rows = self._runner.queue.rows
-        files = self._item_files | {p.file for row in rows for p in row.photos}
-        return files.union(*self._sent.values())
+        return scan_rows.used_files(
+            self._runner.queue, self._item_files, self._sent.values()
+        )
 
     async def _async_tidy(self) -> None:
         """Delete the photos that neither an item nor a scan has now.
