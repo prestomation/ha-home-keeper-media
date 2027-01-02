@@ -4,8 +4,11 @@
   reply. It calls :func:`.services.async_run`.
 * ``get_state`` gives all that the caller can read, in 1 reply.
 * ``subscribe`` sends ``{"type": "changed"}`` after each change. The client then asks
-  for the state again, so an event never has data of another person.
+  for the state again, so an event never has data of another person. An admin also gets
+  ``{"type": "scans_changed"}`` after each step of a scan.
 * ``list_todo_entities`` gives the to-do lists for the wishlist setting. Admin-only.
+* ``get_scan_settings`` gives the settings of the scanner, the AI entities and the size
+  of the photos. Admin-only.
 """
 
 from __future__ import annotations
@@ -20,7 +23,7 @@ from homeassistant.helpers.dispatcher import async_dispatcher_connect
 
 from . import people
 from .api_surface import SERVICES, Call
-from .const import DOMAIN, SIGNAL_BOOKS, SIGNAL_CHANGED
+from .const import DOMAIN, SIGNAL_BOOKS, SIGNAL_CHANGED, SIGNAL_SCANS
 from .core.projections import View
 from .runtime import loaded
 from .services import FIELDS, async_run, people_rows, todo_lists
@@ -30,7 +33,12 @@ from .store import today
 @callback
 def async_register_commands(hass: HomeAssistant) -> None:
     """Register each command."""
-    for command in (ws_get_state, ws_subscribe, ws_list_todo_entities):
+    for command in (
+        ws_get_state,
+        ws_subscribe,
+        ws_list_todo_entities,
+        ws_get_scan_settings,
+    ):
         websocket_api.async_register_command(hass, command)
     for spec in SERVICES:
         name = f"{DOMAIN}/{spec.name}"
@@ -124,10 +132,17 @@ def ws_subscribe(
         message = websocket_api.event_message(msg["id"], {"type": "changed"})
         connection.send_message(message)
 
-    stops = (
+    @callback
+    def scans_changed() -> None:
+        message = websocket_api.event_message(msg["id"], {"type": "scans_changed"})
+        connection.send_message(message)
+
+    stops = [
         async_dispatcher_connect(hass, SIGNAL_CHANGED, changed),
         async_dispatcher_connect(hass, SIGNAL_BOOKS, changed),
-    )
+    ]
+    if connection.user.is_admin:
+        stops.append(async_dispatcher_connect(hass, SIGNAL_SCANS, scans_changed))
 
     @callback
     def stop() -> None:
@@ -152,3 +167,20 @@ def ws_list_todo_entities(
         for entity_id, name in sorted(todo_lists(hass).items())
     ]
     connection.send_result(msg["id"], {"lists": lists})
+
+
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/get_scan_settings"})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_get_scan_settings(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Send the settings of the scanner."""
+    try:
+        scans = loaded(hass).scans
+    except HomeAssistantError as err:
+        _send_error(connection, msg["id"], err)
+        return
+    connection.send_result(msg["id"], await scans.async_settings())

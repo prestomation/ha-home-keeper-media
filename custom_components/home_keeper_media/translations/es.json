@@ -193,6 +193,30 @@
     },
     "import_other_item": {
       "message": "El registro {id} pertenece a otro elemento."
+    },
+    "scan_gone": {
+      "message": "El escaneo ya no existe."
+    },
+    "scan_exists": {
+      "message": "Ya hay un escaneo para este elemento."
+    },
+    "scan_busy": {
+      "message": "El escaneo ya está en curso."
+    },
+    "scan_nothing_to_send": {
+      "message": "La IA no puede leer este escaneo. Revisa los ajustes de escaneo y las fotos."
+    },
+    "scan_already_added": {
+      "message": "El escaneo ya está en la biblioteca."
+    },
+    "scan_changed": {
+      "message": "Los valores han cambiado entretanto. Míralos otra vez."
+    },
+    "scan_reader_changed": {
+      "message": "El lector de los escaneos ha cambiado, así que no se ha enviado nada. Mira su nombre e inténtalo de nuevo."
+    },
+    "ai_entity_not_found": {
+      "message": "{entity_id} no es una entidad de IA de Home Assistant."
     }
   },
   "services": {
@@ -829,6 +853,10 @@
         "wishlist_todo": {
           "name": "Lista de deseos",
           "description": "La lista de tareas para los elementos que comprar. Solo un usuario administrador puede definirla."
+        },
+        "scan_auto": {
+          "name": "Fotos automáticas",
+          "description": "El escáner hace una foto por sí solo cuando puede leer un título."
         }
       }
     },
@@ -931,6 +959,208 @@
     "list_people": {
       "name": "Listar personas",
       "description": "Devolver las personas y sus ajustes de medios."
+    },
+    "add_scan": {
+      "name": "Añadir escaneo",
+      "description": "Añadir un escaneo de una portada o un lomo. Lo lee una IA o el teléfono, y nada entra en la biblioteca antes de que lo confirmes.",
+      "fields": {
+        "scan_id": {
+          "name": "Escaneo",
+          "description": "Un ID nuevo de 32 dígitos hexadecimales. El mismo ID otra vez es el mismo escaneo."
+        },
+        "shelf_id": {
+          "name": "Estante",
+          "description": "El ID del estante para el nuevo ejemplar."
+        },
+        "file": {
+          "name": "Foto",
+          "description": "El nombre de archivo de una foto que ya está subida."
+        },
+        "side": {
+          "name": "Cara",
+          "description": "La cara del elemento que aparece en la foto."
+        },
+        "text": {
+          "name": "Texto",
+          "description": "El texto que el teléfono ha leído en esta cara."
+        },
+        "titles": {
+          "name": "Títulos",
+          "description": "Los posibles títulos que ha encontrado el teléfono, los mejores primero."
+        },
+        "title": {
+          "name": "Título",
+          "description": "Un título que ha escrito el usuario."
+        },
+        "automatic": {
+          "name": "Automático",
+          "description": "El escáner ha hecho la foto por sí solo, así que el escaneo espera unos segundos antes de ir a la IA."
+        },
+        "on_phone": {
+          "name": "En este teléfono",
+          "description": "No enviar el escaneo a una IA."
+        },
+        "reader_id": {
+          "name": "ID del lector",
+          "description": "El ID del lector que ha visto el usuario. Si ahora es otro lector, da un error y no se envía nada."
+        }
+      }
+    },
+    "add_scan_photo": {
+      "name": "Añadir foto al escaneo",
+      "description": "Añadir a un escaneo una foto de otra cara. Después una IA lee todas las fotos del escaneo.",
+      "fields": {
+        "scan_id": {
+          "name": "Escaneo",
+          "description": "El ID del escaneo."
+        },
+        "file": {
+          "name": "Foto",
+          "description": "El nombre de archivo de una foto que ya está subida."
+        },
+        "side": {
+          "name": "Cara",
+          "description": "La cara del elemento que aparece en la foto."
+        },
+        "text": {
+          "name": "Texto",
+          "description": "El texto que el teléfono ha leído en esta cara."
+        },
+        "on_phone": {
+          "name": "En este teléfono",
+          "description": "No enviar el escaneo a una IA."
+        },
+        "reader_id": {
+          "name": "ID del lector",
+          "description": "El ID del lector que ha visto el usuario. Si ahora es otro lector, da un error y no se envía nada."
+        }
+      }
+    },
+    "update_scan": {
+      "name": "Actualizar escaneo",
+      "description": "Dar a un escaneo un título escrito o el resultado del teléfono, o elegir qué muestra.",
+      "fields": {
+        "scan_id": {
+          "name": "Escaneo",
+          "description": "El ID del escaneo."
+        },
+        "title": {
+          "name": "Título",
+          "description": "Un título que ha escrito el usuario."
+        },
+        "texts": {
+          "name": "Textos",
+          "description": "El texto que ha leído el teléfono, para cada cara."
+        },
+        "titles": {
+          "name": "Títulos",
+          "description": "Los posibles títulos que ha encontrado el teléfono, los mejores primero."
+        },
+        "show_newest": {
+          "name": "Mostrar el resultado más reciente",
+          "description": "Mostrar el resultado más reciente del escaneo."
+        },
+        "wait_for_back": {
+          "name": "Esperar la parte trasera",
+          "description": "Retener el escaneo hasta que esté la foto de la parte trasera, como máximo 1 minuto."
+        }
+      }
+    },
+    "read_scan": {
+      "name": "Leer escaneo con IA",
+      "description": "Enviar un escaneo a la IA otra vez.",
+      "fields": {
+        "scan_id": {
+          "name": "Escaneo",
+          "description": "El ID del escaneo."
+        },
+        "reader_id": {
+          "name": "ID del lector",
+          "description": "El ID del lector que ha visto el usuario. Si ahora es otro lector, da un error y no se envía nada."
+        }
+      }
+    },
+    "stop_scan": {
+      "name": "Detener escaneo",
+      "description": "Detener la petición a la IA para un escaneo. Las fotos se conservan.",
+      "fields": {
+        "scan_id": {
+          "name": "Escaneo",
+          "description": "El ID del escaneo."
+        }
+      }
+    },
+    "confirm_scan": {
+      "name": "Confirmar escaneo",
+      "description": "Añadir el elemento escaneado a la biblioteca. Para un elemento que se ha leído de nuevo, usar los campos elegidos.",
+      "fields": {
+        "scan_id": {
+          "name": "Escaneo",
+          "description": "El ID del escaneo."
+        },
+        "choice": {
+          "name": "Elección",
+          "description": "El ID de otro título entre las opciones del escaneo."
+        },
+        "fields": {
+          "name": "Campos",
+          "description": "Para un elemento que se ha leído de nuevo: los campos que se deben cambiar. Sin ningún campo, el elemento se queda como está."
+        },
+        "seen": {
+          "name": "Valores vistos",
+          "description": "El valor \"seen\" del escaneo. Si los valores han cambiado después, la llamada da un error."
+        }
+      }
+    },
+    "delete_scan": {
+      "name": "Borrar escaneo",
+      "description": "Borrar un escaneo con sus fotos. Las fotos de un elemento de la biblioteca se conservan.",
+      "fields": {
+        "scan_id": {
+          "name": "Escaneo",
+          "description": "El ID del escaneo."
+        }
+      }
+    },
+    "read_again": {
+      "name": "Leer elementos de nuevo",
+      "description": "Leer de nuevo las fotos guardadas de elementos. Nada cambia antes de que confirmes cada resultado.",
+      "fields": {
+        "item_ids": {
+          "name": "Elementos",
+          "description": "Los ID de los elementos."
+        },
+        "on_phone": {
+          "name": "En este teléfono",
+          "description": "No enviar el escaneo a una IA."
+        },
+        "reader_id": {
+          "name": "ID del lector",
+          "description": "El ID del lector que ha visto el usuario. Si ahora es otro lector, da un error y no se envía nada."
+        }
+      }
+    },
+    "set_scan_settings": {
+      "name": "Definir ajustes de escaneo",
+      "description": "Elegir quién lee los escaneos.",
+      "fields": {
+        "scan_with": {
+          "name": "Escanear con",
+          "description": "\"Automático\" usa la IA preferida de Home Assistant si hay una, o si no el teléfono."
+        },
+        "ai_entity_id": {
+          "name": "IA",
+          "description": "La IA para \"Escanear con\" cuando es IA. Vacío es la IA preferida de Home Assistant."
+        }
+      }
+    },
+    "delete_scan_photos": {
+      "name": "Borrar fotos de escaneo",
+      "description": "Borrar las fotos de escaneo guardadas de todos los elementos. Los elementos se conservan."
+    },
+    "list_scans": {
+      "name": "Listar escaneos",
+      "description": "Listar los escaneos sin confirmar y quién lee el siguiente escaneo."
     }
   }
 }

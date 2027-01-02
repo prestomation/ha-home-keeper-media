@@ -64,6 +64,7 @@ Each check catches a failure that leaves no trace on its own.
 | **Reference docs** | `tests/unit/test_reference_docs.py` | An event, a service or an access that the docs show in another way. |
 | **Service fields** | `tests/component/test_services.py` | A field that `services.yaml` lacks, or a choice that the core does not know. |
 | **Admin gates** | `tests/unit/test_admin_gates.py`, `tests/component/test_privilege.py` | An admin-only operation that a command or a service leaves open. |
+| **Copy of the scanner** | `tests/unit/test_scanner_copy.py` | A change of `scan_kit/` in this repository. |
 | **Reads of a list** | `tests/unit/core/test_core_projections.py` | A list that reads all copies or loans again for each item. |
 | **Translations** | `tests/unit/test_translations_parity.py` | A missing key, a different placeholder, or English text in another locale. |
 | **Localized exceptions** | `tests/unit/test_exception_translations.py` | An error that a user can see with no `translation_key`, and an error key with no text or other placeholders. |

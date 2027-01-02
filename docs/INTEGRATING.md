@@ -24,6 +24,7 @@ The storage file and the websocket commands can change with each version. The ta
 | Loans | `lend_copy`, `borrow_item`, `return_loan`, `update_loan`, `delete_loan` |
 | People | `set_status`, `clear_status`, `set_person_settings` |
 | Wishlist | `add_to_wishlist`, `remove_from_wishlist` |
+| Scans | `add_scan`, `add_scan_photo`, `update_scan`, `read_scan`, `stop_scan`, `confirm_scan`, `delete_scan`, `read_again`, `list_scans`, `set_scan_settings`, `delete_scan_photos` |
 | Files | `export_data`, `import_data` |
 | Reads | `list_items`, `get_item`, `list_places`, `list_loans`, `list_people` |
 
@@ -84,6 +85,34 @@ response_variable: found
 Each item has its `copies` with the place, and `statuses` by person. A copy has `where`: `shelf`,
 `loan`, `digital` or `none`. With `person_id` and no `status`, the reply has the items with a
 status of that person that the caller can read.
+
+### Scan a cover
+
+An AI of Home Assistant reads the photo of a cover, or the caller gives the text. Each service here
+is only for an admin.
+
+1. Make an id of 32 random hexadecimal digits for the scan, and one for the photo.
+2. Send the JPEG with `POST` to `/api/home_keeper_media/scan_photos/<photo id>.jpg?side=cover`.
+   `side` is `cover`, `spine` or `back`. The reply has the name `file`.
+3. Call `add_scan` with `scan_id`, `file`, `side` and `shelf_id`. `text` and `titles` are what the
+   caller read on the cover.
+4. Wait for the event `home_keeper_media_scan_reading_finished`, if an AI reads the scan. Then call
+   `list_scans`. The `state` of a row is `waiting`, `reading`, `ready` or `failed`.
+5. Call `confirm_scan`. This adds the item with its copy.
+
+The same `add_scan` again changes nothing, also after `confirm_scan` or `delete_scan`. The reply
+then has `scan: null`. A photo that an item of the library has already fails with
+`scan_already_added`.
+
+`list_scans` has the `reader` of the next scan. Give its `id` as `reader_id`, and the scan goes
+only to that reader. `on_phone: true` sends nothing to an AI.
+
+A row has `seen`, a mark of its values. Give it to `confirm_scan`, and the call fails if the values
+changed after that, such as by the answer of an AI.
+
+`read_again` reads the stored photos of up to 500 items again. Its rows have `differences`. Call
+`confirm_scan` with the names of the `fields` to change. The fields `kind` and `label` always change
+together, because only an item of the kind `other` has a label.
 
 ### Import and export
 

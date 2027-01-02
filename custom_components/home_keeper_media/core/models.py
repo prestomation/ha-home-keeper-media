@@ -20,7 +20,11 @@ later version adds a kind with 1 more entry.
 
 ``local`` has 1 map for each purpose: ``tasks`` by loan id, ``todo`` by item id,
 ``todo_remove`` for the to-do items that must go, and ``lookup`` by item id for the
-content that a title search keeps for some time.
+content that a title search keeps for some time. ``scan`` has the queue of the scans and
+the settings of the scanner.
+
+``read`` of an item tells how a scan read it: the reader, its certainty, the time, and
+the fields that the user typed. It is None for an item with no scan.
 
 The ``status`` of a row can be None. The person then has only a rating, dates or notes.
 
@@ -81,6 +85,8 @@ FORMAT_DIGITAL = "digital"
 CONDITIONS = ("new", "fine", "good", "fair", "poor")
 STATUSES = ("want", "started", "done", "dropped")
 DIRECTIONS = ("out", "in")
+#: The sides of an item that a scan can have.
+SIDES = ("cover", "spine", "back")
 
 _NAME = text_of(MAX_NAME, required=True)
 
@@ -173,6 +179,7 @@ STATUS_FIELDS: dict[str, Check] = {
 }
 PERSON_FIELDS: dict[str, Check] = {
     "share_status": boolean,
+    "scan_auto": boolean,
     "wishlist_todo": id_or_none,
     "yearly_goal": int_of(1, 10_000),
 }
@@ -232,10 +239,21 @@ def blank_item(now: str) -> Record:
         "refs": {},
         "kinds": {},
         "photos": [],
+        "read": None,
         "wishlist": None,
         "created_at": now,
         "updated_at": now,
     }
+
+
+def blank_photo() -> Record:
+    """A photo of a scan. ``text`` is what the phone read, for a later reading."""
+    return {"id": "", "file": "", "side": "cover", "text": "", "added_at": ""}
+
+
+def blank_read(now: str) -> Record:
+    """How a scan read an item. ``by`` is ``ai``, ``phone`` or empty."""
+    return {"by": "", "name": "", "certainty": 0.0, "at": now, "by_hand": []}
 
 
 def blank_copy(now: str) -> Record:
@@ -286,7 +304,12 @@ def blank_status(now: str) -> Record:
 
 def blank_person() -> Record:
     """The settings of a person who has set nothing."""
-    return {"share_status": True, "wishlist_todo": None, "yearly_goal": None}
+    return {
+        "share_status": True,
+        "scan_auto": True,
+        "wishlist_todo": None,
+        "yearly_goal": None,
+    }
 
 
 def check_item(data: Record) -> tuple[str | None, Record, dict[str, Record]]:

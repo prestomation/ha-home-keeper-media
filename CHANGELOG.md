@@ -4,6 +4,14 @@ Each change that a user can see is in this file. The format is
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the versions follow
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html). `RELEASE.md` has the release steps.
 
+## [0.1.0b4]
+
+### Added
+
+- **[Scan of a cover](https://github.com/prestomation/ha-home-keeper-media/blob/main/docs/INTEGRATING.md#scan-a-cover).**
+  An AI of Home Assistant reads the photo of a cover or a spine, and you confirm each item. Nothing
+  goes to an AI if you select "On this phone".
+
 ## [0.1.0b2]
 
 ### Added

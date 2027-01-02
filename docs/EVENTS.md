@@ -41,12 +41,17 @@ An event has ids only. Use `home_keeper_media.get_item` to read the item.
 | `home_keeper_media_wishlist_updated` | The mark `buy` changes. | `item_id`, `person_id`, `changed` |
 | `home_keeper_media_wishlist_removed` | An item leaves the wishlist. | `item_id`, `person_id` |
 | `home_keeper_media_person_settings_updated` | The settings of a person change. | `person_id`, `changed` |
+| `home_keeper_media_scan_photos_removed` | An admin deletes the scan photos of all items. | `items` |
+| `home_keeper_media_scan_reading_finished` | The AI has no more work for a scan, with an answer or with an error. Also if the user stops the request or gives the title first. | `id`, `item_id`, `state` |
 | `home_keeper_media_data_imported` | An import is saved. | `created`, `updated`, `problems` |
 
 - `changed` is the list of the changed fields.
 - `direction` is `out` for a lent copy and `in` for a borrowed item. A borrowed item has no copy, so
   `copy_id` is null.
 - `shared` is true while Home Keeper Library owns the places.
+- `items` is the number of items that had photos.
+- `state` is `ready` or `failed`. `item_id` is the item of the scan, or null if the user did not
+  confirm a new scan yet.
 - `created` and `updated` have the number of records for each section, such as `{"items": 12}`.
   `problems` is the number of problems. An import fires this 1 event and no event for each record.
 
