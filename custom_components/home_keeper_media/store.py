@@ -138,7 +138,7 @@ class MediaStore:
 
     async def async_saved(self) -> None:
         """Wait for each change that came before, so that ``state`` has it."""
-        await self._alone.async_wait()
+        await self._alone.async_done()
 
     async def async_import(
         self,
