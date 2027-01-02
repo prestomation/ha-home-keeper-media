@@ -64,7 +64,13 @@ data:
 ```
 
 `status` is `want`, `started`, `done` or `dropped`. `person_id` is the entity or the id of a person.
-Without it, the call is for the person of the user.
+Without it, the call is for the person of the user. `status: null` removes only the status, and
+`clear_status` removes the rating, the dates and the notes too.
+
+### End a loan or open it again
+
+`return_loan` ends a loan today. `update_loan` with `returned` sets another day, and
+`returned: null` opens the loan again. A copy can have only 1 open loan.
 
 ### Find an item
 
@@ -77,7 +83,8 @@ response_variable: found
 ```
 
 Each item has its `copies` with the place, and `statuses` by person. A copy has `where`: `shelf`,
-`loan`, `digital` or `none`.
+`loan`, `digital` or `none`. With `person_id` and no `status`, the reply has the items with a
+status of that person that the caller can read.
 
 ### Scan a cover
 
@@ -103,9 +110,11 @@ changed after that, such as by the answer of an AI.
 
 ### Import and export
 
-`export_data` gives a document, and `import_data` takes it. `dry_run: true` checks a document and
-changes nothing. The reply has the number of new and changed records, and a list of `problems`. An
-import never deletes a record.
+`export_data` gives a document, and `import_data` takes it. `dry_run: true` checks a document
+and changes nothing. The reply has the number of new and changed records, and a list of
+`problems`. An import never deletes a record. If a person who is here does not share their
+status, this setting stays. A `wishlist_todo` that Home Assistant does not have also stays out.
+`problems` names both with the level `warning`.
 
 ### Errors
 
@@ -126,7 +135,8 @@ of the user.
 ## Home Keeper
 
 An open loan with a due date is a task in Home Keeper. Its source is
-`{"home_keeper_media": {"loan_id": "<id>"}}`. If you complete the task, the loan is returned.
+`{"home_keeper_media": {"loan_id": "<id>"}}`. If you complete the task, the loan is returned. A
+new due date in Home Keeper goes to the loan too. The loan stays when you delete its task.
 
 ## Home Keeper Library
 

@@ -5,7 +5,7 @@ from __future__ import annotations
 import copy
 
 import pytest
-from core_support import NOW, TODAY, context, small
+from core_support import NOW, TODAY, context, small, todo_link
 
 from custom_components.home_keeper_media.core import (
     document,
@@ -17,6 +17,10 @@ from custom_components.home_keeper_media.core import (
 )
 from custom_components.home_keeper_media.core import transitions as tr
 from custom_components.home_keeper_media.core.fields import MediaError
+
+#: The link of an item, and what is left to do after the item leaves the wishlist.
+LINK = todo_link()
+LEAVES = {"todo.alex u1": {"entity_id": "todo.alex", "uid": "u1"}}
 
 
 @pytest.fixture
@@ -276,18 +280,18 @@ def test_delete_item(state, ctx):
     state = tr.set_status(state, "n5", "alex", {}, ctx).state
     state = tr.set_status(state, "n5", "sam", {}, ctx).state
     state = tr.set_status(state, "n8", "sam", {}, ctx).state
-    local = {"tasks": {"n7": 1, "x": 2}, "todo": {"n5": 3}, "lookup": {"n5": 4}}
+    local = {"tasks": {"n7": 1, "x": 2}, "todo": {"n5": LINK}, "lookup": {"n5": 4}}
     change = tr.delete_item(state | {"local": local}, "n5")
     assert list(change.state["items"]) == ["n8"]
     assert change.state["copies"] == change.state["loans"] == {}
     assert list(change.state["statuses"]) == ["sam"]
     assert list(change.state["statuses"]["sam"]) == ["n8"]
-    assert change.state["local"] == {"tasks": {"x": 2}, "todo": {}, "lookup": {}}
-    assert change.dropped == (
-        tr.Dropped("tasks", "n7", 1),
-        tr.Dropped("todo", "n5", 3),
-        tr.Dropped("lookup", "n5", 4),
-    )
+    assert change.state["local"] == {
+        "tasks": {"x": 2},
+        "todo": {},
+        "todo_remove": LEAVES,
+        "lookup": {},
+    }
     assert [name for name, _ in fired(change)] == [
         "loan_removed",
         "copy_removed",
@@ -446,12 +450,58 @@ def test_update_and_delete_loan(state, ctx):
     gone = tr.delete_loan(state | {"local": {"tasks": {"n7": 1}}}, "n7")
     assert gone.state["loans"] == {}
     assert gone.state["local"] == {"tasks": {}}
-    assert gone.dropped == (tr.Dropped("tasks", "n7", 1),)
     assert gone.record["id"] == "n7"
     assert fired(gone)[0][0] == "loan_removed"
 
 
 # ── Status ───────────────────────────────────────────────────────────────────
+
+
+def test_a_loan_can_end_and_open_again(state, ctx):
+    lent = tr.lend(state, "n6", {"party": "P", "started": "2026-01-01"}, ctx).state
+    state = tr.remember(lent, "tasks", "n7", {"task_id": "t"}).state
+    ids = {"id": "n7", "item_id": "n5", "copy_id": "n6", "direction": "out"}
+    end = tr.update_loan(state, "n7", {"returned": "2026-02-01", "note": "ok"})
+    assert end.record["returned"] == "2026-02-01"
+    assert fired(end) == [
+        ("loan_returned", ids),
+        ("loan_updated", ids | {"changed": ["note"]}),
+    ]
+    only = tr.update_loan(state, "n7", {"returned": "2026-02-01"})
+    assert fired(only) == [("loan_returned", ids)]
+    # The task of the time before is done, so its link goes.
+    assert end.state["local"] == state["local"]
+    back = tr.update_loan(end.state, "n7", {"returned": None})
+    assert back.record["returned"] is None
+    assert back.state["local"] == {"tasks": {}}
+    assert fired(back) == [("loan_updated", ids | {"changed": ["returned"]})]
+    other = tr.update_loan(end.state, "n7", {"returned": "2026-03-01"})
+    assert fired(other) == [("loan_updated", ids | {"changed": ["returned"]})]
+    assert refused(tr.update_loan, state, "n7", {"returned": "2025-12-31"}) == (
+        "returned_before_start",
+        {},
+    )
+    again = tr.lend(end.state, "n6", {"party": "Q"}, ctx).state
+    assert refused(tr.update_loan, again, "n7", {"returned": None}) == (
+        "copy_already_lent",
+        {},
+    )
+    digital = tr.update_copy(end.state, "n6", {"format": "digital"}).state
+    assert refused(tr.update_loan, digital, "n7", {"returned": None}) == (
+        "digital_no_loan",
+        {},
+    )
+    for call in (tr.lend, tr.borrow):
+        args = ("n5", "alex") if call is tr.borrow else ("n6",)
+        data = {"party": "P", "returned": "2030-01-01"}
+        key, where = refused(call, end.state, *args, data, ctx)
+        assert (key, where) == ("unknown_field", {"field": "returned"})
+
+
+def test_a_borrowed_item_opens_again(state, ctx):
+    state = tr.borrow(state, "n5", "alex", {"party": "P"}, ctx).state
+    state = tr.return_loan(state, "n7", ctx).state
+    assert tr.update_loan(state, "n7", {"returned": None}).record["returned"] is None
 
 
 def test_set_status(state, ctx):
@@ -476,6 +526,52 @@ def test_set_status(state, ctx):
     data = {"status": "started", "started": "2026-01-01"}
     own = tr.set_status(state, "n5", "alex", data, ctx).record
     assert own["started"] == "2026-01-01"
+
+
+@pytest.mark.parametrize(
+    ("before", "after"),
+    [
+        ({}, None),
+        ({"rating": 4}, {"status": None, "rating": 4}),
+        ({"private_notes": "Mine"}, {"status": None, "private_notes": "Mine"}),
+        ({"started": "2026-01-02"}, {"status": None, "started": "2026-01-02"}),
+        ({"finished": "2026-01-03"}, {"status": None, "finished": "2026-01-03"}),
+        (
+            {"times": 2, "finished": "2026-01-03", "rating": 5},
+            {"status": "done", "times": 2, "finished": "2026-01-03", "rating": 5},
+        ),
+    ],
+)
+def test_unwant(state, ctx, before, after):
+    state = tr.add_item(state, {"title": "Other"}, ctx).state
+    for key, data in (("n5", before), ("n7", {})):
+        state = tr.set_status(state, key, "alex", {"status": "want"} | data, ctx).state
+    later = context("z", now="2026-11-01T00:00:00+00:00")
+    change = tr.unwant(state, ["gone", "n5", "n5"], "alex", later)
+    rows = change.state["statuses"]["alex"]
+    assert rows["n7"] == state["statuses"]["alex"]["n7"]
+    if after is None:
+        assert "n5" not in rows
+    else:
+        blank = models.blank_status("2026-11-01T00:00:00+00:00")
+        assert rows["n5"] == blank | after
+    ids = {"item_id": "n5", "person_id": "alex"}
+    assert fired(change) == [("status_changed", ids | {"changed": ["status"]})]
+
+
+def test_unwant_leaves_each_other_status(state, ctx):
+    state = tr.set_status(state, "n5", "alex", {"status": "started"}, ctx).state
+    assert tr.unwant(state, ["n5"], "alex", ctx).state == state
+    assert tr.unwant(state, ["n5"], "sam", ctx).state["statuses"] is state["statuses"]
+
+
+def test_no_status(state, ctx):
+    data = {"status": "want", "rating": 2}
+    state = tr.set_status(state, "n5", "alex", data, ctx).state
+    change = tr.set_status(state, "n5", "alex", {"status": None}, ctx)
+    assert (change.record["status"], change.record["rating"]) == (None, 2)
+    again = tr.set_status(change.state, "n5", "alex", {"status": "done"}, ctx)
+    assert again.record["times"] == 1
 
 
 def test_clear_status(state, ctx):
@@ -537,16 +633,20 @@ def test_wishlist(state, ctx):
     assert buy.record["wishlist"] == {"person_id": "alex", "buy": True, "added_at": NOW}
     assert tr.wish(buy.state, key, "alex", later, buy=True).events == ()
     gone = ("wishlist_removed", {"item_id": key, "person_id": "alex"})
-    local = {"local": {"todo": {key: 1}, "lookup": {key: 2}}}
+    local = {"local": {"todo": {key: LINK}, "lookup": {key: 2}}}
     same = tr.wish(buy.state | local, key, "alex", later)
-    assert same.dropped == ()
+    assert same.state["local"] == local["local"]
     # The to-do item is on the list of the first person.
     other = tr.wish(buy.state | local, key, "sam", later)
-    assert other.dropped == (tr.Dropped("todo", key, 1),)
     assert fired(other) == [("wishlist_added", {"item_id": key, "person_id": "sam"})]
     off = tr.unwish(buy.state | local, key)
     assert off.record["wishlist"] is None
-    assert off.state["local"] == {"todo": {}, "lookup": {key: 2}}
+    assert other.state["local"]["todo_remove"] == LEAVES
+    assert off.state["local"] == {
+        "todo": {},
+        "todo_remove": LEAVES,
+        "lookup": {key: 2},
+    }
     assert fired(off) == [gone]
     assert refused(tr.unwish, off.state, key) == ("not_on_wishlist", {})
     bought = tr.add_copy(buy.state, key, {}, ctx)
@@ -556,6 +656,62 @@ def test_wishlist(state, ctx):
     second = tr.add_copy(owned.state, "n5", {}, ctx)
     assert second.state["items"]["n5"]["wishlist"] is not None
     assert refused(tr.wish, state, "n5", "", ctx)[0] == "field_required"
+
+
+@pytest.mark.parametrize("link", [todo_link(None), todo_link(bought=True)])
+def test_a_to_do_item_that_stays_on_its_list(state, ctx, link):
+    """It is done, or its id is not known."""
+    state = tr.wish(state, "n5", "alex", ctx).state | {"local": {"todo": {"n5": link}}}
+    assert tr.unwish(state, "n5").state["local"] == {"todo": {}}
+
+
+@pytest.mark.parametrize("known", [None, "u1"])
+def test_an_item_leaves_its_list(state, ctx, known):
+    """The plan can know the id before the link has it."""
+    state = tr.wish(state, "n5", "alex", ctx).state
+    state |= {"local": {"todo": {"n5": todo_link(known), "x": LINK}}}
+    before = copy.deepcopy(state)
+    change = tr.leave_list(state, "n5", "u1")
+    assert state == before
+    assert change.events == ()
+    assert change.state["local"] == {"todo": {"x": LINK}, "todo_remove": LEAVES}
+    gone = tr.leave_list(state, "n5", None)
+    assert gone.state["local"] == {"todo": {"x": LINK}}
+
+
+def test_equal_uids_of_2_lists(state, ctx):
+    state |= {"local": {"todo_remove": LEAVES}}
+    state = tr.wish(state, "n5", "alex", ctx).state
+    state["local"]["todo"] = {"n5": todo_link(entity_id="todo.gifts")}
+    assert tr.unwish(state, "n5").state["local"]["todo_remove"] == LEAVES | {
+        "todo.gifts u1": {"entity_id": "todo.gifts", "uid": "u1"}
+    }
+
+
+def test_a_list_with_a_new_name(state):
+    for person, todo in (("alex", "todo.alex"), ("sam", "todo.sam")):
+        state = tr.set_person(state, person, {"wishlist_todo": todo}).state
+    other = todo_link("u2", entity_id="todo.sam")
+    state |= {"local": {"todo": {"n5": LINK, "n6": other}, "todo_remove": LEAVES}}
+    before = copy.deepcopy(state)
+    change = tr.rename_list(state, "todo.alex", "todo.new")
+    assert state == before
+    people = change.state["people"]
+    assert people["alex"]["wishlist_todo"] == "todo.new"
+    assert people["sam"]["wishlist_todo"] == "todo.sam"
+    new = {"entity_id": "todo.new", "uid": "u1"}
+    assert change.state["local"] == {
+        "todo": {"n5": LINK | {"entity_id": "todo.new"}, "n6": other},
+        "todo_remove": {"todo.new u1": new},
+    }
+    assert fired(change) == [
+        ("person_settings_updated", {"person_id": "alex", "changed": ["wishlist_todo"]})
+    ]
+    none = tr.rename_list(state | {"local": {}}, "todo.alex", "todo.new").state
+    assert none["people"]["alex"]["wishlist_todo"] == "todo.new"
+    same = tr.rename_list(state, "todo.x", "todo.y")
+    assert (same.state, same.events) == (state, ())
+    assert same.state["local"] is state["local"]
 
 
 def test_remember(state):
@@ -578,11 +734,11 @@ def test_2_steps_are_1_change(state, ctx):
     assert change.record["shelf_id"] == "n4"
     assert change.record["item_id"] in change.state["items"]
     assert [event.name for event in change.events] == ["item_added", "copy_added"]
-    local = state | {"local": {"todo": {"n5": 1}, "lookup": {"n5": 2}}}
+    local = state | {"local": {"todo": {"n5": LINK}, "lookup": {"n5": 2}}}
     both = tr.remember(local, "x", "y", 1).then(lambda s, _: tr.delete_item(s, "n5"))
-    assert [row.purpose for row in both.dropped] == ["todo", "lookup"]
     later = tr.delete_item(local, "n5").then(lambda s, _: tr.remember(s, "x", "y", 1))
-    assert [row.purpose for row in later.dropped] == ["todo", "lookup"]
+    left = {"todo": {}, "lookup": {}, "todo_remove": LEAVES, "x": {"y": 1}}
+    assert both.state["local"] == later.state["local"] == left
 
 
 def test_a_transition_leaves_its_document(state, ctx):

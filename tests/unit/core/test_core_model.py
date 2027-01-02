@@ -18,6 +18,7 @@ import hypothesis.strategies as st
 from core_support import (
     check_events,
     copy_fields,
+    dates,
     hex_context,
     item_fields,
     loan_fields,
@@ -295,6 +296,10 @@ class MediaMachine(RuleBasedStateMachine):
     def return_loan(self, n):
         self.apply(tr.return_loan, self.pick("loans", n), self.ctx)
 
+    @rule(n=PICK, returned=st.none() | dates)
+    def end_or_open_a_loan(self, n, returned):
+        self.apply(tr.update_loan, self.pick("loans", n), {"returned": returned})
+
     @rule(n=PICK)
     def delete_loan(self, n):
         self.apply(tr.delete_loan, self.pick("loans", n))
@@ -302,6 +307,19 @@ class MediaMachine(RuleBasedStateMachine):
     @rule(data=status_fields, n=PICK, person=PEOPLE)
     def set_status(self, data, n, person):
         self.apply(tr.set_status, self.pick("items", n), person, data, self.ctx)
+
+    @rule(n=PICK, person=PEOPLE)
+    def unwant(self, n, person):
+        key = self.pick("items", n)
+        old = self.state["statuses"].get(person, {}).get(key)
+        self.apply(tr.unwant, [key], person, self.ctx)
+        new = self.state["statuses"].get(person, {}).get(key)
+        if old and old["status"] != "want":
+            assert new == old
+        elif new:
+            other = ("status", "updated_at")
+            assert all(new[k] == old[k] for k in old if k not in other)
+            assert new["status"] != "want"
 
     @rule(n=PICK, person=PEOPLE)
     def clear_status(self, n, person):
@@ -401,7 +419,9 @@ class MediaMachine(RuleBasedStateMachine):
         entry = self.library.entry_id if self.library else None
         seen = places.Library(self.status, entry)
         step = places.next_step(self.state, seen)
-        if step == "merge":
+        if step == "merge" or (
+            step == "mirror" and places.is_lost(self.state, self.library.places)
+        ):
             self.merge()
         elif step == "mirror":
             self.state = places.mirror(self.state, self.library.places).state
@@ -487,6 +507,19 @@ class MediaMachine(RuleBasedStateMachine):
         self.status = "ready"
         self.refresh()
         assert len(self.state["shelves"]) == shelves
+
+    @precondition(lambda self: self.status == "ready")
+    @rule()
+    def the_library_loses_its_file(self):
+        """Home Assistant starts it with no data, and the config entry is the same."""
+        before = places.places_of(self.state)
+        for section in self.library.places.values():
+            section.clear()
+        copies = self.state["copies"]
+        self.refresh()
+        assert self.state["copies"] == copies
+        for section, rows in before.items():
+            assert self.state[section].keys() == rows.keys()
 
     @precondition(lambda self: self.status == "ready")
     @rule(n=PICK, back=st.booleans())

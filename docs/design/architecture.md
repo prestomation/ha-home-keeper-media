@@ -10,7 +10,7 @@ implements:
   - custom_components/home_keeper_media/home_keeper.py
   - custom_components/home_keeper_media/runner.py
 related: [core, shared-places, store-and-services, cover-scan]
-source_hash: fe9999195b2c
+source_hash: c35d5db3ec3e
 ---
 
 # Architecture
@@ -48,7 +48,7 @@ Home Keeper gives it a place in the panel.
 | `scan_kit/` | A copy of Home Keeper Scanner, which nobody changes here | In part |
 | `library.py`, `shelf_items.py` | The link to Home Keeper Library ([shared places](shared-places.md)) | Yes |
 | `loan_sync.py`, `wishlist_sync.py` | The links to the tasks and to the to-do lists | Yes |
-| `runner.py` | 1 run of a link for many changes | Yes |
+| `runner.py` | 1 run of a link for many changes, and a new try after a failure | Yes |
 | `sensor.py`, `todo.py` | The [entities](entities.md) | Yes |
 | `__init__.py` | Setup, unload and removal of the config entry | Yes |
 

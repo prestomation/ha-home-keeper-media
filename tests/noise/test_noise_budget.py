@@ -31,6 +31,8 @@ def _run(
 
 def test_cold_start(ha: HomeAssistantClient, baseline: Baseline) -> None:
     # The counts since the probe set up, which is before the integration. Runs first.
+    # The fixture has no document, so this setup saves 1. A later one saves none:
+    # ``test_store.py::test_only_the_first_setup_saves_a_document``.
     boot = dt.datetime.now(dt.UTC) - dt.timedelta(minutes=10)
     _run(ha, baseline, "cold_start", None, reset=False, since=boot)
 

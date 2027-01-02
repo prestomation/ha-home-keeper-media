@@ -52,6 +52,11 @@ def small(ctx: tr.Context) -> dict[str, Any]:
     return tr.add_copy(state, "n5", {"shelf_id": "n3"}, ctx).state
 
 
+def todo_link(uid="u1", *, bought=False, entity_id="todo.alex") -> dict[str, Any]:
+    """The link of an item to its to-do item."""
+    return {"entity_id": entity_id, "uid": uid, "bought": bought}
+
+
 _text = st.text(max_size=12).map(str.strip)
 # The same name must come often, because places with 1 name are the hard case.
 names = st.sampled_from(["A", "A", "a", "Á", "B", "Shelf 1", "!!!", "x" * 100])
@@ -106,7 +111,7 @@ loan_fields = st.fixed_dictionaries(
 status_fields = st.fixed_dictionaries(
     {},
     optional={
-        "status": st.sampled_from(models.STATUSES),
+        "status": st.none() | st.sampled_from(models.STATUSES),
         "rating": st.none() | st.integers(1, 5),
         "started": st.none() | dates,
         "finished": st.none() | dates,

@@ -19,6 +19,10 @@
     "home_keeper_not_set_up": {
       "title": "Home Keeperia ei ole määritetty",
       "description": "Home Keeper Media vaatii ladatun Home Keeper -integraation. Lisää Home Keeper -integraatio tai ota se käyttöön."
+    },
+    "todo_list_missing": {
+      "title": "Tehtävälista puuttuu",
+      "description": "Home Keeper Media lisää ostettavat asiat tälle tehtävälistalle: {lists}. Home Assistantissa ei ole sitä nyt. Lisää lista uudelleen tai valitse toinen toiminnolla `home_keeper_media.set_person_settings`."
     }
   },
   "entity": {
@@ -160,6 +164,9 @@
     "document_damaged": {
       "message": "Tallennetuissa tiedoissa on vaurio kohdassa {section}. Tiedosto pysyy ennallaan. Palauta se varmuuskopiosta ja lataa sitten Home Keeper Media uudelleen."
     },
+    "document_missing": {
+      "message": "Tallennettujen tietojen tiedosto puuttuu: {file}. Palauta se varmuuskopiosta ja lataa sitten Home Keeper Media uudelleen. Jos haluat aloittaa tyhjästä, poista Home Keeper Media ja lisää se uudelleen."
+    },
     "document_unknown_kind": {
       "message": "Tallennetuissa tiedoissa on kohde, jonka laji on \"{kind}\". Tämä versio tuntee: {kinds}. Päivitä Home Keeper Media."
     },
@@ -176,7 +183,10 @@
       "message": "Asiakirjassa on tietue {id} useammin kuin 1 kerran."
     },
     "import_no_record": {
-      "message": "{field} {id} ei ole asiakirjassa eikä kodissa."
+      "message": "{field} {id} ei ole asiakirjassa."
+    },
+    "import_share_kept": {
+      "message": "{id} ei jaa tilaansa. Tuonti säilyttää tämän asetuksen."
     },
     "import_other_item": {
       "message": "Tietue {id} kuuluu toiseen kohteeseen."
@@ -383,7 +393,7 @@
       "fields": {
         "title": {
           "name": "Nimeke",
-          "description": "Kohteen nimi."
+          "description": "Kohteen nimeke."
         },
         "kind": {
           "name": "Laji",
@@ -445,7 +455,7 @@
         },
         "title": {
           "name": "Nimeke",
-          "description": "Kohteen nimi."
+          "description": "Kohteen nimeke."
         },
         "kind": {
           "name": "Laji",
@@ -717,6 +727,10 @@
           "name": "Eräpäivä",
           "description": "Eräpäivä."
         },
+        "returned": {
+          "name": "Palautettu",
+          "description": "Palautuspäivä. Tyhjä arvo avaa lainan uudelleen."
+        },
         "note": {
           "name": "Muistiinpano",
           "description": "Lyhyt muistiinpano."
@@ -805,7 +819,7 @@
     },
     "clear_status": {
       "name": "Tyhjennä tila",
-      "description": "Poista henkilön tila, arvio ja muistiinpanot kohteelta. Muu kuin ylläpitäjä voi tyhjentää vain oman tilansa.",
+      "description": "Poista henkilön tila, arvosana ja muistiinpanot kohteelta. Muu kuin ylläpitäjä voi tyhjentää vain oman tilansa.",
       "fields": {
         "item_id": {
           "name": "Kohde",
@@ -867,7 +881,7 @@
       "fields": {
         "query": {
           "name": "Haku",
-          "description": "Teksti nimessä, tekijöissä, genreissä tai tunnisteissa."
+          "description": "Teksti nimekkeessä, tekijöissä, genreissä tai tunnisteissa."
         },
         "kind": {
           "name": "Laji",

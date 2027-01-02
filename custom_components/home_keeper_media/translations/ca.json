@@ -19,6 +19,10 @@
     "home_keeper_not_set_up": {
       "title": "Home Keeper no està configurat",
       "description": "Home Keeper Media necessita una integració Home Keeper carregada. Afegeix o activa la integració Home Keeper."
+    },
+    "todo_list_missing": {
+      "title": "Falta una llista de tasques",
+      "description": "Home Keeper Media posa les coses per comprar en aquesta llista de tasques: {lists}. Ara Home Assistant no la té. Torna a afegir la llista o tria'n una altra amb l'acció `home_keeper_media.set_person_settings`."
     }
   },
   "entity": {
@@ -140,7 +144,7 @@
       "message": "Només un exemplar físic pot ser en un prestatge. Canvia el format o treu el prestatge."
     },
     "digital_no_loan": {
-      "message": "Només es pot deixar un exemplar físic."
+      "message": "Només es pot prestar un exemplar físic."
     },
     "copy_already_lent": {
       "message": "L'exemplar està prestat. Retorna primer el préstec."
@@ -160,6 +164,9 @@
     "document_damaged": {
       "message": "Les dades desades estan malmeses a {section}. El fitxer es queda com està. Restaura'l des d'una còpia de seguretat i torna a carregar Home Keeper Media."
     },
+    "document_missing": {
+      "message": "El fitxer amb les dades desades no hi és: {file}. Restaura'l des d'una còpia de seguretat i torna a carregar Home Keeper Media. Per començar de zero, elimina Home Keeper Media i torna'l a afegir."
+    },
     "document_unknown_kind": {
       "message": "Les dades desades tenen un element del tipus «{kind}». Aquesta versió coneix: {kinds}. Actualitza Home Keeper Media."
     },
@@ -176,7 +183,10 @@
       "message": "El document té el registre {id} més d'1 vegada."
     },
     "import_no_record": {
-      "message": "{field} {id} no és ni al document ni a la casa."
+      "message": "{field} {id} no és al document."
+    },
+    "import_share_kept": {
+      "message": "{id} no comparteix el seu estat. La importació manté aquesta opció."
     },
     "import_other_item": {
       "message": "El registre {id} pertany a un altre element."
@@ -257,7 +267,7 @@
         },
         "force": {
           "name": "Força",
-          "description": "Elimina també el contingut. Els exemplars queden sense prestatge."
+          "description": "Esborra també el contingut. Els exemplars queden sense prestatge."
         }
       }
     },
@@ -319,7 +329,7 @@
         },
         "force": {
           "name": "Força",
-          "description": "Elimina també el contingut. Els exemplars queden sense prestatge."
+          "description": "Esborra també el contingut. Els exemplars queden sense prestatge."
         }
       }
     },
@@ -365,7 +375,7 @@
     },
     "delete_shelf": {
       "name": "Esborra un prestatge",
-      "description": "Elimina un prestatge. Un prestatge amb exemplars necessita force.",
+      "description": "Esborra un prestatge. Un prestatge amb exemplars necessita force.",
       "fields": {
         "shelf_id": {
           "name": "Prestatge",
@@ -373,7 +383,7 @@
         },
         "force": {
           "name": "Força",
-          "description": "Elimina també el contingut. Els exemplars queden sense prestatge."
+          "description": "Esborra també el contingut. Els exemplars queden sense prestatge."
         }
       }
     },
@@ -436,7 +446,7 @@
       }
     },
     "update_item": {
-      "name": "Actualitza un element",
+      "name": "Canvia un element",
       "description": "Canvia els detalls d'un element.",
       "fields": {
         "item_id": {
@@ -494,8 +504,8 @@
       }
     },
     "delete_item": {
-      "name": "Elimina un element",
-      "description": "Elimina un element amb els seus exemplars, préstecs i estats.",
+      "name": "Esborra un element",
+      "description": "Esborra un element amb els seus exemplars, préstecs i estats.",
       "fields": {
         "item_id": {
           "name": "Element",
@@ -611,7 +621,7 @@
     },
     "delete_copy": {
       "name": "Esborra un exemplar",
-      "description": "Elimina un exemplar i els seus préstecs.",
+      "description": "Esborra un exemplar i els seus préstecs.",
       "fields": {
         "copy_id": {
           "name": "Exemplar",
@@ -620,7 +630,7 @@
       }
     },
     "lend_copy": {
-      "name": "Deixa un exemplar",
+      "name": "Presta un exemplar",
       "description": "Presta un exemplar a una altra persona.",
       "fields": {
         "copy_id": {
@@ -650,8 +660,8 @@
       }
     },
     "borrow_item": {
-      "name": "Afegeix un element prestat",
-      "description": "Registra un element que una persona ha demanat prestat.",
+      "name": "Afegeix un element manllevat",
+      "description": "Registra un element que una persona ha manllevat.",
       "fields": {
         "item_id": {
           "name": "Element",
@@ -716,6 +726,10 @@
         "due": {
           "name": "Venciment",
           "description": "La data de venciment."
+        },
+        "returned": {
+          "name": "Retornat",
+          "description": "La data de retorn. Un valor buit torna a obrir el préstec."
         },
         "note": {
           "name": "Nota",
@@ -805,7 +819,7 @@
     },
     "clear_status": {
       "name": "Esborra l'estat",
-      "description": "Elimina l'estat, la valoració i les notes d'una persona per a un element. Un usuari no administrador només pot esborrar el seu propi estat.",
+      "description": "Esborra l'estat, la puntuació i les notes d'una persona per a un element. Un usuari no administrador només pot esborrar el seu propi estat.",
       "fields": {
         "item_id": {
           "name": "Element",
@@ -935,7 +949,7 @@
         },
         "direction": {
           "name": "Direcció",
-          "description": "«out» per a un element deixat, «in» per a un element demanat prestat."
+          "description": "«out» per a un element prestat a algú, «in» per a un element manllevat."
         }
       }
     },

@@ -19,6 +19,10 @@
     "home_keeper_not_set_up": {
       "title": "Home Keeper is not set up",
       "description": "Home Keeper Media needs a loaded Home Keeper integration. Add or enable the Home Keeper integration."
+    },
+    "todo_list_missing": {
+      "title": "A to-do list is gone",
+      "description": "Home Keeper Media puts things to buy on this to-do list: {lists}. Home Assistant does not have it now. Add the list again, or select another one with the action `home_keeper_media.set_person_settings`."
     }
   },
   "entity": {
@@ -160,6 +164,9 @@
     "document_damaged": {
       "message": "The stored data has damage in {section}. The file stays as it is. Restore it from a backup, then reload Home Keeper Media."
     },
+    "document_missing": {
+      "message": "The file with the stored data is gone: {file}. Restore it from a backup, then reload Home Keeper Media. To start empty, remove Home Keeper Media and add it again."
+    },
     "document_unknown_kind": {
       "message": "The stored data has an item of the kind \"{kind}\". This version knows: {kinds}. Update Home Keeper Media."
     },
@@ -176,7 +183,10 @@
       "message": "The document has the record {id} more than 1 time."
     },
     "import_no_record": {
-      "message": "{field} {id} is not in the document or in the home."
+      "message": "{field} {id} is not in the document."
+    },
+    "import_share_kept": {
+      "message": "{id} does not share their status. The import keeps that setting."
     },
     "import_other_item": {
       "message": "The record {id} belongs to another item."
@@ -716,6 +726,10 @@
         "due": {
           "name": "Due",
           "description": "The due date."
+        },
+        "returned": {
+          "name": "Returned",
+          "description": "The return date. An empty value opens the loan again."
         },
         "note": {
           "name": "Note",

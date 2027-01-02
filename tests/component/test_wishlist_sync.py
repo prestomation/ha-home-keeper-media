@@ -13,9 +13,13 @@ from homeassistant.components.todo import (
     TodoListEntity,
     TodoListEntityFeature,
 )
+from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import issue_registry as ir
 from homeassistant.util import dt as dt_util
 
-from custom_components.home_keeper_media.wishlist_sync import SWEEP
+from custom_components.home_keeper_media import wishlist_sync
+from custom_components.home_keeper_media.const import DOMAIN, ISSUE_TODO_LIST_MISSING
+from custom_components.home_keeper_media.wishlist_sync import START_TIME, SWEEP
 
 LIST, OTHER = "todo.shop", "todo.gifts"
 
@@ -33,6 +37,7 @@ class FakeList(TodoListEntity):
 
     def __init__(self, entity_id: str) -> None:
         self.entity_id = entity_id
+        self._attr_unique_id = entity_id
         self._attr_todo_items: list[TodoItem] = []
 
     async def async_create_todo_item(self, item: TodoItem) -> None:
@@ -57,6 +62,26 @@ class FakeList(TodoListEntity):
     def go(self, *, away: bool) -> None:
         self._attr_available = not away
         self.async_write_ha_state()
+
+
+class Clock:
+    """The time that the wishlist link sees."""
+
+    now = 1000.0
+
+    async def sweep(self, hass, times: int = 1, seconds: float = 0) -> None:
+        """Wait for the next sweeps, or for some seconds, and let the link run."""
+        for _ in range(times):
+            self.now += seconds or SWEEP.total_seconds()
+            async_fire_time_changed(hass, dt_util.utcnow() + SWEEP)
+            await settle(hass)
+
+
+@pytest.fixture
+def clock(monkeypatch) -> Clock:
+    clock = Clock()
+    monkeypatch.setattr(wishlist_sync, "monotonic", lambda: clock.now)
+    return clock
 
 
 @pytest.fixture
@@ -128,13 +153,45 @@ async def test_a_done_item_is_bought(hass, shop, home, alex, call) -> None:
     assert len(await rows(hass)) == 1
 
 
-async def test_a_deleted_item_turns_buy_off(hass, shop, home, media, alex, call):
+def buys(media, home) -> bool:
+    return media.store.state["items"][home["item"]]["wishlist"]["buy"]
+
+
+async def test_a_deleted_item_turns_buy_off(
+    hass, shop, home, media, alex, call, clock
+) -> None:
     await wish(hass, home, call, alex)
     await change(hass, "remove_item", item="Night Ferry")
     await settle(hass)
-    entry = media.store.state["items"][home["item"]]["wishlist"]
-    assert entry["buy"] is False
+    assert buys(media, home) is True
+    await clock.sweep(hass, seconds=SWEEP.total_seconds() - 1)
+    assert buys(media, home) is True
+    await clock.sweep(hass, seconds=1)
+    assert buys(media, home) is False
     assert await rows(hass) == []
+
+
+async def test_a_list_that_loads_its_items_late(
+    hass, shop, home, media, alex, call, clock
+) -> None:
+    await wish(hass, home, call, alex)
+    items = shop._attr_todo_items
+    for late in (None, []):
+        # The state is unknown, and then the list is empty for 1 read.
+        shop._attr_todo_items = late
+        shop.async_write_ha_state()
+        await settle(hass)
+        if late is None:
+            await clock.sweep(hass, 3)
+        shop._attr_todo_items = items
+        shop.async_write_ha_state()
+        await settle(hass)
+        # The time starts again after the to-do item is back.
+        await clock.sweep(hass)
+    shop._attr_todo_items = []
+    await clock.sweep(hass)
+    assert buys(media, home) is True
+    assert media.store.state["local"]["todo"][home["item"]]["uid"] == items[0].uid
 
 
 @pytest.mark.parametrize("service", ["remove_from_wishlist", "delete_item"])
@@ -163,6 +220,106 @@ async def test_an_item_that_leaves_while_the_list_is_away(
     assert await rows(hass) == []
 
 
+async def test_a_reload_right_after_an_item_leaves(
+    hass, shop, home, media_entry, alex, call
+) -> None:
+    await wish(hass, home, call, alex)
+    await call("remove_from_wishlist", item_id=home["item"])
+    assert await hass.config_entries.async_reload(media_entry.entry_id)
+    await settle(hass)
+    assert await rows(hass) == []
+    assert media_entry.runtime_data.store.state["local"]["todo_remove"] == {}
+
+
+async def test_an_item_that_is_bought_at_once(hass, shop, home, alex, call) -> None:
+    await call("set_person_settings", alex, wishlist_todo=LIST)
+    await call("add_to_wishlist", item_id=home["item"], person_id="alex", buy=True)
+    await settle(hass, 1)
+    await change(hass, "update_item", item="Night Ferry", status="completed")
+    await settle(hass)
+    item = (await call("get_item", item_id=home["item"]))["item"]
+    assert item["wishlist"]["bought"] is True
+
+
+async def test_an_old_done_item_is_not_bought(hass, shop, home, alex, call) -> None:
+    await change(hass, "add_item", item="Night Ferry")
+    await change(hass, "update_item", item="Night Ferry", status="completed")
+    await wish(hass, home, call, alex)
+    item = (await call("get_item", item_id=home["item"]))["item"]
+    assert item["wishlist"]["bought"] is False
+    assert [row["status"] for row in await rows(hass)] == ["completed", "needs_action"]
+
+
+def issue(hass) -> ir.IssueEntry | None:
+    return ir.async_get(hass).async_get_issue(DOMAIN, ISSUE_TODO_LIST_MISSING)
+
+
+async def test_a_list_that_is_gone(
+    hass, shop, home, media, media_entry, alex, call, clock, caplog
+) -> None:
+    await wish(hass, home, call, alex)
+    component = hass.data["entity_components"]["todo"]
+    await shop.async_remove(force_remove=True)
+    caplog.clear()
+    await settle(hass)
+    assert issue(hass) is None
+    await clock.sweep(hass, seconds=START_TIME - 1)
+    assert issue(hass) is None
+    await clock.sweep(hass, seconds=1)
+    assert issue(hass).translation_placeholders == {"lists": LIST}
+    await clock.sweep(hass, 3)
+    assert buys(media, home) is True
+    assert "missing" not in caplog.text
+    back = FakeList(LIST)
+    back._attr_todo_items = shop._attr_todo_items
+    await component.async_add_entities([back])
+    await settle(hass)
+    assert issue(hass) is None
+    assert buys(media, home) is True
+    # It also goes away with another list, and with the integration.
+    for stop in ("list", "unload"):
+        await call("set_person_settings", alex, wishlist_todo=LIST)
+        await back.async_remove(force_remove=True)
+        await settle(hass)
+        await clock.sweep(hass)
+        assert issue(hass) is not None
+        if stop == "list":
+            await call("set_person_settings", alex, wishlist_todo=OTHER)
+            await settle(hass)
+            assert issue(hass) is None
+            back = FakeList(LIST)
+            await component.async_add_entities([back])
+    assert await hass.config_entries.async_unload(media_entry.entry_id)
+    assert issue(hass) is None
+
+
+@pytest.mark.parametrize("why", ["bought", "person"])
+async def test_a_list_that_nobody_needs_now(
+    hass, shop, home, alex, call, clock, why
+) -> None:
+    await wish(hass, home, call, alex)
+    if why == "bought":
+        await change(hass, "update_item", item="Night Ferry", status="completed")
+        await settle(hass)
+    else:
+        hass.states.async_remove("person.alex")
+    hass.states.async_remove(LIST)
+    await clock.sweep(hass, 3)
+    assert issue(hass) is None
+
+
+async def test_a_list_gets_another_entity_id(hass, shop, home, media, alex, call):
+    await wish(hass, home, call, alex)
+    er.async_get(hass).async_update_entity(LIST, new_entity_id="todo.market")
+    await settle(hass)
+    state = media.store.state
+    assert state["people"]["alex"]["wishlist_todo"] == "todo.market"
+    assert state["local"]["todo"][home["item"]]["entity_id"] == "todo.market"
+    await call("remove_from_wishlist", item_id=home["item"])
+    await settle(hass)
+    assert await rows(hass, "todo.market") == []
+
+
 async def test_another_list(hass, shop, home, alex, call) -> None:
     await wish(hass, home, call, alex)
     await call("set_person_settings", alex, wishlist_todo=OTHER)
@@ -171,12 +328,27 @@ async def test_another_list(hass, shop, home, alex, call) -> None:
     assert await texts(hass, OTHER) == ["Night Ferry"]
 
 
-async def test_the_sweep_reads_a_list_that_says_nothing(hass, shop, home, alex, call):
+async def test_another_list_while_the_old_one_is_away(
+    hass, shop, home, media, alex, call
+) -> None:
+    await wish(hass, home, call, alex)
+    shop.go(away=True)
+    await call("set_person_settings", alex, wishlist_todo=OTHER)
+    await settle(hass)
+    assert await texts(hass, OTHER) == ["Night Ferry"]
+    shop.go(away=False)
+    await settle(hass)
+    assert await rows(hass) == []
+    assert media.store.state["local"]["todo_remove"] == {}
+
+
+async def test_the_sweep_reads_a_list_that_says_nothing(
+    hass, shop, home, alex, call, clock
+) -> None:
     await wish(hass, home, call, alex)
     # No state change tells about this one.
     shop.drop([row["uid"] for row in await rows(hass)])
-    async_fire_time_changed(hass, dt_util.utcnow() + SWEEP)
-    await settle(hass)
+    await clock.sweep(hass, 2)
     reply = (await call("get_item", item_id=home["item"]))["item"]
     assert reply["wishlist"]["buy"] is False
 

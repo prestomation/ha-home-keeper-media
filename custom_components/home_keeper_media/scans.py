@@ -13,11 +13,12 @@ import hashlib
 import json
 import logging
 import uuid
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Coroutine, Mapping
 from contextlib import suppress
 from dataclasses import replace
 from datetime import datetime, timedelta
-from typing import Any
+from functools import wraps
+from typing import Any, Concatenate
 
 from homeassistant.auth.models import User
 from homeassistant.config_entries import ConfigEntry
@@ -33,7 +34,7 @@ from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.helpers.start import async_at_started
 from homeassistant.util import dt as dt_util
 
-from .const import NAME, PHOTO_FOLDER, SIGNAL_CHANGED, SIGNAL_SCANS
+from .const import DOMAIN, NAME, PHOTO_FOLDER, SIGNAL_CHANGED, SIGNAL_SCANS
 from .core import rules, scan, transitions
 from .core.fields import MediaError
 from .core.lookup import recognized
@@ -51,6 +52,8 @@ from .store import MediaStore
 
 _LOGGER = logging.getLogger(__name__)
 _AI_DOMAIN = "ai_task."
+#: A refused action or a failed save.
+_ERRORS = (HomeAssistantError, MediaError, q.QueueError)
 #: How often old scans and the photos that nothing names go away.
 _CLEAN = timedelta(days=1)
 _DEFAULTS = {"scan_with": readers.AUTOMATIC, "ai_entity_id": None}
@@ -60,7 +63,7 @@ def _now() -> float:
     return dt_util.utcnow().timestamp()
 
 
-def _load(state: State) -> q.Queue:
+def read_queue(state: State) -> q.Queue:
     """The stored queue. Raise ``MediaError`` if this version cannot read it."""
     raw = state["local"].get(scan.LOCAL, {}).get(scan.QUEUE)
     try:
@@ -71,6 +74,33 @@ def _load(state: State) -> q.Queue:
         raise MediaError("document_damaged", section="local.scan") from err
 
 
+def _whole[**P, T](
+    action: Callable[Concatenate[Scans, P], Coroutine[Any, Any, T]],
+) -> Callable[Concatenate[Scans, P], Coroutine[Any, Any, T]]:
+    """Run an action to its end, also when its caller is cancelled.
+
+    The store saves a change after a cancel too. Without this, the queue in memory would
+    not know a scan that is confirmed, and a second tap would add a second item.
+    """
+
+    @wraps(action)
+    async def run(scans: Scans, /, *args: P.args, **kwargs: P.kwargs) -> T:
+        async def end() -> T | Exception:
+            try:
+                return await action(scans, *args, **kwargs)
+            except _ERRORS as err:
+                # An error that the task raises is in the log if the caller is gone.
+                return err
+
+        task = scans.hass.async_create_task(end(), f"{DOMAIN} scan")
+        result = await asyncio.shield(task)
+        if isinstance(result, Exception):
+            raise result
+        return result
+
+    return run
+
+
 class Scans:
     """The scanner of the loaded config entry."""
 
@@ -78,14 +108,14 @@ class Scans:
         self, hass: HomeAssistant, entry: ConfigEntry, media: MediaStore
     ) -> None:
         """Read the queue. Raise ``MediaError`` if it cannot be read."""
-        self._hass = hass
+        self.hass = hass
         self._entry = entry
         self._store = media
         self.files = PhotoFiles(hass, PHOTO_FOLDER)
         # 1 action of a user at a time. An answer of the AI needs no lock.
         self._lock = asyncio.Lock()
         self._runner = Runner(
-            _load(media.state),
+            read_queue(media.state),
             read=self._async_read,
             save=self._async_save,
             changed=self._changed,
@@ -105,19 +135,19 @@ class Scans:
         """Send the scans that wait, and follow the library and the AI."""
         on_unload = self._entry.async_on_unload
         on_unload(
-            async_dispatcher_connect(self._hass, SIGNAL_CHANGED, self._library_changed)
+            async_dispatcher_connect(self.hass, SIGNAL_CHANGED, self._library_changed)
         )
         on_unload(
-            self._hass.bus.async_listen(
+            self.hass.bus.async_listen(
                 EVENT_STATE_CHANGED, self._ai_changed, event_filter=_is_ai
             )
         )
         on_unload(
-            self._hass.bus.async_listen(EVENT_HOMEASSISTANT_STOP, self._async_stop)
+            self.hass.bus.async_listen(EVENT_HOMEASSISTANT_STOP, self._async_stop)
         )
-        on_unload(async_track_time_interval(self._hass, self._async_clean, _CLEAN))
+        on_unload(async_track_time_interval(self.hass, self._async_clean, _CLEAN))
         # The AI entities are not there before Home Assistant started.
-        on_unload(async_at_started(self._hass, self._async_first))
+        on_unload(async_at_started(self.hass, self._async_first))
 
     async def _async_first(self, _hass: HomeAssistant) -> None:
         await self._async_clean()
@@ -125,6 +155,9 @@ class Scans:
     async def async_close(self) -> None:
         """Stop the requests. Their scans keep the photos."""
         await self._runner.close()
+        # The action that runs now still needs the store.
+        async with self._lock:
+            pass
 
     async def _async_stop(self, _event: Event) -> None:
         await self.async_close()
@@ -141,9 +174,7 @@ class Scans:
     def reader(self) -> readers.Choice:
         """Who reads a scan that starts now."""
         settings = self.settings
-        return ai.reader_now(
-            self._hass, settings["scan_with"], settings["ai_entity_id"]
-        )
+        return ai.reader_now(self.hass, settings["scan_with"], settings["ai_entity_id"])
 
     def _reader_for(self, on_phone: bool, seen: str | None) -> readers.Reader:
         """The reader of a scan. *seen* is the id of the reader on the screen.
@@ -154,7 +185,7 @@ class Scans:
             return readers.ON_PHONE
         reader = self.reader().reader
         if seen is not None and seen != reader.entity_id:
-            async_dispatcher_send(self._hass, SIGNAL_SCANS)
+            async_dispatcher_send(self.hass, SIGNAL_SCANS)
             raise MediaError("scan_reader_changed")
         return reader
 
@@ -162,8 +193,8 @@ class Scans:
         """The settings, the AI entities, and the size of the stored photos."""
         entities = [
             {"entity_id": found.entity_id, "name": found.name}
-            for state in self._hass.states.async_all(_AI_DOMAIN[:-1])
-            if (found := ai.find(self._hass, state.entity_id))
+            for state in self.hass.states.async_all(_AI_DOMAIN[:-1])
+            if (found := ai.find(self.hass, state.entity_id))
             and found.features & readers.GENERATE_DATA
         ]
         count, size = await self.files.async_size(self._item_files)
@@ -179,6 +210,7 @@ class Scans:
             "read_on_phone": on_phone,
         }
 
+    @_whole
     async def async_set(self, changes: Record) -> Record:
         """Change the settings. With On this phone, nothing more goes to an AI."""
         scan_with, picked = changes.get("scan_with"), changes.get("ai_entity_id")
@@ -189,7 +221,7 @@ class Scans:
                 options=", ".join(readers.SETTINGS),
             )
         if picked and not (
-            picked.startswith(_AI_DOMAIN) and self._hass.states.get(picked)
+            picked.startswith(_AI_DOMAIN) and self.hass.states.get(picked)
         ):
             raise MediaError("ai_entity_not_found", entity_id=picked)
         # A request can wait for its save now. It must not go out after this tap.
@@ -282,6 +314,7 @@ class Scans:
             raise MediaError("photo_not_found", id=file)
         return q.Photo(file=file, side=side)
 
+    @_whole
     async def async_add(
         self,
         scan_id: str,
@@ -340,6 +373,7 @@ class Scans:
 
         await self._async_change(add)
 
+    @_whole
     async def async_add_photo(
         self,
         scan_id: str,
@@ -363,6 +397,7 @@ class Scans:
             )
         )
 
+    @_whole
     async def async_update(self, scan_id: str, data: Record) -> None:
         """Change a scan: a typed title, a reading of the phone, or what it shows."""
         for side in data.get("texts", ()):
@@ -387,6 +422,7 @@ class Scans:
 
         await self._async_change(update)
 
+    @_whole
     async def async_send(self, scan_id: str, reader_id: str | None) -> None:
         """Send a scan to the AI again. Only a tap of the user does this."""
         await self._async_change(
@@ -395,6 +431,7 @@ class Scans:
             )
         )
 
+    @_whole
     async def async_stop_request(self, scan_id: str) -> None:
         """Stop the request of a scan. The scan keeps its photos."""
         async with self._lock:
@@ -406,6 +443,7 @@ class Scans:
             self._sent.pop(request.id, None)
             await self._runner.stop(request.id)
 
+    @_whole
     async def async_delete(self, scan_id: str) -> None:
         """Delete a scan with its photos. The photos of an item stay."""
         async with self._lock:
@@ -417,6 +455,7 @@ class Scans:
                 await self._async_end(request)
         await self._async_tidy()
 
+    @_whole
     async def async_read_again(
         self,
         item_ids: list[str],
@@ -465,6 +504,7 @@ class Scans:
         await self._async_change(again)
         return {"scans": scans, "skipped": skipped}
 
+    @_whole
     async def async_confirm(
         self, scan_id: str, data: Record, context: HAContext | None
     ) -> str:
@@ -495,7 +535,7 @@ class Scans:
 
             item = (await self._store.async_apply(step, context=context)).record
             # The item is saved. If this fails, the next change saves the queue.
-            with suppress(HomeAssistantError):
+            with suppress(HomeAssistantError, MediaError):
                 await self._runner.put(
                     q.confirmed(
                         self._runner.queue, scan_id, item["id"], _now(), readings
@@ -541,6 +581,7 @@ class Scans:
             ctx=ctx,
         )
 
+    @_whole
     async def async_delete_photos(self, context: HAContext | None) -> int:
         """Delete the photos of all items. The items and the open scans stay."""
         async with self._lock:
@@ -560,7 +601,7 @@ class Scans:
                 ),
                 context=context,
             )
-            with suppress(HomeAssistantError):
+            with suppress(HomeAssistantError, MediaError):
                 await self._runner.put(bare(self._runner.queue))
         await self._async_tidy()
         return int(change.record["items"])
@@ -584,7 +625,7 @@ class Scans:
     async def _async_clean(self, _now_utc: datetime | None = None) -> None:
         """Delete the scans that nobody confirmed for a long time, and lost photos."""
         await self._async_follow()
-        with suppress(HomeAssistantError):
+        with suppress(HomeAssistantError, MediaError):
             await self._async_change(lambda queue, now: q.expire(queue, now)[0])
         await self.files.async_sweep(self._used)
 
@@ -595,7 +636,7 @@ class Scans:
         self._item_files = scan.photo_files(self._store.state)
         if self._gone_items() or self._used - self._used_files():
             self._entry.async_create_background_task(
-                self._hass, self._async_follow(), "home_keeper_media scans"
+                self.hass, self._async_follow(), "home_keeper_media scans"
             )
 
     def _gone_items(self) -> set[str]:
@@ -609,7 +650,7 @@ class Scans:
             for item_id in self._gone_items():
                 queue = self._runner.queue
                 open_now = [r.request for r in queue.rows if r.item_id == item_id]
-                with suppress(HomeAssistantError):
+                with suppress(HomeAssistantError, MediaError):
                     try:
                         await self._runner.put(q.item_deleted(queue, item_id))
                     finally:
@@ -632,19 +673,19 @@ class Scans:
             if self._only_phone or self.settings["scan_with"] == readers.PHONE:
                 raise ScanError("scan_phone_only")
             return await ai.async_read(
-                self._hass,
+                self.hass,
                 reader=request.reader,
                 task_name=f"{NAME} scan",
                 form=SCAN_FORM,
                 texts=row.texts,
                 pictures=[path for f in there if (path := self.files.path(f))],
-                source=scan_pictures(self._hass),
+                source=scan_pictures(self.hass),
                 user_id=row.user_id or None,
             )
         finally:
             if self._sent.pop(request.id, None) and self._used - self._used_files():
                 self._entry.async_create_background_task(
-                    self._hass, self._async_tidy(), "home_keeper_media scan photos"
+                    self.hass, self._async_tidy(), "home_keeper_media scan photos"
                 )
 
     async def _async_save(self, _queue: q.Queue) -> None:
@@ -655,7 +696,7 @@ class Scans:
 
     @callback
     def _changed(self, _queue: q.Queue) -> None:
-        async_dispatcher_send(self._hass, SIGNAL_SCANS)
+        async_dispatcher_send(self.hass, SIGNAL_SCANS)
 
     @callback
     def _ai_changed(self, _event: Event[EventStateChangedData]) -> None:
@@ -666,7 +707,7 @@ class Scans:
         """Tell the open screens that another reader is used now."""
         if (reader := self.reader()) != self._reader:
             self._reader = reader
-            async_dispatcher_send(self._hass, SIGNAL_SCANS)
+            async_dispatcher_send(self.hass, SIGNAL_SCANS)
 
 
 @callback

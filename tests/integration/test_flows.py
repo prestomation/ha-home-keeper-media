@@ -43,6 +43,10 @@ def test_a_loan_is_a_task_in_home_keeper(ha: Client, home: dict[str, str]) -> No
 
     ha.media("update_loan", loan_id=loan, due="2035-06-02")
     ha.wait_for(lambda: _tasks(ha, loan)[0]["next_due"].startswith("2035-06-02"))
+    ha.call("home_keeper", "update_task", task_id=task["id"], due="2035-06-09")
+    ha.wait_for(
+        lambda: ha.media("list_loans", open=True)["loans"][0]["due"] == "2035-06-09"
+    )
 
     ha.call("home_keeper", "complete_task", task_id=task["id"])
     ha.wait_for(lambda: ha.media("list_loans", open=True)["loans"] == [])
@@ -60,14 +64,20 @@ def test_a_returned_loan_completes_its_task(ha: Client, home: dict[str, str]) ->
 def test_a_deleted_task_does_not_come_back(ha: Client, home: dict[str, str]) -> None:
     data = {"copy_id": home["copy"], "party": "Lee", "due": "2035-05-01"}
     loan = ha.media("lend_copy", **data)["loan"]["id"]
-    ha.wait_for(lambda: len(_tasks(ha, loan)) == 1)
+    second = ha.media("add_copy", item_id=home["item"])["copy"]["id"]
+    other = ha.media("lend_copy", **data | {"copy_id": second})["loan"]["id"]
+    ha.wait_for(lambda: len(_tasks(ha, loan)) == len(_tasks(ha, other)) == 1)
     (task,) = _tasks(ha, loan)
     ha.call("home_keeper", "delete_task", task_id=task["id"], force=True)
-    ha.media("update_loan", loan_id=loan, due="2035-07-01")
     ha.post(f"/api/config/config_entries/entry/{MEDIA_ENTRY}/reload", {})
-    ha.wait_for(lambda: ha.state(ha.entity_id("loans_out"))["state"] == "1")
+    for key in (loan, other):
+        ha.media("update_loan", loan_id=key, due="2035-07-01")
+    # The other task has the new date, so the link ran for both loans.
+    ha.wait_for(lambda: _tasks(ha, other)[0]["next_due"].startswith("2035-07-01"))
     assert _tasks(ha, loan) == []
-    ha.media("delete_loan", loan_id=loan)
+    for key in (loan, other):
+        ha.media("delete_loan", loan_id=key)
+    ha.media("delete_copy", copy_id=second)
 
 
 def test_the_wishlist_and_a_local_to_do_list(ha: Client) -> None:

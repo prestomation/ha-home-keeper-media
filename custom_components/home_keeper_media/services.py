@@ -88,7 +88,7 @@ FIELDS: dict[str, dict[Any, Any]] = {
     "lend_copy": _ids("copy_id") | _LOAN,
     "borrow_item": _ids("item_id") | _PERSON | _LOAN,
     "return_loan": _ids("loan_id") | _fields(["returned"]),
-    "update_loan": _ids("loan_id") | _LOAN,
+    "update_loan": _ids("loan_id") | _LOAN | _fields(["returned"]),
     "delete_loan": _ids("loan_id"),
     "add_to_wishlist": _ids("item_id") | _PERSON | {vol.Optional("buy"): _BOOL},
     "remove_from_wishlist": _ids("item_id"),
@@ -151,10 +151,11 @@ class Request:
         """The data without these fields."""
         return {k: v for k, v in self.data.items() if k not in names}
 
-    def person(self) -> str:
+    def person(self, left: str | None = None) -> str:
         """The person of the call: the one in the data, or else the caller.
 
-        A user who is not an admin can name only themselves.
+        A user who is not an admin can name only themselves. An admin can also name a
+        person who is not in Home Assistant now, but is in the section *left*.
         """
         ref = self.data.get("person_id")
         if ref is None:
@@ -165,6 +166,8 @@ class Request:
         own = found is not None and found.id == self.caller.person_id
         if not (own or self.caller.is_admin):
             raise Unauthorized(context=self.context)
+        if found is None and left and ref in self.media.store.state[left]:
+            return str(ref)
         if found is None:
             raise MediaError("person_not_found", id=ref)
         return found.id
@@ -324,13 +327,13 @@ async def _set_status(req: Request) -> Record:
 
 
 async def _clear_status(req: Request) -> Record:
-    item_id, person = req.data["item_id"], req.person()
+    item_id, person = req.data["item_id"], req.person(left="statuses")
     await req.apply(lambda s, _: transitions.clear_status(s, item_id, person))
     return {"item_id": item_id, "person_id": person, "status": None}
 
 
 async def _set_person_settings(req: Request) -> Record:
-    person, data = req.person(), req.without("person_id")
+    person, data = req.person(left="people"), req.without("person_id")
     if "wishlist_todo" in data:
         # The integration writes to this list, so an admin chooses it.
         if not req.caller.is_admin:
@@ -369,7 +372,7 @@ async def _import_data(req: Request) -> Record:
         # The full reply of ``export_data``.
         document = document["data"]
     plan = await req.media.store.async_import(
-        document, dry_run=dry_run, context=req.context
+        document, dry_run=dry_run, lists=todo_lists(req.hass), context=req.context
     )
     problems = [
         {
@@ -382,7 +385,7 @@ async def _import_data(req: Request) -> Record:
                 **problem.error.placeholders,
             ),
         }
-        for problem in plan.problems
+        for problem in plan.problems + plan.kept
     ]
     dropped = Counter(problem.section for problem in plan.problems)
     counts = {

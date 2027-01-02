@@ -28,7 +28,7 @@ import json
 import re
 import uuid
 from collections import Counter
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -69,7 +69,7 @@ from .models import (
     check_item,
     check_wishlist,
 )
-from .transitions import Context, Draft, Dropped, check_loan
+from .transitions import Context, Draft, check_loan
 
 #: An id from a file goes into paths and addresses, so it has only safe characters.
 _ID = re.compile(r"[A-Za-z0-9_-]{1,64}")
@@ -102,7 +102,7 @@ def build_export(state: State) -> Record:
 
 @dataclass(frozen=True)
 class Problem:
-    """A record that the import left out."""
+    """A record, or a setting of a person, that the import left out."""
 
     section: str
     index: int
@@ -117,7 +117,8 @@ class ImportPlan:
     created: dict[str, int] = field(default_factory=dict)
     updated: dict[str, int] = field(default_factory=dict)
     problems: list[Problem] = field(default_factory=list)
-    dropped: list[Dropped] = field(default_factory=list)
+    #: The settings of the file that the import did not take. The rest of the row is in.
+    kept: list[Problem] = field(default_factory=list)
 
 
 @dataclass
@@ -144,10 +145,13 @@ def _fill(record: Record, values: Record) -> Record:
 
 
 class _Import:
-    def __init__(self, state: State, data: Record, ctx: Context) -> None:
+    def __init__(
+        self, state: State, data: Record, ctx: Context, lists: Collection[str] | None
+    ) -> None:
+        self.lists = lists
         self.draft = Draft(state)
         self.ctx = ctx
-        self.plan = ImportPlan(self.draft.state, dropped=self.draft.dropped)
+        self.plan = ImportPlan(self.draft.state)
         self.shared = state["shelf_owner"] is not None
         #: ``{section: {id in the file: id here}}``.
         self.ids: dict[str, dict[str, str]] = {name: {} for name in RECORD_SECTIONS}
@@ -360,7 +364,7 @@ class _Import:
                 new["updated_at"] = self.ctx.now
             person = (new["wishlist"] or {}).get("person_id")
             if old["wishlist"] and old["wishlist"]["person_id"] != person:
-                self.draft.drop_local("todo", row.key)
+                self.draft.leave_list(row.key)
         self.store(row, new)
 
     # ── Copies and loans ─────────────────────────────────────────────────────
@@ -418,6 +422,9 @@ class _Import:
             new |= {"copy_id": None, "person_id": person}
         else:
             self.lent_copy(data, new, old)
+        if old and rules.is_open(new) and not rules.is_open(old):
+            # The task of the time before is done.
+            self.draft.drop_local("tasks", row.key)
         self.store(row, new)
 
     def lent_copy(self, row: Record, new: Record, old: Record | None) -> None:
@@ -458,17 +465,36 @@ class _Import:
         person = text(data.get("person_id"), "person_id", MAX_SHORT, required=True)
         self.only_once("people", person)
         old = self.draft.state["people"].get(person)
-        new = rules.settings_of(self.draft.state, person)
-        new |= self.pick(PERSON_FIELDS, data)
+        here = rules.settings_of(self.draft.state, person)
+        new = here | self.pick(PERSON_FIELDS, data)
+        todo = new["wishlist_todo"]
+        if old and new["share_status"] and not here["share_status"]:
+            # Only the person starts to share.
+            new["share_status"] = False
+            self.keep(row, MediaError("import_share_kept", id=person))
+        known = (None, here["wishlist_todo"], *(self.lists or ()))
+        if self.lists is not None and todo not in known:
+            # The integration writes to this list, so the check is as in the service.
+            new["wishlist_todo"] = here["wishlist_todo"]
+            self.keep(row, MediaError("todo_entity_not_found", entity_id=todo))
         if self.count("people", old, new):
             self.draft.section("people")[person] = new
 
+    def keep(self, row: _Row, why: MediaError) -> None:
+        """Report a setting of the file that the import does not take."""
+        self.plan.kept.append(Problem(row.section, row.index, why))
 
-def plan_import(state: State, data: Any, ctx: Context) -> ImportPlan:
-    """Plan the import of *data* into *state*. Neither argument changes."""
+
+def plan_import(
+    state: State, data: Any, ctx: Context, lists: Collection[str] | None = None
+) -> ImportPlan:
+    """Plan the import of *data* into *state*. Neither argument changes.
+
+    *lists* has the to-do lists that can be the list of a person. None permits each one.
+    """
     version = data.get("format") if isinstance(data, dict) else None
     if type(version) is not int or version < 1:
         raise MediaError("import_damaged", section="format")
     if version > FORMAT:
         raise MediaError("import_newer", format=version, known=FORMAT)
-    return _Import(state, data, ctx).run()
+    return _Import(state, data, ctx, lists).run()

@@ -18,12 +18,15 @@ An item has general fields and a ``kind``. The fields of 1 kind are in
 so the change back gives the same item. ``KINDS`` names the kinds of this version. A
 later version adds a kind with 1 more entry.
 
-``local`` has 1 map for each purpose: ``tasks`` by loan id, ``todo`` by item id, and
-``lookup`` by item id for the content that a title search keeps for some time. ``scan``
-has the queue of the scans and the settings of the scanner.
+``local`` has 1 map for each purpose: ``tasks`` by loan id, ``todo`` by item id,
+``todo_remove`` for the to-do items that must go, and ``lookup`` by item id for the
+content that a title search keeps for some time. ``scan`` has the queue of the scans and
+the settings of the scanner.
 
 ``read`` of an item tells how a scan read it: the reader, its certainty, the time, and
 the fields that the user typed. It is None for an item with no scan.
+
+The ``status`` of a row can be None. The person then has only a rating, dates or notes.
 
 The id of a record is 32 hexadecimal digits. Home Keeper Library keeps only such an id
 when it gets a place, and the merge of the places needs equal ids.
@@ -167,7 +170,7 @@ LOAN_FIELDS: dict[str, Check] = {
     "format": choice_or_none(FORMATS),
 }
 STATUS_FIELDS: dict[str, Check] = {
-    "status": choice_of(STATUSES),
+    "status": choice_or_none(STATUSES),
     "rating": int_of(1, 5),
     "started": iso_date,
     "finished": iso_date,

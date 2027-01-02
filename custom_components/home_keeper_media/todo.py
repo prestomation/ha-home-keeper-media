@@ -3,7 +3,7 @@
 * A to-do item that is done sets the status ``done``.
 * A new to-do item gives the status ``want`` to the item with that title. If there is
   none, it adds the item.
-* A deleted to-do item removes the status.
+* A deleted to-do item removes the status. The rating, the dates and the notes stay.
 
 Home Assistant lets each user change each to-do list. So each method here checks that
 the caller is the person or an admin.
@@ -11,7 +11,7 @@ the caller is the person or an admin.
 
 from __future__ import annotations
 
-from functools import partial
+from typing import Any
 
 from homeassistant.components.todo import (
     TodoItem,
@@ -60,15 +60,28 @@ class UpNextList(PersonEntity, TodoListEntity):
 
     def __init__(self, entry: MediaConfigEntry, person: people.Person) -> None:
         super().__init__(entry, "up_next", person)
+        #: The sections that :attr:`todo_items` read, and the result.
+        self._read: tuple[Any, Any, list[TodoItem]] | None = None
 
     @property
     def todo_items(self) -> list[TodoItem] | None:
         """The items, the oldest wish first.
 
-        Home Assistant shows them to each user, also while the entity is unavailable.
+        Home Assistant shows them to each user, also while the entity is unavailable. It
+        asks for them again for each to-do item that a call removes.
         """
         if not self.available:
             return None
+        items, statuses = self.document["items"], self.document["statuses"]
+        if (
+            self._read is None
+            or self._read[0] is not items
+            or self._read[1] is not statuses
+        ):
+            self._read = items, statuses, self._build_items()
+        return self._read[2]
+
+    def _build_items(self) -> list[TodoItem]:
         return [
             TodoItem(
                 uid=item["id"],
@@ -99,7 +112,7 @@ class UpNextList(PersonEntity, TodoListEntity):
         title = item.summary or ""
 
         def step(state: State, ctx: Context) -> Change:
-            found = wishlist.find_item(state, title)
+            found = self._store.titles.find(state, title)
             change = (
                 Change(state, found, ())
                 if found
@@ -108,6 +121,8 @@ class UpNextList(PersonEntity, TodoListEntity):
             want = {"status": "want"}
             return change.then(lambda s, record: self._set(s, record["id"], want, ctx))
 
+        # The first read of many titles takes some time.
+        await self.hass.async_add_executor_job(self._store.titles.update, self.document)
         await self._async_change(step)
 
     async def async_update_todo_item(self, item: TodoItem) -> None:
@@ -118,25 +133,11 @@ class UpNextList(PersonEntity, TodoListEntity):
         await self._async_change(lambda state, ctx: self._set(state, uid, done, ctx))
 
     async def async_delete_todo_items(self, uids: list[str]) -> None:
-        """Remove the status of each item.
-
-        An item that the person finished before gets its status from before the wish.
-        """
-
-        def step(state: State, ctx: Context) -> Change:
-            change = Change(state, {}, ())
-            for uid in uids:
-                change = change.then(partial(self._unset, uid, ctx))
-            return change
-
-        await self._async_change(step)
+        """Take the status ``want`` from each item."""
+        person_id = self.person.id
+        await self._async_change(
+            lambda state, ctx: transitions.unwant(state, uids, person_id, ctx)
+        )
 
     def _set(self, state: State, item_id: str, data: Record, ctx: Context) -> Change:
         return transitions.set_status(state, item_id, self.person.id, data, ctx)
-
-    def _unset(self, item_id: str, ctx: Context, state: State, _: Record) -> Change:
-        row = state["statuses"].get(self.person.id, {}).get(item_id)
-        if row is None or not row["times"]:
-            return transitions.clear_status(state, item_id, self.person.id)
-        before = {name: row[name] for name in ("finished", "times")}
-        return self._set(state, item_id, before | {"status": "done"}, ctx)

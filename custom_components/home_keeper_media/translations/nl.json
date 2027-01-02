@@ -19,6 +19,10 @@
     "home_keeper_not_set_up": {
       "title": "Home Keeper is niet ingesteld",
       "description": "Home Keeper Media heeft een geladen Home Keeper-integratie nodig. Voeg de Home Keeper-integratie toe of schakel deze in."
+    },
+    "todo_list_missing": {
+      "title": "Er ontbreekt een takenlijst",
+      "description": "Home Keeper Media zet dingen om te kopen op deze takenlijst: {lists}. Home Assistant heeft die nu niet. Voeg de lijst opnieuw toe, of kies een andere met de actie `home_keeper_media.set_person_settings`."
     }
   },
   "entity": {
@@ -49,7 +53,7 @@
     "loan_task": {
       "options": {
         "out": "{title} terugkrijgen van {party}",
-        "in": "{title} terugbrengen naar {party}",
+        "in": "{title} teruggeven aan {party}",
         "prompt": "Het voltooien van de taak sluit de uitlening af."
       }
     }
@@ -160,6 +164,9 @@
     "document_damaged": {
       "message": "De opgeslagen gegevens zijn beschadigd in {section}. Het bestand blijft zoals het is. Zet het terug vanuit een back-up en herlaad daarna Home Keeper Media."
     },
+    "document_missing": {
+      "message": "Het bestand met de opgeslagen gegevens is weg: {file}. Zet het terug vanuit een back-up en herlaad daarna Home Keeper Media. Verwijder Home Keeper Media en voeg het opnieuw toe om leeg te beginnen."
+    },
     "document_unknown_kind": {
       "message": "De opgeslagen gegevens hebben een item van de soort \"{kind}\". Deze versie kent: {kinds}. Werk Home Keeper Media bij."
     },
@@ -176,7 +183,10 @@
       "message": "Het document bevat record {id} meer dan 1 keer."
     },
     "import_no_record": {
-      "message": "{field} {id} staat niet in het document en niet in het huis."
+      "message": "{field} {id} staat niet in het document."
+    },
+    "import_share_kept": {
+      "message": "{id} deelt de eigen status niet. De import behoudt die instelling."
     },
     "import_other_item": {
       "message": "Het record {id} hoort bij een ander item."
@@ -365,7 +375,7 @@
     },
     "delete_shelf": {
       "name": "Plank verwijderen",
-      "description": "Een plank verwijderen. Een plank met exemplaren vereist force.",
+      "description": "Een plank verwijderen. Een plank met exemplaren heeft force nodig.",
       "fields": {
         "shelf_id": {
           "name": "Plank",
@@ -436,7 +446,7 @@
       }
     },
     "update_item": {
-      "name": "Item bijwerken",
+      "name": "Item wijzigen",
       "description": "De details van een item wijzigen.",
       "fields": {
         "item_id": {
@@ -716,6 +726,10 @@
         "due": {
           "name": "Vervaldatum",
           "description": "De vervaldatum."
+        },
+        "returned": {
+          "name": "Teruggebracht",
+          "description": "De datum van terugbrengen. Een lege waarde opent de uitlening opnieuw."
         },
         "note": {
           "name": "Notitie",

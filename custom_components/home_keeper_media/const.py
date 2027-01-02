@@ -18,6 +18,9 @@ STORAGE_KEY = DOMAIN
 # own number in `format` (core/document.py).
 STORAGE_VERSION = 1
 
+# The key in the data of the config entry that says that there is a document.
+CONF_DOCUMENT = "has_document"
+
 # The dispatcher signal after each change of the document, with the `Change`.
 SIGNAL_CHANGED = f"{DOMAIN}_changed"
 # The signal after a change of the number of books on a shelf. It has no data.
@@ -37,6 +40,9 @@ HOME_KEEPER_INSTALL_URL = "https://github.com/prestomation/ha-home-keeper#instal
 ISSUE_HOME_KEEPER_MISSING = "home_keeper_missing"
 ISSUE_HOME_KEEPER_NOT_SET_UP = "home_keeper_not_set_up"
 HOME_KEEPER_REASONS = (ISSUE_HOME_KEEPER_MISSING, ISSUE_HOME_KEEPER_NOT_SET_UP)
+
+# The repair issue while a to-do list for the things to buy is gone.
+ISSUE_TODO_LIST_MISSING = "todo_list_missing"
 
 # The integration that owns the rooms and shelves when it is installed.
 LIBRARY_DOMAIN = "home_keeper_library"

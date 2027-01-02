@@ -13,11 +13,14 @@ from homeassistant.core import Event, HomeAssistant, callback
 from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity import Entity
-from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
+from homeassistant.helpers.entity_platform import (
+    AddConfigEntryEntitiesCallback,
+    async_get_current_platform,
+)
 from homeassistant.helpers.event import (
     EventStateChangedData,
-    async_track_state_added_domain,
-    async_track_state_change_event,
+    TrackStates,
+    async_track_state_change_filtered,
     async_track_time_change,
 )
 
@@ -25,6 +28,7 @@ from . import people
 from .const import DOMAIN, NAME, SIGNAL_CHANGED
 from .core import rules
 from .core.models import State
+from .runner import Runner
 from .runtime import MediaConfigEntry
 
 
@@ -80,21 +84,6 @@ class PersonEntity(MediaEntity):
         self._attr_unique_id = f"{person.id}_{key}"
         self._attr_translation_placeholders = {"person": person.name}
 
-    async def async_added_to_hass(self) -> None:
-        """Follow the person too, because Home Assistant can remove it."""
-        await super().async_added_to_hass()
-        self.async_on_remove(
-            async_track_state_change_event(
-                self.hass, self.person.entity_id, self._async_person_changed
-            )
-        )
-
-    @callback
-    def _async_person_changed(self, event: Event[EventStateChangedData]) -> None:
-        # A person who goes from room to room changes their state often.
-        if event.data["new_state"] is None or event.data["old_state"] is None:
-            self.async_write_ha_state()
-
     @property
     def available(self) -> bool:
         """Whether the person is there, and shares their status."""
@@ -109,17 +98,45 @@ def async_add_for_people(
     async_add_entities: AddConfigEntryEntitiesCallback,
     build: Callable[[people.Person], Sequence[PersonEntity]],
 ) -> None:
-    """Add the entities of each person now, and of each new person later."""
-    known: set[str] = set()
+    """Add the entities of each person now, and follow the people.
+
+    A person can come, go, or get another name or another entity id. Home Assistant
+    reads the name of an entity only when it is new, so a new name needs new entities.
+    They have the same unique ids, so the settings of the user stay.
+    """
+    platform = async_get_current_platform()
+    #: The name of each person with entities, by the id of the person.
+    names: dict[str, str] = {}
 
     @callback
-    def add(_event: Any = None) -> None:
-        new = [person for person in people.persons(hass) if person.id not in known]
-        known.update(person.id for person in new)
+    def add() -> None:
+        new = [p for p in people.persons(hass) if names.get(p.id) != p.name]
+        names.update({person.id: person.name for person in new})
         if entities := [entity for person in new for entity in build(person)]:
             async_add_entities(entities)
 
-    entry.async_on_unload(
-        async_track_state_added_domain(hass, people.PERSON_DOMAIN, add)
+    async def follow_people() -> None:
+        now = {person.id: person.name for person in people.persons(hass)}
+        for entity in list(platform.entities.values()):
+            if not isinstance(entity, PersonEntity):
+                continue
+            if now.get(entity.person.id, entity.person.name) != entity.person.name:
+                await entity.async_remove()
+            else:
+                entity.async_write_ha_state()
+        add()
+
+    runner = Runner(hass, entry, follow_people)
+
+    @callback
+    def changed(event: Event[EventStateChangedData]) -> None:
+        old, new = event.data["old_state"], event.data["new_state"]
+        # A person who goes from room to room changes their state often.
+        if old is None or new is None or old.name != new.name:
+            runner.async_request()
+
+    tracker = async_track_state_change_filtered(
+        hass, TrackStates(False, set(), {people.PERSON_DOMAIN}), changed
     )
+    entry.async_on_unload(tracker.async_remove)
     add()

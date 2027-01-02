@@ -6,13 +6,18 @@ the services, the events and the replies are the real ones.
 
 from __future__ import annotations
 
+import asyncio
+from unittest.mock import patch
+
 import pytest
 from conftest import settle
 from ha_harness import MockConfigEntry, async_capture_events
 from homeassistant.config_entries import ConfigEntryDisabler
 from homeassistant.const import EVENT_CALL_SERVICE
 from homeassistant.exceptions import HomeAssistantError, Unauthorized
+from homeassistant.helpers.storage import Store
 
+from custom_components.home_keeper_media import library as link_module
 from custom_components.home_keeper_media.const import LIBRARY_DOMAIN
 
 
@@ -123,6 +128,46 @@ async def test_off_and_on_again(hass, library, home, media, call) -> None:
     await settle(hass)
     assert media.library.status == "shared"
     assert set(await tree(hass)) == {"Den", "Attic"}
+
+
+async def test_the_library_lost_its_file(
+    hass, hass_storage, library, home, media, monkeypatch
+) -> None:
+    monkeypatch.setattr(link_module, "LOST_DELAY", 0)
+    assert await hass.config_entries.async_unload(library.entry_id)
+    del hass_storage[LIBRARY_DOMAIN]
+    assert await hass.config_entries.async_setup(library.entry_id)
+    await settle(hass)
+    assert await tree(hass) == {"Den": {"Case": ["Top", "Low"]}}
+    assert media.store.state["copies"][home["copy"]]["shelf_id"] == home["shelf"]
+    # A delete in the library still comes here.
+    await ask(hass, "delete_room", room_id=home["room"], force=True)
+    await settle(hass)
+    assert media.store.state["rooms"] == {}
+    assert await tree(hass) == {}
+
+
+async def test_a_read_while_the_library_saves_a_deletion(
+    hass, library, home, media
+) -> None:
+    entered, gate, real = asyncio.Event(), asyncio.Event(), Store.async_save
+
+    async def slow(self, data):
+        if self.key == LIBRARY_DOMAIN:
+            entered.set()
+            await gate.wait()
+        await real(self, data)
+
+    with patch.object(Store, "async_save", slow):
+        room = {"room_id": home["room"], "force": True}
+        delete = hass.async_create_task(ask(hass, "delete_room", **room))
+        await entered.wait()
+        await media.library._runner.async_run()
+        gate.set()
+        await delete
+        await settle(hass)
+    assert await tree(hass) == {}
+    assert media.store.state["rooms"] == {}
 
 
 async def test_a_new_install_of_the_library(hass, library, home, media) -> None:

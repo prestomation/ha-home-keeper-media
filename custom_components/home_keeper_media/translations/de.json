@@ -19,6 +19,10 @@
     "home_keeper_not_set_up": {
       "title": "Home Keeper ist nicht eingerichtet",
       "description": "Home Keeper Media braucht eine geladene Home-Keeper-Integration. Füge die Home-Keeper-Integration hinzu oder aktiviere sie."
+    },
+    "todo_list_missing": {
+      "title": "Eine To-do-Liste fehlt",
+      "description": "Home Keeper Media setzt Dinge zum Kaufen auf diese To-do-Liste: {lists}. In Home Assistant ist sie derzeit nicht vorhanden. Füge die Liste wieder hinzu oder wähle mit der Aktion `home_keeper_media.set_person_settings` eine andere."
     }
   },
   "entity": {
@@ -125,7 +129,7 @@
       "message": "Die Person hat keinen Status für dieses Medium."
     },
     "places_shared": {
-      "message": "Home Keeper Library verwaltet die Räume und Regalböden. Versuche es nach deren Start noch einmal."
+      "message": "Home Keeper Library verwaltet die Räume und Regalböden. Versuche es noch einmal, sobald Home Keeper Library gestartet ist."
     },
     "room_not_empty": {
       "message": "Der Raum hat {count} Bücherregale. Verwende force, um sie auch zu löschen."
@@ -160,6 +164,9 @@
     "document_damaged": {
       "message": "Die gespeicherten Daten sind in {section} beschädigt. Die Datei bleibt, wie sie ist. Stelle sie aus einem Backup wieder her und lade dann Home Keeper Media neu."
     },
+    "document_missing": {
+      "message": "Die Datei mit den gespeicherten Daten fehlt: {file}. Stelle sie aus einem Backup wieder her und lade dann Home Keeper Media neu. Um leer zu beginnen, entferne Home Keeper Media und füge es wieder hinzu."
+    },
     "document_unknown_kind": {
       "message": "Die gespeicherten Daten enthalten ein Medium der Art „{kind}“. Diese Version kennt: {kinds}. Aktualisiere Home Keeper Media."
     },
@@ -176,7 +183,10 @@
       "message": "Das Dokument enthält den Datensatz {id} mehr als 1 Mal."
     },
     "import_no_record": {
-      "message": "{field} {id} ist weder im Dokument noch im Zuhause vorhanden."
+      "message": "{field} {id} ist nicht im Dokument vorhanden."
+    },
+    "import_share_kept": {
+      "message": "{id} teilt den eigenen Status nicht. Der Import behält diese Einstellung bei."
     },
     "import_other_item": {
       "message": "Der Datensatz {id} gehört zu einem anderen Medium."
@@ -717,6 +727,10 @@
           "name": "Fällig",
           "description": "Das Fälligkeitsdatum."
         },
+        "returned": {
+          "name": "Zurückgegeben",
+          "description": "Das Rückgabedatum. Ein leerer Wert öffnet die Ausleihe wieder."
+        },
         "note": {
           "name": "Notiz",
           "description": "Eine kurze Notiz."
@@ -766,8 +780,8 @@
       }
     },
     "set_status": {
-      "name": "Status setzen",
-      "description": "Den Status eines Mediums für eine Person setzen. Ein Benutzer ohne Admin-Rechte kann nur den eigenen Status setzen.",
+      "name": "Status festlegen",
+      "description": "Den Status eines Mediums für eine Person festlegen. Ein Benutzer ohne Admin-Rechte kann nur den eigenen Status festlegen.",
       "fields": {
         "item_id": {
           "name": "Medium",

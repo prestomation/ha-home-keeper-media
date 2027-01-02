@@ -20,7 +20,7 @@ implements:
   - custom_components/home_keeper_media/scan_kit/store.py
   - custom_components/home_keeper_media/scan_kit/view.py
 related: [store-and-services, core]
-source_hash: 155e0536a0f4
+source_hash: edc542bd1a49
 ---
 
 # Scan of covers and spines
@@ -86,6 +86,9 @@ fields. An item that the user confirms while the AI still reads gets the answer 
 
 **Old screens.** Each row has `seen`, a mark of its values and of the values of the item. The id
 of a choice names its reading. `confirm_scan` fails with `scan_changed` if 1 of them is old.
+
+**A stop in the middle.** Each action runs to its end when its caller is cancelled, so the queue in
+memory is the same as the queue on the disk. An unload waits for the action that runs.
 
 ## Trade-offs
 

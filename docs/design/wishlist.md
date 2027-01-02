@@ -5,7 +5,7 @@ implements:
   - custom_components/home_keeper_media/core/wishlist.py
   - custom_components/home_keeper_media/wishlist_sync.py
 related: [store-and-services, entities]
-source_hash: 7a12fc5543f8
+source_hash: 58bf8621dd6e
 ---
 
 # Wishlist and to-do lists
@@ -33,27 +33,46 @@ and after a change of a list in use. It also runs every 10 minutes, because some
 state.
 
 `local.todo` has the link of each item: the list, the id of the to-do item and the mark `bought`.
-The service that adds a to-do item gives no id, so the next pass finds the to-do item by its text.
+The service that adds a to-do item gives no id. So the list is read again at once, and the to-do
+item is found by its text.
 
 | What happens | Result |
 |---|---|
 | `buy` is on and the list has the text already | The link uses that to-do item |
 | `buy` is on and the text is not there | A new to-do item |
-| The to-do item is done | The wishlist entry shows `bought` |
-| The user deletes the to-do item | `buy` is off, and the item stays on the wishlist |
+| The linked to-do item is done | The wishlist entry shows `bought` |
+| The user deletes the to-do item | `buy` is off after 10 to 20 minutes, and the item stays |
 | The item leaves the wishlist, or `buy` is off | An open to-do item goes away |
 | The person selects another list | The to-do item moves |
+| The list gets another entity id | The setting and the links get it too |
 
-When an item leaves the wishlist while its list is away, the link stays in the document under the id
-of the to-do item. The pass after the list is back removes the to-do item.
+**Remove.** The change that takes an item off the wishlist also writes the list and the id of the
+to-do item to `local.todo_remove`. The change to another list does the same. So a stop of Home
+Assistant loses nothing, and the pass after the list is back removes the to-do item.
+
+**A deleted to-do item.** Some lists are empty for a moment after the start. So `buy` goes off only
+when the to-do item is missing in 2 reads with 10 minutes or more between them. A list with the
+state `unavailable` or `unknown` is not read.
+
+**A list that is gone.** 2 minutes after the first miss, 1 repair issue names the lists that should
+have a to-do item and are not there. A list counts only for a thing that is not bought yet, and only
+if its person is in Home Assistant. The issue goes away with the next pass that finds the lists.
+
+A new link uses only an open to-do item, because a done one is from an earlier purchase. A step that
+fails leaves the other steps as they are, and the next pass comes 60 seconds later.
 
 Our own list "Up next" cannot be the list of the wishlist, because each change would come back.
 
 ## Trade-offs
 
-- **A to-do item can stay** if the item leaves the wishlist in the second before its id is known.
+- **Some lists show a new to-do item only after some minutes**, and its id is not known before. If
+  the user completes it in that time, the wishlist does not show `bought`. If the item leaves the
+  wishlist in that time, the to-do item stays.
+- **The time of a missing to-do item is only in memory.** A restart starts it again.
+- **The row in `local.todo_remove` stays** if its list never comes back. It is small, and the pass
+  does not read a list that is gone.
 - **The text is from the day it was added.** A new title of the item leaves the to-do item as it is.
 
 ## One-way doors
 
-- `local.todo` in the document, and the setting `wishlist_todo` of a person.
+- `local.todo` and `local.todo_remove` in the document, and the setting `wishlist_todo` of a person.

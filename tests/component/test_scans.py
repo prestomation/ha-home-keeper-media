@@ -800,6 +800,71 @@ async def test_a_full_disk_leaves_no_request(hass, fake, call, scan, rows) -> No
     assert ((await rows())[0]["state"], len(fake.tasks)) == ("reading", 2)
 
 
+@pytest.mark.parametrize("name", ["confirm_scan", "delete_scan_photos"])
+async def test_a_cancelled_call_ends_its_work(
+    hass, fake, call, scan, rows, name
+) -> None:
+    """The queue in memory also knows the change, so a second tap adds nothing."""
+    await scan(on_phone=True)
+    data = {"scan_id": A}
+    if name == "delete_scan_photos":
+        item = (await call("confirm_scan", **data))["item"]
+        await call("read_again", item_ids=[item["id"]])
+        await idle(hass)
+        data = {}
+    write, slow = Store._async_write_data, asyncio.Event()
+    entered = asyncio.Event()
+
+    async def wait(self, *args: Any) -> None:
+        entered.set()
+        await slow.wait()
+        await write(self, *args)
+
+    with patch.object(Store, "_async_write_data", wait):
+        change = hass.async_create_task(call(name, **data))
+        await entered.wait()
+        change.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await change
+        slow.set()
+        await idle(hass)
+    if name == "confirm_scan":
+        with refused("scan_gone"):
+            await call(name, **data)
+        assert len((await call("list_items"))["items"]) == 2
+    else:
+        assert photos(hass) == set()
+        assert all(row["photos"] == [] for row in await rows())
+
+
+async def test_an_unload_waits_for_a_confirm(
+    hass, hass_storage, media_entry, fake, call, scan
+) -> None:
+    await scan(on_phone=True)
+    write, slow = Store._async_write_data, asyncio.Event()
+    entered = asyncio.Event()
+
+    async def wait(self, *args: Any) -> None:
+        entered.set()
+        await slow.wait()
+        await write(self, *args)
+
+    with patch.object(Store, "_async_write_data", wait):
+        change = hass.async_create_task(call("confirm_scan", scan_id=A))
+        await entered.wait()
+        reload = hass.async_create_task(
+            hass.config_entries.async_reload(media_entry.entry_id)
+        )
+        done, _ = await asyncio.wait({reload}, timeout=0.05)
+        assert done == set()
+        slow.set()
+        await asyncio.gather(change, reload)
+    await idle(hass)
+    assert change.result()["item"]["photos"]
+    assert (await call("list_scans"))["rows"] == []
+    assert photos(hass) == {"a"}
+
+
 async def test_2_taps_add_1_item(hass, call, scan) -> None:
     await scan()
     done = await asyncio.gather(

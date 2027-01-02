@@ -118,6 +118,13 @@ def test_an_id_wins_over_a_name():
     assert [row["name"] for row in plan.missing["rooms"]] == ["Den (2)"]
 
 
+def test_a_library_that_lost_its_places():
+    state, rooms = small(context()), {"a": room("a", "Den")}
+    assert places.is_lost(state, library()) is True
+    assert places.is_lost(state, library(rooms=rooms)) is False
+    assert places.is_lost(models.empty_state(), library()) is False
+
+
 def test_mirror_and_release():
     state = small(context()) | {"shelf_owner": "lib"}
     lib = {name: dict(state[name]) for name in models.PLACE_SECTIONS}

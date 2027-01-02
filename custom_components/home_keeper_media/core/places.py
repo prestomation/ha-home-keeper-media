@@ -10,6 +10,7 @@ each place stays when the library goes away.
 ``shelf_owner`` in the document is the config entry of the library that the copy comes
 from. When another entry owns the library, such as after a new install, the document
 does not take the empty places of that library: :func:`next_step` asks for a merge.
+:func:`is_lost` finds the same case with an equal entry.
 """
 
 from __future__ import annotations
@@ -41,6 +42,14 @@ def next_step(state: State, library: Library) -> Step:
     if owner is None:
         return "own"
     return "wait" if library.status == "loading" else "release"
+
+
+def is_lost(state: State, library: Places) -> bool:
+    """Whether the library has no place, and the copy here has one.
+
+    Home Assistant starts an integration with no data after damage to its file.
+    """
+    return bool(state["rooms"]) and not library["rooms"]
 
 
 def places_of(state: State) -> Places:

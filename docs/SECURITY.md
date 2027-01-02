@@ -57,6 +57,8 @@ The address is `/api/home_keeper_media/scan_photos/<name>.jpg`, and each request
 
 - The name is 32 random hexadecimal digits. No other name works.
 - The integration makes each picture new and small. This removes the place and the camera data.
+- A removal of the integration deletes the photos. If the stored data cannot be read, the folder
+  stays under another name, and the log has its path.
 - A photo is not in the export, in an event or in the diagnostics file.
 
 ## What goes to an AI
@@ -77,11 +79,17 @@ The address is `/api/home_keeper_media/scan_photos/<name>.jpg`, and each request
 | Loan | `party` |
 | Photo of an item | The text on it, which an admin does not get either |
 | Reading of an item | The name of the AI |
-| Settings of another person | `wishlist_todo` |
+| Settings of another person | `wishlist_todo`. Also `yearly_goal` and `scan_auto`, if that person does not share their status |
 | Status of another person | All of it, if that person does not share their status |
 
 **`private_notes` go only to their person.** An admin does not get them either, also not in an
 export. The notes of an item and of a copy are for all users.
+
+An admin can also call `clear_status` and `set_person_settings` for a person who is not in Home
+Assistant now.
+
+An import does not start to share the status of a person who is here. Only that person or an admin
+can do this, with `set_person_settings`.
 
 ## Entities
 
@@ -99,9 +107,16 @@ Home Assistant shows each entity to each user, and each user can call the `todo`
 The events have only ids, the kind of an item and the names of the changed fields. Home Assistant
 lets only an admin subscribe to them over the websocket API.
 
+Home Assistant itself fires the event `call_service` for each service call, with all data of the
+call. An admin who listens to that event can read the private notes that a person sends with
+`home_keeper_media.set_status`. The websocket command `home_keeper_media/set_status` causes no such
+event, and the tab uses that command.
+
 ## Other programs
 
 - The loan tasks in Home Keeper have the title of the item and the name of the other person. Each
   user who can see the tasks of Home Keeper can read them.
+- A user who can complete such a task in Home Keeper ends the loan. A new due date of the task is
+  the new due date of the loan.
 - Home Keeper Library gets the number of items on each shelf, and no title.
 - The diagnostics file has numbers only.

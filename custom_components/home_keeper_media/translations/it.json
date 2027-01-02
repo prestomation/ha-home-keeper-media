@@ -19,6 +19,10 @@
     "home_keeper_not_set_up": {
       "title": "Home Keeper non è configurato",
       "description": "Home Keeper Media richiede un'integrazione Home Keeper caricata. Aggiungi o attiva l'integrazione Home Keeper."
+    },
+    "todo_list_missing": {
+      "title": "Manca un elenco di cose da fare",
+      "description": "Home Keeper Media mette le cose da comprare in questo elenco di cose da fare: {lists}. Al momento non è presente in Home Assistant. Aggiungi di nuovo l'elenco o scegline un altro con l'azione `home_keeper_media.set_person_settings`."
     }
   },
   "entity": {
@@ -128,10 +132,10 @@
       "message": "Home Keeper Library gestisce le stanze e i ripiani. Riprova dopo il suo avvio."
     },
     "room_not_empty": {
-      "message": "La stanza ha {count} librerie. Usa force per eliminarle anche."
+      "message": "La stanza ha {count} librerie. Usa force per eliminare anche le librerie."
     },
     "bookcase_not_empty": {
-      "message": "La libreria ha {count} ripiani. Usa force per eliminarli anche."
+      "message": "La libreria ha {count} ripiani. Usa force per eliminare anche i ripiani."
     },
     "shelf_not_empty": {
       "message": "Il ripiano ha {count} copie. Usa force per lasciarle senza ripiano."
@@ -160,6 +164,9 @@
     "document_damaged": {
       "message": "I dati salvati sono danneggiati in {section}. Il file resta com'è. Ripristinalo da un backup, poi ricarica Home Keeper Media."
     },
+    "document_missing": {
+      "message": "Manca il file con i dati salvati: {file}. Ripristinalo da un backup, poi ricarica Home Keeper Media. Per iniziare da zero, rimuovi Home Keeper Media e aggiungilo di nuovo."
+    },
     "document_unknown_kind": {
       "message": "I dati salvati hanno un elemento del tipo «{kind}». Questa versione conosce: {kinds}. Aggiorna Home Keeper Media."
     },
@@ -176,7 +183,10 @@
       "message": "Il documento contiene il record {id} più di 1 volta."
     },
     "import_no_record": {
-      "message": "{field} {id} non è nel documento né nella casa."
+      "message": "{field} {id} non è nel documento."
+    },
+    "import_share_kept": {
+      "message": "{id} non condivide il proprio stato. L'importazione mantiene questa impostazione."
     },
     "import_other_item": {
       "message": "Il record {id} appartiene a un altro elemento."
@@ -436,8 +446,8 @@
       }
     },
     "update_item": {
-      "name": "Aggiorna elemento",
-      "description": "Cambia i dettagli di un elemento.",
+      "name": "Modifica elemento",
+      "description": "Modifica i dettagli di un elemento.",
       "fields": {
         "item_id": {
           "name": "Elemento",
@@ -717,6 +727,10 @@
           "name": "Scadenza",
           "description": "La data di scadenza."
         },
+        "returned": {
+          "name": "Restituito",
+          "description": "La data di restituzione. Un valore vuoto riapre il prestito."
+        },
         "note": {
           "name": "Nota",
           "description": "Una nota breve."
@@ -805,7 +819,7 @@
     },
     "clear_status": {
       "name": "Cancella stato",
-      "description": "Elimina lo stato, la valutazione e le note di una persona per un elemento. Un utente non amministratore può cancellare solo il proprio stato.",
+      "description": "Elimina lo stato, il voto e le note di una persona per un elemento. Un utente non amministratore può cancellare solo il proprio stato.",
       "fields": {
         "item_id": {
           "name": "Elemento",

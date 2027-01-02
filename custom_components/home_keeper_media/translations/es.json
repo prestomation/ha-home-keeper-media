@@ -19,6 +19,10 @@
     "home_keeper_not_set_up": {
       "title": "Home Keeper no está configurado",
       "description": "Home Keeper Media necesita una integración Home Keeper cargada. Añade o activa la integración Home Keeper."
+    },
+    "todo_list_missing": {
+      "title": "Falta una lista de tareas",
+      "description": "Home Keeper Media pone las cosas que comprar en esta lista de tareas: {lists}. Home Assistant no la tiene ahora. Añade la lista de nuevo o elige otra con la acción `home_keeper_media.set_person_settings`."
     }
   },
   "entity": {
@@ -160,6 +164,9 @@
     "document_damaged": {
       "message": "Los datos guardados están dañados en {section}. El archivo queda como está. Restáuralo desde una copia de seguridad y recarga Home Keeper Media."
     },
+    "document_missing": {
+      "message": "Falta el archivo con los datos guardados: {file}. Restáuralo desde una copia de seguridad y recarga Home Keeper Media. Para empezar de cero, elimina Home Keeper Media y vuelve a añadirlo."
+    },
     "document_unknown_kind": {
       "message": "Los datos guardados tienen un elemento del tipo «{kind}». Esta versión conoce: {kinds}. Actualiza Home Keeper Media."
     },
@@ -176,7 +183,10 @@
       "message": "El documento tiene el registro {id} más de 1 vez."
     },
     "import_no_record": {
-      "message": "{field} {id} no está en el documento ni en la casa."
+      "message": "{field} {id} no está en el documento."
+    },
+    "import_share_kept": {
+      "message": "{id} no comparte su estado. La importación mantiene ese ajuste."
     },
     "import_other_item": {
       "message": "El registro {id} pertenece a otro elemento."
@@ -257,7 +267,7 @@
         },
         "force": {
           "name": "Forzar",
-          "description": "Eliminar también el contenido. Los ejemplares quedan sin estante."
+          "description": "Borrar también el contenido. Los ejemplares quedan sin estante."
         }
       }
     },
@@ -319,7 +329,7 @@
         },
         "force": {
           "name": "Forzar",
-          "description": "Eliminar también el contenido. Los ejemplares quedan sin estante."
+          "description": "Borrar también el contenido. Los ejemplares quedan sin estante."
         }
       }
     },
@@ -365,7 +375,7 @@
     },
     "delete_shelf": {
       "name": "Borrar estante",
-      "description": "Eliminar un estante. Un estante con ejemplares necesita force.",
+      "description": "Borrar un estante. Un estante con ejemplares necesita force.",
       "fields": {
         "shelf_id": {
           "name": "Estante",
@@ -373,7 +383,7 @@
         },
         "force": {
           "name": "Forzar",
-          "description": "Eliminar también el contenido. Los ejemplares quedan sin estante."
+          "description": "Borrar también el contenido. Los ejemplares quedan sin estante."
         }
       }
     },
@@ -436,7 +446,7 @@
       }
     },
     "update_item": {
-      "name": "Actualizar elemento",
+      "name": "Cambiar elemento",
       "description": "Cambiar los detalles de un elemento.",
       "fields": {
         "item_id": {
@@ -494,8 +504,8 @@
       }
     },
     "delete_item": {
-      "name": "Eliminar elemento",
-      "description": "Eliminar un elemento con sus ejemplares, préstamos y estados.",
+      "name": "Borrar elemento",
+      "description": "Borrar un elemento con sus ejemplares, préstamos y estados.",
       "fields": {
         "item_id": {
           "name": "Elemento",
@@ -611,7 +621,7 @@
     },
     "delete_copy": {
       "name": "Borrar ejemplar",
-      "description": "Eliminar un ejemplar y sus préstamos.",
+      "description": "Borrar un ejemplar y sus préstamos.",
       "fields": {
         "copy_id": {
           "name": "Ejemplar",
@@ -717,6 +727,10 @@
           "name": "Vencimiento",
           "description": "La fecha de vencimiento."
         },
+        "returned": {
+          "name": "Devuelto",
+          "description": "La fecha de devolución. Un valor vacío vuelve a abrir el préstamo."
+        },
         "note": {
           "name": "Nota",
           "description": "Una nota corta."
@@ -805,7 +819,7 @@
     },
     "clear_status": {
       "name": "Borrar estado",
-      "description": "Eliminar el estado, la valoración y las notas de una persona para un elemento. Un usuario no administrador solo puede borrar su propio estado.",
+      "description": "Borrar el estado, la puntuación y las notas de una persona para un elemento. Un usuario no administrador solo puede borrar su propio estado.",
       "fields": {
         "item_id": {
           "name": "Elemento",
@@ -818,7 +832,7 @@
       }
     },
     "set_person_settings": {
-      "name": "Poner ajustes de persona",
+      "name": "Definir ajustes de persona",
       "description": "Definir los ajustes de medios de una persona. Un usuario no administrador solo puede definir si comparte y su propio objetivo.",
       "fields": {
         "person_id": {
@@ -849,7 +863,7 @@
     },
     "import_data": {
       "name": "Importar datos",
-      "description": "Importar los datos de una exportación. Los registros que coinciden se actualizan y todos los demás se quedan.",
+      "description": "Importar los datos de una exportación. Los registros que coinciden se actualizan y todos los demás se conservan.",
       "fields": {
         "document": {
           "name": "Documento",

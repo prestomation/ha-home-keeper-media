@@ -19,6 +19,10 @@
     "home_keeper_not_set_up": {
       "title": "未设置 Home Keeper",
       "description": "Home Keeper Media 需要已加载的 Home Keeper 集成。请添加或启用 Home Keeper 集成。"
+    },
+    "todo_list_missing": {
+      "title": "缺少待办事项列表",
+      "description": "Home Keeper Media 会把要买的东西放入此待办事项列表：{lists}。Home Assistant 中现在没有它。请重新添加该列表，或使用操作 `home_keeper_media.set_person_settings` 选择另一个列表。"
     }
   },
   "entity": {
@@ -137,7 +141,7 @@
       "message": "该书架层有 {count} 个藏本。使用 force 可将它们移出书架层。"
     },
     "digital_no_shelf": {
-      "message": "只有实体藏本才能放在书架层上。请更改格式或移除书架层。"
+      "message": "只有实体藏本才能放在书架层上。请更改形式或移除书架层。"
     },
     "digital_no_loan": {
       "message": "只有实体藏本才能借出。"
@@ -155,10 +159,13 @@
       "message": "该借阅已归还。"
     },
     "not_on_wishlist": {
-      "message": "该条目不在任何愿望清单中。"
+      "message": "该条目不在任何心愿单中。"
     },
     "document_damaged": {
       "message": "存储的数据在 {section} 处损坏。文件保持原样。请从备份中恢复它，然后重新加载 Home Keeper Media。"
+    },
+    "document_missing": {
+      "message": "存储数据的文件不见了：{file}。请从备份中恢复它，然后重新加载 Home Keeper Media。如果要从空白开始，请移除 Home Keeper Media，然后重新添加。"
     },
     "document_unknown_kind": {
       "message": "存储的数据中有类型为“{kind}”的条目。此版本支持：{kinds}。请更新 Home Keeper Media。"
@@ -176,7 +183,10 @@
       "message": "文档中的记录 {id} 出现了不止 1 次。"
     },
     "import_no_record": {
-      "message": "{field} {id} 既不在文档中，也不在家中。"
+      "message": "{field} {id} 不在文档中。"
+    },
+    "import_share_kept": {
+      "message": "{id} 不共享自己的状态。导入会保留该设置。"
     },
     "import_other_item": {
       "message": "记录 {id} 属于另一个条目。"
@@ -403,7 +413,7 @@
         },
         "description": {
           "name": "简介",
-          "description": "条目的描述。"
+          "description": "条目的简介。"
         },
         "genres": {
           "name": "流派",
@@ -465,7 +475,7 @@
         },
         "description": {
           "name": "简介",
-          "description": "条目的描述。"
+          "description": "条目的简介。"
         },
         "genres": {
           "name": "流派",
@@ -505,7 +515,7 @@
     },
     "add_copy": {
       "name": "添加藏本",
-      "description": "添加条目的一个藏本。第一个藏本会将条目移出愿望清单。",
+      "description": "添加条目的一个藏本。第一个藏本会将条目移出心愿单。",
       "fields": {
         "item_id": {
           "name": "条目",
@@ -516,7 +526,7 @@
           "description": "书架层的 ID。留空表示没有书架层。"
         },
         "format": {
-          "name": "格式",
+          "name": "形式",
           "description": "藏本的形式。"
         },
         "edition": {
@@ -562,7 +572,7 @@
           "description": "书架层的 ID。留空表示没有书架层。"
         },
         "format": {
-          "name": "格式",
+          "name": "形式",
           "description": "藏本的形式。"
         },
         "edition": {
@@ -644,7 +654,7 @@
           "description": "一条简短备注。"
         },
         "format": {
-          "name": "格式",
+          "name": "形式",
           "description": "藏本的形式。"
         }
       }
@@ -678,7 +688,7 @@
           "description": "一条简短备注。"
         },
         "format": {
-          "name": "格式",
+          "name": "形式",
           "description": "藏本的形式。"
         }
       }
@@ -717,12 +727,16 @@
           "name": "到期日",
           "description": "到期日期。"
         },
+        "returned": {
+          "name": "归还日期",
+          "description": "归还日期。空值会重新打开借阅。"
+        },
         "note": {
           "name": "备注",
           "description": "一条简短备注。"
         },
         "format": {
-          "name": "格式",
+          "name": "形式",
           "description": "藏本的形式。"
         }
       }
@@ -739,7 +753,7 @@
     },
     "add_to_wishlist": {
       "name": "加入心愿单",
-      "description": "将条目放入某人的愿望清单，或更改其记录。",
+      "description": "将条目放入某人的心愿单，或更改其记录。",
       "fields": {
         "item_id": {
           "name": "条目",
@@ -751,13 +765,13 @@
         },
         "buy": {
           "name": "购买",
-          "description": "将条目放入该人员的愿望待办事项列表。"
+          "description": "将条目放入该人员的心愿待办事项列表。"
         }
       }
     },
     "remove_from_wishlist": {
       "name": "移出心愿单",
-      "description": "将条目移出愿望清单。",
+      "description": "将条目移出心愿单。",
       "fields": {
         "item_id": {
           "name": "条目",
@@ -886,7 +900,7 @@
           "description": "书架层的 ID。"
         },
         "format": {
-          "name": "格式",
+          "name": "形式",
           "description": "藏本的形式。"
         },
         "owned": {
@@ -894,8 +908,8 @@
           "description": "仅有藏本的条目，或仅没有藏本的条目。"
         },
         "wishlist": {
-          "name": "愿望清单",
-          "description": "仅在愿望清单中的条目，或仅不在任何愿望清单中的条目。"
+          "name": "心愿单",
+          "description": "仅在心愿单中的条目，或仅不在任何心愿单中的条目。"
         },
         "status": {
           "name": "状态",
