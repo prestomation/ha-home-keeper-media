@@ -10,7 +10,7 @@ implements:
   - custom_components/home_keeper_media/texts.py
   - custom_components/home_keeper_media/core/projections.py
 related: [core, architecture, shared-places]
-source_hash: d63add09b7d1
+source_hash: 4a937dbc50d5
 ---
 
 # Store and services
@@ -50,7 +50,8 @@ its own subclass that sees the failure. The call then fails with `save_failed`.
 **Setup.** `document.load` checks the file. Damage or a newer version gives a setup error with a
 translated reason. The first setup saves an empty document and then sets `has_document` in the data
 of the config entry. If the file is missing after that, the setup stops with `document_missing`.
-Home Assistant moves a file away when it is not JSON, so that case ends here too.
+Home Assistant moves a file away when it is not JSON, so that case ends here too. A JSON file that
+is no storage file gives `document_damaged`.
 
 **Unload and removal.** The unload closes the store: it waits for the change that runs, and a later
 one fails with `not_loaded`. The removal of the config entry deletes the file and the loan tasks. A
@@ -68,7 +69,7 @@ can send a number as text, and each wrong value gives a translated error with th
 
 **Caller.** `people.py` finds the person of the user. A call with no user comes from an automation,
 and Home Assistant trusts it. A call for a person without `person_id` is for the person of the
-caller. An admin can clear the status of a person who is not in Home Assistant now.
+caller. An admin can clear the status and change the settings of a person who is gone.
 
 **Replies.** `projections.View` has the document, the viewer and the date. Each reply goes through
 it, also the reply of a change. The view makes an index of the copies and the loans 1 time. The list

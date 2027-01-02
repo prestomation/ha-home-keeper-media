@@ -310,6 +310,28 @@ async def test_an_admin_clears_the_row_of_a_person_who_is_gone(
     assert caught.value.translation_key == "person_not_found"
 
 
+async def test_an_admin_changes_the_settings_of_a_person_who_is_gone(
+    hass, media, home, alex, sam, call
+) -> None:
+    add_person(hass, "kim")
+    hass.states.async_set("todo.shop", "0")
+    await call("set_person_settings", alex, person_id="kim", wishlist_todo="todo.shop")
+    hass.states.async_remove("person.kim")
+    data = {"person_id": "kim", "wishlist_todo": None}
+    with pytest.raises(Unauthorized):
+        await call("set_person_settings", sam, **data)
+    reply = await call("set_person_settings", alex, **data)
+    assert reply["person_id"] == "kim"
+    assert reply["settings"]["wishlist_todo"] is None
+    people = (await call("list_people", alex))["people"]
+    assert "kim" not in {row["person_id"] for row in people}
+    export = await call("export_data", alex)
+    assert (await call("import_data", alex, document=export))["counts"] == {}
+    with pytest.raises(ServiceValidationError) as caught:
+        await call("set_person_settings", alex, **data | {"person_id": "nobody"})
+    assert caught.value.translation_key == "person_not_found"
+
+
 async def test_each_event_has_its_fields(hass, media, home, alex, sam, call) -> None:
     """Every event of the core goes on the bus, with the keys of the table."""
     events = [e for spec in EVENTS for e in [async_capture_events(hass, spec.name)]]

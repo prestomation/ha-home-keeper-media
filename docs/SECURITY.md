@@ -55,6 +55,9 @@ A user without the access gets `Unauthorized`.
 **`private_notes` go only to their person.** An admin does not get them either, also not in an
 export. The notes of an item and of a copy are for all users.
 
+An admin can also call `clear_status` and `set_person_settings` for a person who is not in Home
+Assistant now.
+
 An import does not start to share the status of a person who is here. Only that person or an admin
 can do this, with `set_person_settings`.
 

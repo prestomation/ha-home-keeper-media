@@ -16,6 +16,7 @@ item, also if the list changed the text.
 
 from __future__ import annotations
 
+from collections.abc import Collection
 from dataclasses import dataclass
 from typing import Any, Literal
 
@@ -34,13 +35,14 @@ class Step:
 
     * ``add``: add ``text`` to the list, and store ``link``.
     * ``link``: store ``link``.
-    * ``remove``: remove the to-do item ``uid``, if it is set, and forget the link.
-    * ``drop``: the same for the row ``key`` of ``local.todo_remove``.
+    * ``leave``: forget the link, and remember to remove the to-do item ``uid``.
+    * ``drop``: remove the to-do item ``uid``, if it is set, and forget the row ``key``
+      of ``local.todo_remove``.
     * ``keep``: turn ``buy`` off, because the to-do item is gone. The caller waits until
       the to-do item is gone for some time, because a list can load its items late.
     """
 
-    do: Literal["add", "link", "remove", "drop", "keep"]
+    do: Literal["add", "link", "leave", "drop", "keep"]
     key: str
     entity_id: str
     uid: str | None = None
@@ -101,16 +103,22 @@ def _targets(state: State) -> dict[str, str]:
     }
 
 
-def lists_to_fill(state: State) -> set[str]:
-    """The lists that must have an item."""
-    return {*_targets(state).values()}
+def lists_to_fill(state: State, people: Collection[str]) -> set[str]:
+    """The lists of these people that must have an item which is not bought yet."""
+    links = state["local"].get("todo", {})
+    return {
+        target
+        for key, target in _targets(state).items()
+        if state["items"][key]["wishlist"]["person_id"] in people
+        and not (key in links and links[key]["bought"])
+    }
 
 
 def lists_to_read(state: State) -> list[str]:
     """The lists that :func:`plan` needs."""
     local = state["local"]
     rows = (*local.get("todo", {}).values(), *local.get(TODO_REMOVE, {}).values())
-    return sorted({row["entity_id"] for row in rows} | lists_to_fill(state))
+    return sorted({row["entity_id"] for row in rows} | {*_targets(state).values()})
 
 
 def plan(state: State, lists: Lists) -> list[Step]:
@@ -140,7 +148,7 @@ def plan(state: State, lists: Lists) -> list[Step]:
         if rows is None:
             if link and target not in (None, entity_id):
                 # The person has another list now, and the old one can be gone for good.
-                steps.append(Step("remove", key, entity_id))
+                steps.append(Step("leave", key, entity_id, link["uid"]))
             continue
         uid = link["uid"] if link else None
         if uid is None and key in state["items"]:
@@ -150,8 +158,7 @@ def plan(state: State, lists: Lists) -> list[Step]:
                 used.add((entity_id, uid))
         row = _find_uid(rows, uid)
         if target != entity_id:
-            still_open = uid if row and not _is_done(row) else None
-            steps.append(Step("remove", key, entity_id, still_open))
+            steps.append(Step("leave", key, entity_id, uid))
         elif row:
             new = {"entity_id": entity_id, "uid": uid, "bought": _is_done(row)}
             if new != link:

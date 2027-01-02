@@ -293,6 +293,21 @@ async def test_a_list_that_is_gone(
     assert issue(hass) is None
 
 
+@pytest.mark.parametrize("why", ["bought", "person"])
+async def test_a_list_that_nobody_needs_now(
+    hass, shop, home, alex, call, clock, why
+) -> None:
+    await wish(hass, home, call, alex)
+    if why == "bought":
+        await change(hass, "update_item", item="Night Ferry", status="completed")
+        await settle(hass)
+    else:
+        hass.states.async_remove("person.alex")
+    hass.states.async_remove(LIST)
+    await clock.sweep(hass, 3)
+    assert issue(hass) is None
+
+
 async def test_a_list_gets_another_entity_id(hass, shop, home, media, alex, call):
     await wish(hass, home, call, alex)
     er.async_get(hass).async_update_entity(LIST, new_entity_id="todo.market")
@@ -311,6 +326,20 @@ async def test_another_list(hass, shop, home, alex, call) -> None:
     await settle(hass)
     assert await rows(hass) == []
     assert await texts(hass, OTHER) == ["Night Ferry"]
+
+
+async def test_another_list_while_the_old_one_is_away(
+    hass, shop, home, media, alex, call
+) -> None:
+    await wish(hass, home, call, alex)
+    shop.go(away=True)
+    await call("set_person_settings", alex, wishlist_todo=OTHER)
+    await settle(hass)
+    assert await texts(hass, OTHER) == ["Night Ferry"]
+    shop.go(away=False)
+    await settle(hass)
+    assert await rows(hass) == []
+    assert media.store.state["local"]["todo_remove"] == {}
 
 
 async def test_the_sweep_reads_a_list_that_says_nothing(

@@ -33,11 +33,19 @@ from homeassistant.helpers.event import (
     async_track_time_interval,
 )
 
+from . import people
 from .const import DOMAIN, ISSUE_TODO_LIST_MISSING, SIGNAL_CHANGED
 from .core import wishlist
 from .core.fields import MediaError
 from .core.models import Record
-from .core.transitions import TODO_REMOVE, Change, remember, rename_list, wish
+from .core.transitions import (
+    TODO_REMOVE,
+    Change,
+    leave_list,
+    remember,
+    rename_list,
+    wish,
+)
 from .runner import Runner
 from .store import MediaStore
 
@@ -162,7 +170,8 @@ class WishlistSync:
     @callback
     def _async_check_lists(self) -> None:
         """Show the repair issue while a list in use is not in Home Assistant."""
-        names = wishlist.lists_to_fill(self._store.state)
+        present = {person.id for person in people.persons(self._hass)}
+        names = wishlist.lists_to_fill(self._store.state, present)
         gone = sorted(name for name in names if self._hass.states.get(name) is None)
         if not gone:
             self._list_gone = None
@@ -221,20 +230,19 @@ class WishlistSync:
                 await self._async_link(step.key, step.link)
             case "link":
                 await self._async_link(step.key, step.link)
-            case "remove":
-                await self._async_remove(step)
-                await self._async_link(step.key, None)
+            case "leave":
+                await self._store.async_apply(
+                    lambda state, _: leave_list(state, step.key, step.uid)
+                )
             case "drop":
-                await self._async_remove(step)
+                if step.uid:
+                    data = {"item": step.uid}
+                    await self._async_call("remove_item", step.entity_id, data)
                 await self._store.async_apply(
                     lambda state, _: remember(state, TODO_REMOVE, step.key, None)
                 )
             case "keep":
                 await self._store.async_apply(partial(_do_not_buy, step.key))
-
-    async def _async_remove(self, step: wishlist.Step) -> None:
-        if step.uid:
-            await self._async_call("remove_item", step.entity_id, {"item": step.uid})
 
 
 def _do_not_buy(item_id: str, state: Any, ctx: Any) -> Change:

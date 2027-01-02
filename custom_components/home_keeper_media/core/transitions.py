@@ -72,18 +72,6 @@ class Event:
 
 
 @dataclass(frozen=True)
-class Dropped:
-    """A row of ``local`` that is gone, such as the id of a task.
-
-    The caller uses it to remove the task or the to-do item itself.
-    """
-
-    purpose: str
-    id: str
-    row: Any
-
-
-@dataclass(frozen=True)
 class Change:
     """The result of a transition.
 
@@ -93,7 +81,6 @@ class Change:
     state: State
     record: Record
     events: tuple[Event, ...]
-    dropped: tuple[Dropped, ...] = ()
 
     def then(self, step: Callable[[State, Record], Change]) -> Change:
         """Do *step* on the new document and its record, as 1 change.
@@ -101,12 +88,7 @@ class Change:
         The result has the record of *step*. If *step* raises, nothing changed.
         """
         after = step(self.state, self.record)
-        return Change(
-            after.state,
-            after.record,
-            self.events + after.events,
-            self.dropped + after.dropped,
-        )
+        return Change(after.state, after.record, self.events + after.events)
 
 
 class Draft:
@@ -116,7 +98,6 @@ class Draft:
         self.state = dict(state)
         self._base = state
         self.events: list[Event] = []
-        self.dropped: list[Dropped] = []
 
     def section(self, name: str) -> dict[str, Any]:
         """A section that the transition can write."""
@@ -137,7 +118,6 @@ class Draft:
         """Forget what only this installation knows about a record."""
         rows = self.state["local"].get(purpose, {})
         if record_id in rows:
-            self.dropped.append(Dropped(purpose, record_id, rows[record_id]))
             kept = {key: row for key, row in rows.items() if key != record_id}
             self.section("local")[purpose] = kept
 
@@ -152,7 +132,7 @@ class Draft:
 
     def done(self, record: Record) -> Change:
         """The result with a copy of *record*."""
-        return Change(self.state, dict(record), tuple(self.events), tuple(self.dropped))
+        return Change(self.state, dict(record), tuple(self.events))
 
 
 def get(state: State, section: str, record_id: Any) -> Record:
@@ -180,6 +160,18 @@ def remember(state: State, purpose: str, record_id: str, row: Any) -> Change:
     draft = Draft(state)
     if row != old:
         draft.section("local")[purpose] = rows
+    return draft.done({})
+
+
+def leave_list(state: State, item_id: str, uid: str | None) -> Change:
+    """Forget the to-do item *uid* of an item, and remember to remove it from its list.
+
+    The caller can know the uid before the link has it. This fires no event.
+    """
+    draft = Draft(state)
+    link = state["local"]["todo"][item_id] | {"uid": uid}
+    draft.section("local")["todo"] = state["local"]["todo"] | {item_id: link}
+    draft.leave_list(item_id)
     return draft.done({})
 
 

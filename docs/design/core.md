@@ -11,7 +11,7 @@ implements:
   - custom_components/home_keeper_media/core/transfer.py
   - custom_components/home_keeper_media/core/lookup.py
 related: [architecture, shared-places, store-and-services]
-source_hash: 486051066327
+source_hash: bf19ab9d88d1
 ---
 
 # Pure core
@@ -49,9 +49,9 @@ a field with no new `format`. An id is 32 hexadecimal digits, which
 [shared places](shared-places.md) needs.
 
 `local` has what only this installation knows, in 1 map for each purpose: `tasks`, `todo`,
-`todo_remove` and `lookup`. When a change removes such a row, it is in `transitions.Change.dropped`.
-A change that takes an item off the wishlist writes its to-do item to `todo_remove`, so the work is
-saved with the change. `transitions.remember` writes a row, with no event.
+`todo_remove` and `lookup`. A change that deletes a record also deletes its rows. A change that
+takes an item off the wishlist writes its to-do item to `todo_remove`, so the work is saved with the
+change. `transitions.remember` writes a row, with no event.
 
 **Item.** The general fields are the title, the creators, the year, the barcode, the description,
 the genres, the tags, the notes and `refs`. `refs` has the id of the item at each source of titles.

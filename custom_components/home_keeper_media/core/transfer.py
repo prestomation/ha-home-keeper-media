@@ -69,7 +69,7 @@ from .models import (
     check_item,
     check_wishlist,
 )
-from .transitions import Context, Draft, Dropped, check_loan
+from .transitions import Context, Draft, check_loan
 
 #: An id from a file goes into paths and addresses, so it has only safe characters.
 _ID = re.compile(r"[A-Za-z0-9_-]{1,64}")
@@ -119,7 +119,6 @@ class ImportPlan:
     problems: list[Problem] = field(default_factory=list)
     #: The settings of the file that the import did not take. The rest of the row is in.
     kept: list[Problem] = field(default_factory=list)
-    dropped: list[Dropped] = field(default_factory=list)
 
 
 @dataclass
@@ -152,7 +151,7 @@ class _Import:
         self.lists = lists
         self.draft = Draft(state)
         self.ctx = ctx
-        self.plan = ImportPlan(self.draft.state, dropped=self.draft.dropped)
+        self.plan = ImportPlan(self.draft.state)
         self.shared = state["shelf_owner"] is not None
         #: ``{section: {id in the file: id here}}``.
         self.ids: dict[str, dict[str, str]] = {name: {} for name in RECORD_SECTIONS}

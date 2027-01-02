@@ -79,31 +79,36 @@ OPEN, DONE = row(), row(status="completed")
         (
             with_link(wished(buy=False), link()),
             {A: [OPEN]},
-            [Step("remove", "n5", A, "u1")],
+            [Step("leave", "n5", A, "u1")],
         ),
-        (with_link(wished(buy=False), link()), {A: [DONE]}, [Step("remove", "n5", A)]),
-        (with_link(wished(buy=False), link()), {A: []}, [Step("remove", "n5", A)]),
+        (
+            with_link(wished(buy=False), link()),
+            {A: [DONE]},
+            [Step("leave", "n5", A, "u1")],
+        ),
+        (with_link(wished(buy=False), link()), {A: []}, [Step("leave", "n5", A, "u1")]),
         (
             with_link(wished(buy=False), NEW),
             {A: [OPEN]},
-            [Step("remove", "n5", A, "u1")],
+            [Step("leave", "n5", A, "u1")],
         ),
         (
             with_link(wished(buy=False), link(bought=True)),
             {A: [DONE]},
-            [Step("remove", "n5", A)],
+            [Step("leave", "n5", A, "u1")],
         ),
         # Alex has another list now.
         (
             with_link(wished(todo=B), link()),
             {A: [OPEN], B: []},
-            [Step("remove", "n5", A, "u1")],
+            [Step("leave", "n5", A, "u1")],
         ),
         (
             with_link(wished(todo=B), link()),
             {A: None, B: []},
-            [Step("remove", "n5", A)],
+            [Step("leave", "n5", A, "u1")],
         ),
+        (with_link(wished(todo=B), NEW), {A: None, B: []}, [Step("leave", "n5", A)]),
         (with_link(wished(todo=B), link(bought=True)), {A: [DONE], B: []}, []),
         # Only an open to-do item fits a new link.
         (wished(), {A: [DONE]}, [Step("add", "n5", A, text="Night Ferry", link=NEW)]),
@@ -169,8 +174,21 @@ def test_lists_to_read():
     assert wishlist.lists_to_read(wished(buy=False)) == []
     state = with_link(wished(todo=B), link())
     assert wishlist.lists_to_read(state) == [A, B]
-    assert wishlist.lists_to_fill(state) == {B}
     assert wishlist.lists_to_read(leaving(small(context()))) == [A]
+
+
+def test_lists_to_fill():
+    """Only these lists get a repair issue when they are gone."""
+    state = with_link(wished(todo=B), link())
+    assert wishlist.lists_to_fill(state, {"alex"}) == {B}
+    assert wishlist.lists_to_fill(state, {"sam"}) == set()
+    bought = with_link(state, link(bought=True))
+    assert wishlist.lists_to_fill(bought, {"alex"}) == set()
+    assert wishlist.lists_to_fill(wished(buy=False), {"alex"}) == set()
+    assert wishlist.lists_to_fill(wished(), {"alex"}) == {A}
+    other = tr.add_item(bought, {"title": "Dusk"}, context("z")).state
+    other = tr.wish(other, "z1", "alex", context(), buy=True).state
+    assert wishlist.lists_to_fill(other, {"alex"}) == {B}
 
 
 def test_text_and_find():
@@ -226,6 +244,9 @@ class FakeLists:
                     rows[:] = [r for r in rows if r["uid"] != step.uid]
                 if step.do == "keep":
                     state = tr.wish(state, step.key, "alex", context()).state
+                if step.do == "leave":
+                    state = tr.leave_list(state, step.key, step.uid).state
+                    continue
                 purpose = "todo_remove" if step.do == "drop" else "todo"
                 state = tr.remember(state, purpose, step.key, step.link).state
         raise AssertionError("the plan does not end")

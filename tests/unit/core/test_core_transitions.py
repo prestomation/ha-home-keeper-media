@@ -286,11 +286,6 @@ def test_delete_item(state, ctx):
         "todo_remove": LEAVES,
         "lookup": {},
     }
-    assert change.dropped == (
-        tr.Dropped("tasks", "n7", 1),
-        tr.Dropped("todo", "n5", LINK),
-        tr.Dropped("lookup", "n5", 4),
-    )
     assert [name for name, _ in fired(change)] == [
         "loan_removed",
         "copy_removed",
@@ -449,7 +444,6 @@ def test_update_and_delete_loan(state, ctx):
     gone = tr.delete_loan(state | {"local": {"tasks": {"n7": 1}}}, "n7")
     assert gone.state["loans"] == {}
     assert gone.state["local"] == {"tasks": {}}
-    assert gone.dropped == (tr.Dropped("tasks", "n7", 1),)
     assert gone.record["id"] == "n7"
     assert fired(gone)[0][0] == "loan_removed"
 
@@ -631,10 +625,9 @@ def test_wishlist(state, ctx):
     gone = ("wishlist_removed", {"item_id": key, "person_id": "alex"})
     local = {"local": {"todo": {key: LINK}, "lookup": {key: 2}}}
     same = tr.wish(buy.state | local, key, "alex", later)
-    assert same.dropped == ()
+    assert same.state["local"] == local["local"]
     # The to-do item is on the list of the first person.
     other = tr.wish(buy.state | local, key, "sam", later)
-    assert other.dropped == (tr.Dropped("todo", key, LINK),)
     assert fired(other) == [("wishlist_added", {"item_id": key, "person_id": "sam"})]
     off = tr.unwish(buy.state | local, key)
     assert off.record["wishlist"] is None
@@ -660,6 +653,20 @@ def test_a_to_do_item_that_stays_on_its_list(state, ctx, link):
     """It is done, or its id is not known."""
     state = tr.wish(state, "n5", "alex", ctx).state | {"local": {"todo": {"n5": link}}}
     assert tr.unwish(state, "n5").state["local"] == {"todo": {}}
+
+
+@pytest.mark.parametrize("known", [None, "u1"])
+def test_an_item_leaves_its_list(state, ctx, known):
+    """The plan can know the id before the link has it."""
+    state = tr.wish(state, "n5", "alex", ctx).state
+    state |= {"local": {"todo": {"n5": todo_link(known), "x": LINK}}}
+    before = copy.deepcopy(state)
+    change = tr.leave_list(state, "n5", "u1")
+    assert state == before
+    assert change.events == ()
+    assert change.state["local"] == {"todo": {"x": LINK}, "todo_remove": LEAVES}
+    gone = tr.leave_list(state, "n5", None)
+    assert gone.state["local"] == {"todo": {"x": LINK}}
 
 
 def test_equal_uids_of_2_lists(state, ctx):
@@ -719,9 +726,9 @@ def test_2_steps_are_1_change(state, ctx):
     assert [event.name for event in change.events] == ["item_added", "copy_added"]
     local = state | {"local": {"todo": {"n5": LINK}, "lookup": {"n5": 2}}}
     both = tr.remember(local, "x", "y", 1).then(lambda s, _: tr.delete_item(s, "n5"))
-    assert [row.purpose for row in both.dropped] == ["todo", "lookup"]
     later = tr.delete_item(local, "n5").then(lambda s, _: tr.remember(s, "x", "y", 1))
-    assert [row.purpose for row in later.dropped] == ["todo", "lookup"]
+    left = {"todo": {}, "lookup": {}, "todo_remove": LEAVES, "x": {"y": 1}}
+    assert both.state["local"] == later.state["local"] == left
 
 
 def test_a_transition_leaves_its_document(state, ctx):
