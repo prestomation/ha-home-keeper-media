@@ -26,7 +26,7 @@ from .const import CONF_DOCUMENT, DOMAIN, PHOTO_FOLDER
 from .core.fields import MediaError
 from .home_keeper import HomeKeeperLink
 from .library import LibraryLink
-from .loan_sync import LoanSync, async_delete_tasks
+from .loan_sync import LoanSync, async_delete_tasks, async_forget
 from .lookups import Lookups
 from .poster_view import PosterView
 from .posters import PosterFiles
@@ -133,6 +133,7 @@ async def async_remove_entry(hass: HomeAssistant, entry: MediaConfigEntry) -> No
     get the same end in their name. The posters of a lookup go away, because nobody
     would renew them.
     """
+    async_forget(hass)
     await card.async_unregister_card(hass)
     if media := getattr(entry, "runtime_data", None):
         # The unload failed, and the store still works.

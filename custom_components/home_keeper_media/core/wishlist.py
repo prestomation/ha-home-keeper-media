@@ -10,11 +10,13 @@ When an item leaves the wishlist, the same change moves its link to
 the to-do item is off the list.
 
 ``todo.add_item`` of Home Assistant gives no uid, so a new link has None until the next
-plan finds the to-do item by its text. A link without a uid never adds a second to-do
+plan finds the to-do item by its text. Until then, the link has the ``"text"`` too,
+because the title of the item can change. A link without a uid never adds a second to-do
 item, also if the list changed the text.
 
-A call that fails or needs too long can still have added the to-do item. The link then
-has ``"is_late": True``, and the next try waits until the to-do item can be there.
+A call that fails, needs too long or is cancelled can still add the to-do item. So the
+link has ``"is_late": True`` before the call and until its answer, and the next try
+waits until the to-do item can be there.
 """
 
 from __future__ import annotations
@@ -46,7 +48,7 @@ Do = Literal["add", "again", "link", "leave", "drop", "gone", "keep"]
 class Step:
     """1 step for the caller.
 
-    * ``add``: add ``text`` to the list, and store ``link``, or :func:`is_late`.
+    * ``add``: store :func:`is_late`, add ``text`` to the list, and store ``link``.
     * ``again``: the same, because an earlier ``add`` did not work.
     * ``link``: store ``link``.
     * ``leave``: forget the link, and remember to remove the to-do item ``uid``.
@@ -187,7 +189,8 @@ def plan(state: State, lists: Lists) -> list[Step]:
             continue
         uid = link["uid"] if link else None
         if uid is None and key in state["items"]:
-            text = text_of(state["items"][key])
+            # A link of an earlier version has no text.
+            text = (link or {}).get("text") or text_of(state["items"][key])
             uid = _find_text(rows, text, entity_id, used)
             if uid:
                 used.add((entity_id, uid))
@@ -199,7 +202,7 @@ def plan(state: State, lists: Lists) -> list[Step]:
             if new != link:
                 steps.append(Step("link", key, entity_id, link=new))
         elif link is None or link.get("is_late"):
-            new = {"entity_id": entity_id, "uid": None, "bought": False}
+            new = {"entity_id": entity_id, "uid": None, "bought": False, "text": text}
             do = "again" if link else "add"
             steps.append(Step(do, key, entity_id, text=text, link=new))
         elif link["uid"]:
@@ -226,6 +229,13 @@ def is_due(step: Step, planned: State, state: State) -> bool:
 def is_late(step: Step, state: State, _ctx: Context) -> Change:
     """Store that the to-do item of an ``add`` can still come."""
     return remember(state, "todo", step.key, (step.link or {}) | {"is_late": True})
+
+
+def can_add(step: Step, state: State) -> bool:
+    """Whether the document still wants the to-do item after :func:`is_late`."""
+    item = state["items"].get(step.key)
+    is_wanted = item is not None and _target(state, item) == step.entity_id
+    return is_wanted and step.key in state["local"].get("todo", {})
 
 
 def done(step: Step, planned: State, state: State, ctx: Context) -> Change:

@@ -404,8 +404,14 @@ class MediaMachine(RuleBasedStateMachine):
         for row in self.backup["items"]:
             if row["id"] not in result.state["items"]:
                 others.remove(fold(row["title"]))
+        # A conflict with a copy stops only a loan, and the copy itself is still there.
+        refused = {p.index for p in result.problems if p.section == "loans"}
+        loans = [r for n, r in enumerate(self.backup["loans"]) if n not in refused]
+        for section, rows in (("copies", self.backup["copies"]), ("loans", loans)):
+            assert {row["id"] for row in rows} <= set(result.state[section])
         # A merge can give a shelf another id, but each one has its own shelf here.
         assert len(result.state["shelves"]) >= len(self.backup["shelves"])
+        owner = self.state["shelf_owner"]
         self.state = result.state
         shelves = len(self.state["shelves"])
         homes = self.homes()
@@ -413,6 +419,12 @@ class MediaMachine(RuleBasedStateMachine):
         assert all(path for key, path in self.homes().items() if homes[key])
         assert len(self.state["shelves"]) >= shelves
         again = transfer.plan_import(self.state, self.backup, self.ctx)
+        if owner and not self.state["shelf_owner"]:
+            # The library won the first time, and now the backup wins for a place.
+            assert again.created == {}
+            assert set(again.updated) <= set(models.PLACE_SECTIONS)
+            self.state = again.state
+            again = transfer.plan_import(self.state, self.backup, self.ctx)
         assert (again.created, again.updated) == ({}, {})
         assert again.state == self.state
 
@@ -628,3 +640,17 @@ def test_a_backup_finds_an_item_that_the_user_added_again():
     before = set(model.state["items"])
     model.import_the_backup()
     assert set(model.state["items"]) == before
+
+
+def test_a_second_import_while_the_library_is_away():
+    """The first import adds a room, so the library does not own the places now."""
+    model = MediaMachine()
+    model.furnish(shelves=["A", "A"], formats=["dvd"])
+    model.install_library(fails="", rooms=[], shelves=[])
+    model.delete_in_the_library(back=False, n=0)
+    model.remove_library()
+    model.install_library(fails="", rooms=["A", "A"], shelves=[])
+    model.library_changes_its_status(status="loading")
+    assert model.state["shelf_owner"]
+    model.import_the_backup()
+    assert model.state["shelf_owner"] is None

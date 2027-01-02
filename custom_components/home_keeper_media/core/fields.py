@@ -6,7 +6,7 @@ import math
 import re
 import unicodedata
 from collections.abc import Callable
-from datetime import date, datetime
+from datetime import UTC, date, datetime
 from typing import Any
 
 MAX_NAME = 100
@@ -123,14 +123,14 @@ def iso_date(value: Any, field: str) -> str | None:
 
 
 def timestamp(value: Any, field: str) -> str:
-    """An ISO 8601 time with a time zone."""
+    """An ISO 8601 time with a time zone, in UTC, because the core sorts it as text."""
     try:
         parsed = datetime.fromisoformat(value)
-    except (TypeError, ValueError) as err:
+        if parsed.tzinfo is not None:
+            return parsed.astimezone(UTC).isoformat()
+    except (TypeError, ValueError, OverflowError) as err:
         raise MediaError("invalid_date", field=field) from err
-    if parsed.tzinfo is None:
-        raise MediaError("invalid_date", field=field)
-    return str(value)
+    raise MediaError("invalid_date", field=field)
 
 
 def choice(value: Any, field: str, options: tuple[str, ...]) -> str:

@@ -46,5 +46,7 @@ docs in `docs/design/` describe what is built.
 
 ## Tests
 
+- **1 pass for the code and the models.** Move the order of the calls of a pass to the core, so that
+  `loan_sync.py`, `wishlist_sync.py` and the 2 models run the same code.
 - **Upgrade from the last release.** After the first release, start the upgrade test with the
   code of that release.

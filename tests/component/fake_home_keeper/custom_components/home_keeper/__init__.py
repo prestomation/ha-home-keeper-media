@@ -40,6 +40,7 @@ def _event_data(task: dict[str, Any], origin: str | None = None) -> dict[str, An
     return {
         "task_id": task["id"],
         "name": task["name"],
+        "next_due": task["next_due"],
         "source": task.get("source") or {},
         "managed_by": task.get("managed_by"),
         "origin": origin,
@@ -89,6 +90,9 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         _record("delete_task", call)
         task = _tasks(hass).pop(call.data["task_id"], None)
         if task is not None:
+            # The real one saves its file before the event.
+            if is_saved := data.get("is_saved"):
+                await is_saved.wait()
             hass.bus.async_fire("home_keeper_task_deleted", _event_data(task))
 
     async def list_tasks(call: ServiceCall) -> dict[str, Any]:

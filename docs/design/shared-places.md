@@ -55,7 +55,8 @@ from, or nothing. `places.next_step` gives the next step:
 - **Release.** `places.release` makes the copy the own places.
 - **Import of a file.** While the library owns the places, `transfer.plan_import` changes none of
   them. When the file has a place that is not here, the import adds it and clears `shelf_owner`. The
-  next step is then a merge, which sends the place to the library.
+  next step is then a merge, which sends the place to the library. A second import before that
+  merge changes each place to the one of the file.
 - **Wait.** The copy stays. `transitions.py` refuses a change of a place while `shelf_owner` is set,
   because the library makes that change.
 - **Change a place here.** The core checks the call first, because only it knows the copies. Then

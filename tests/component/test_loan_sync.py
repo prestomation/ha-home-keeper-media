@@ -8,7 +8,7 @@ from unittest.mock import patch
 
 import pytest
 from conftest import settle
-from ha_harness import async_fire_time_changed
+from ha_harness import MockConfigEntry, async_fire_time_changed
 from homeassistant.core import HomeAssistant, SupportsResponse, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
@@ -217,12 +217,12 @@ async def test_a_step_that_fails_gets_a_new_try(hass, home, call, caplog) -> Non
     assert len(tasks(hass)) == 1
 
 
-async def test_a_task_that_goes_while_this_integration_is_off(
+async def test_a_task_that_goes_before_home_assistant_starts(
     hass, media_entry, loan, home, call
 ) -> None:
     """No event tells who deleted it, so it comes back, and the user decides again."""
     assert await hass.config_entries.async_unload(media_entry.entry_id)
-    await hk(hass, "delete_task", task_id=next(iter(tasks(hass))))
+    tasks(hass).clear()
     assert await hass.config_entries.async_setup(media_entry.entry_id)
     await settle(hass)
     (task,) = tasks(hass).values()
@@ -340,6 +340,31 @@ async def test_remove_deletes_the_tasks(hass, media_entry, loan) -> None:
     assert await hass.config_entries.async_remove(media_entry.entry_id)
     await settle(hass)
     assert [task["name"] for task in tasks(hass).values()] == ["Water the plants"]
+
+
+@pytest.mark.parametrize("passes", [0, 1])
+async def test_a_removal_is_no_refusal(
+    hass, media_entry, loan, home, call, passes
+) -> None:
+    """The loans get their tasks after a new installation and an import."""
+    copy_id = await second_copy(call, home)
+    await call("lend_copy", copy_id=copy_id, party="Kim", due="2030-06-01")
+    await settle(hass)
+    document = await call("export_data")
+    assert await hass.config_entries.async_remove(media_entry.entry_id)
+    assert tasks(hass) == {}
+    entry = MockConfigEntry(domain=DOMAIN, title="Home Keeper Media")
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await settle(hass, passes)
+    store = entry.runtime_data.store
+    assert not store.state["local"].get("tasks")
+    assert (await call("import_data", document=document))["ok"]
+    await settle(hass)
+    assert sorted(day(task) for task in tasks(hass).values()) == [
+        "2030-05-01",
+        "2030-06-01",
+    ]
 
 
 @pytest.mark.allowed_log(WARNING, reason="a Home Keeper that fails is the case")
@@ -651,5 +676,221 @@ async def test_the_user_deletes_a_task_that_has_no_link(
     await settle(hass, 1)
     (task_id,) = tasks(hass)
     await hk(hass, "delete_task", task_id=task_id)
+    await settle(hass)
+    assert tasks(hass) == {}
+
+
+def source(loan) -> dict:
+    return {"source": {DOMAIN: {"loan_id": loan["id"]}}}
+
+
+@pytest.fixture
+async def old_task(hass, loan, call) -> str:
+    """The done task of a loan that is open again and has a new task."""
+    (task_id,) = tasks(hass)
+    await hk(hass, "complete_task", task_id=task_id)
+    await settle(hass)
+    await call("update_loan", loan_id=loan["id"], returned=None)
+    return task_id
+
+
+def is_open(hass) -> list[bool]:
+    return [task["next_due"] is not None for task in tasks(hass).values()]
+
+
+async def test_a_done_task_goes_before_the_first_pass(
+    hass, media_entry, old_task
+) -> None:
+    await settle(hass)
+    assert await hass.config_entries.async_reload(media_entry.entry_id)
+    await hk(hass, "delete_task", task_id=old_task)
+    await settle(hass)
+    assert is_open(hass) == [True]
+
+
+async def test_a_done_task_goes_before_the_loan_has_a_new_one(hass, old_task) -> None:
+    await hk(hass, "delete_task", task_id=old_task)
+    await settle(hass)
+    assert is_open(hass) == [True]
+
+
+@pytest.mark.allowed_log(WARNING, reason="a Home Keeper that fails is the case")
+@pytest.mark.parametrize("fails", [False, True])
+async def test_a_done_task_goes_while_a_call_adds_one(hass, old_task, fails) -> None:
+    async def delete(_call, _reply) -> None:
+        if old_task in tasks(hass):
+            if not fails:
+                await hk(hass, "delete_task", task_id=old_task)
+            else:
+                raise HomeAssistantError("the answer is lost")
+
+    service(hass, "add_task", after=delete)
+    await settle(hass, 1)
+    if fails:
+        await hk(hass, "delete_task", task_id=old_task)
+    await settle(hass)
+    assert is_open(hass) == [True]
+
+
+@pytest.mark.parametrize("passes", [1, 2])
+async def test_only_the_linked_task_is_a_refusal_after_a_pass(
+    hass, home, call, passes
+) -> None:
+    """A user can add a task with the same source, and delete it again."""
+    data = {"party": "Robin", "due": "2030-05-01"}
+    loan = (await call("lend_copy", copy_id=home["copy"], **data))["loan"]
+    for _ in range(passes):
+        await media_pass(hass)
+    (task_id,) = tasks(hass)
+    other = {"name": "Call Robin", "due": "2030-04-01"} | source(loan)
+    await hk(hass, "add_task", **other)
+    await hk(hass, "delete_task", task_id=list(tasks(hass))[-1])
+    await settle(hass)
+    assert list(tasks(hass)) == [task_id]
+
+
+async def test_an_old_task_that_the_user_opens_again(hass, loan, old_task) -> None:
+    """The pass saw that it was done, so its deletion is no refusal."""
+    await settle(hass)
+    tasks(hass)[old_task]["next_due"] = "2030-01-01T00:00:00+00:00"
+    await hk(hass, "delete_task", task_id=old_task)
+    await settle(hass)
+    assert is_open(hass) == [True]
+
+
+@pytest.fixture
+def slow_delete(hass):
+    """Home Keeper needs long for its file, and its event comes only after that."""
+    saved = hass.data["home_keeper_fake"]["is_saved"] = asyncio.Event()
+
+    async def delete(task_id: str) -> asyncio.Task:
+        job = hass.loop.create_task(hk(hass, "delete_task", task_id=task_id))
+        await asyncio.sleep(0)
+        assert task_id not in tasks(hass)
+        return job
+
+    return delete, saved
+
+
+@pytest.mark.parametrize("has_reload", [False, True])
+async def test_a_pass_comes_before_the_event_of_a_deletion(
+    hass, media_entry, loan, call, slow_delete, has_reload
+) -> None:
+    delete, saved = slow_delete
+    job = await delete(next(iter(tasks(hass))))
+    if has_reload:
+        assert await hass.config_entries.async_reload(media_entry.entry_id)
+    await call("update_loan", loan_id=loan["id"], due="2030-07-01")
+    await settle(hass)
+    saved.set()
+    await job
+    await settle(hass)
+    assert tasks(hass) == {}
+
+
+async def test_the_event_of_a_deletion_comes_during_a_reload(
+    hass, media_entry, loan, call, slow_delete
+) -> None:
+    delete, saved = slow_delete
+    job = await delete(next(iter(tasks(hass))))
+    assert await hass.config_entries.async_unload(media_entry.entry_id)
+    saved.set()
+    await job
+    await settle(hass)
+    assert await hass.config_entries.async_setup(media_entry.entry_id)
+    await call("update_loan", loan_id=loan["id"], due="2030-07-01")
+    await settle(hass)
+    assert tasks(hass) == {}
+
+
+async def test_the_event_of_a_deletion_comes_before_the_next_task(
+    hass, loan, call, slow_delete
+) -> None:
+    """The pass has planned the task already, and the disk needs long."""
+
+    async def event_and_data(self, loan) -> dict:
+        saved.set()
+        await job
+        hass.loop.call_later(0.05, gate.set)
+        return await data(self, loan)
+
+    async def wait_and_save(self, document) -> None:
+        await gate.wait()
+        await save(self, document)
+
+    save, gate = Store.async_save, asyncio.Event()
+    data = loan_sync.LoanSync._async_task_data
+    delete, saved = slow_delete
+    job = await delete(next(iter(tasks(hass))))
+    await call("update_loan", loan_id=loan["id"], due="2030-07-01")
+    with (
+        patch.object(Store, "async_save", wait_and_save),
+        patch.object(loan_sync.LoanSync, "_async_task_data", event_and_data),
+    ):
+        await settle(hass)
+    assert tasks(hass) == {}
+    assert calls(hass).count("add_task") == 1
+
+
+async def test_a_loan_opens_again_before_the_first_pass(
+    hass, media_entry, loan, call, slow_delete
+) -> None:
+    """The refusal during the reload ends with the loan."""
+    delete, saved = slow_delete
+    job = await delete(next(iter(tasks(hass))))
+    assert await hass.config_entries.async_unload(media_entry.entry_id)
+    saved.set()
+    await job
+    await hass.async_block_till_done()
+    assert await hass.config_entries.async_setup(media_entry.entry_id)
+    await call("return_loan", loan_id=loan["id"])
+    await call("update_loan", loan_id=loan["id"], returned=None)
+    await settle(hass)
+    assert len(tasks(hass)) == 1
+
+
+async def test_a_reload_while_the_link_goes_to_the_disk(
+    hass, media_entry, home, call
+) -> None:
+    """The user deletes the task at that time, so the refusal waits for the link."""
+    save, gate = Store.async_save, asyncio.Event()
+
+    async def wait_and_save(self, data) -> None:
+        if tasks(hass):
+            await gate.wait()
+        await save(self, data)
+
+    data = {"party": "Robin", "due": "2030-05-01"}
+    loan = (await call("lend_copy", copy_id=home["copy"], **data))["loan"]
+    with patch.object(Store, "async_save", wait_and_save):
+        async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=2))
+        await asyncio.sleep(0.05)
+        await hk(hass, "delete_task", task_id=next(iter(tasks(hass))))
+        job = hass.loop.create_task(
+            hass.config_entries.async_reload(media_entry.entry_id)
+        )
+        await asyncio.sleep(0.05)
+        gate.set()
+        assert await job
+    await call("update_loan", loan_id=loan["id"], due="2030-07-01")
+    await settle(hass)
+    assert tasks(hass) == {}
+
+
+async def test_a_refusal_is_saved_at_once(hass, media, loan) -> None:
+    """Home Assistant can stop before the next pass."""
+    await hk(hass, "delete_task", task_id=next(iter(tasks(hass))))
+    await hass.async_block_till_done()
+    assert media.store.state["local"]["tasks"] == {loan["id"]: {"task_id": None}}
+
+
+async def test_a_refusal_of_a_loan_that_is_newer_than_the_last_reload(
+    hass, media_entry, media, home, call
+) -> None:
+    assert await hass.config_entries.async_reload(media_entry.entry_id)
+    data = {"party": "Robin", "due": "2030-05-01"}
+    await call("lend_copy", copy_id=home["copy"], **data)
+    await settle(hass)
+    await hk(hass, "delete_task", task_id=next(iter(tasks(hass))))
     await settle(hass)
     assert tasks(hass) == {}

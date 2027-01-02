@@ -169,7 +169,7 @@
         "logbook_rows": 0,
         "unavailable_flips": 0,
         "events": 1,
-        "storage_writes": 3,
+        "storage_writes": 4,
         "entry_reloads": 0,
         "issue_changes": 0
       }

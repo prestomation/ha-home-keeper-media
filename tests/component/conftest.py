@@ -93,13 +93,15 @@ class LoopSteps:
 
     The time is the CPU time of the thread. With the time of a clock, a test fails by
     chance when other programs keep the machine busy. A step that only waits is a
-    blocking call, which the ``blockbuster`` fixture finds. The time of the garbage
-    collector does not count: it cleans up after all tests before this one.
+    blocking call, which the ``blockbuster`` fixture finds.
+
+    The time of a full garbage collection in a step does not count. It walks all objects
+    of Home Assistant and of the tests, and it comes in any step. So its time says
+    nothing about that step. The other collections walk only new objects and count.
     """
 
     def __init__(self) -> None:
         self.on = False
-        self.collected = 0.0
         self._clear()
 
     def _clear(self) -> None:
@@ -129,38 +131,39 @@ class LoopSteps:
     def install(self) -> Iterator[None]:
         original = asyncio.events.Handle._run
         steps = self
+        thread = threading.get_ident()
+        collected = collection = 0.0
+
+        def note_collection(phase: str, info: dict[str, int]) -> None:
+            nonlocal collected, collection
+            if info["generation"] != 2 or threading.get_ident() != thread:
+                return
+            if phase == "start":
+                collection = time.thread_time()
+            else:
+                collected += time.thread_time() - collection
 
         def timed(handle: asyncio.Handle) -> None:
             if not steps.on:
                 return original(handle)
-            start, collected = time.thread_time(), steps.collected
+            before = collected
+            start = time.thread_time()
             try:
                 return original(handle)
             finally:
-                spent = time.thread_time() - start - (steps.collected - collected)
+                spent = time.thread_time() - start - (collected - before)
                 steps.samples.append(spent)
                 if spent > steps.longest:
                     steps.longest = spent
                     steps.where = steps.describe(handle)
 
-        loop_thread, began = threading.get_ident(), 0.0
-
-        def collector(phase: str, _info: dict[str, int]) -> None:
-            nonlocal began
-            if threading.get_ident() != loop_thread:
-                return
-            if phase == "start":
-                began = time.thread_time()
-            else:
-                steps.collected += time.thread_time() - began
-
-        gc.callbacks.append(collector)
+        gc.callbacks.append(note_collection)
         asyncio.events.Handle._run = timed  # type: ignore[method-assign]
         try:
             yield
         finally:
-            gc.callbacks.remove(collector)
             asyncio.events.Handle._run = original  # type: ignore[method-assign]
+            gc.callbacks.remove(note_collection)
 
 
 @pytest.fixture(autouse=True)

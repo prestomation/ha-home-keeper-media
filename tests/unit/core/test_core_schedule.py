@@ -108,3 +108,6 @@ def test_each_thing_waits_for_its_own_time():
     assert waiting.left(["b"], 9000) == {"b": 0}
     # The time of a thing that was not so starts again.
     assert waiting.left(["a"], 9000) == {"a": 600}
+    waiting.again("a")
+    waiting.again("z")
+    assert waiting.left(["a"], 9100) == {"a": 600}

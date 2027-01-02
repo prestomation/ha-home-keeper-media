@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import ast
 import asyncio
+import gc
 import logging
 import time
 from pathlib import Path
@@ -21,6 +22,7 @@ HERE = Path(__file__).parent
 #: Every test that opts out of the loop-step budget, as ``file::test``.
 LOOP_STEP_OPT_OUTS = {
     "test_opt_outs.py::test_the_loop_step_monitor_sees_a_long_step",
+    "test_opt_outs.py::test_a_collection_of_new_objects_counts",
 }
 #: Every test that allows a warning log, as ``file::test``.
 ALLOWED_LOGS = {
@@ -54,6 +56,15 @@ ALLOWED_LOGS = {
     "test_store.py::test_a_first_save_that_fails_gets_a_new_try",
     "test_store_file.py::test_the_photos_stay_with_data_that_cannot_be_read",
     "test_store_file.py::test_a_removal_keeps_a_file_that_cannot_be_read",
+    "test_loan_sync.py::test_a_done_task_goes_while_a_call_adds_one",
+    "test_wishlist_sync.py::test_the_disk_fails_after_an_add_that_needs_long",
+    "test_wishlist_sync.py::test_the_disk_fails_before_an_add",
+    "test_wishlist_sync.py::test_the_disk_fails_while_a_list_gets_another_entity_id",
+    "test_wishlist_sync.py::test_a_step_that_fails_gets_a_new_try",
+    "test_wishlist_sync.py::test_a_list_that_refuses_an_item",
+    "test_wishlist_sync.py::test_a_list_that_refuses_each_try_gives_1_warning",
+    "test_wishlist_sync.py::test_a_second_add_that_needs_long",
+    "test_wishlist_sync.py::test_an_add_that_needs_long",
     "test_opt_outs.py::test_the_log_check_sees_an_allowed_warning",
     "test_posters.py::test_a_delete_that_fails_stops_nothing",
     "test_posters.py::test_a_removal_that_keeps_the_document_keeps_the_own_posters",
@@ -80,6 +91,41 @@ async def test_the_loop_step_monitor_sees_a_long_step(loop_steps: LoopSteps) -> 
     await done
     assert loop_steps.longest > LOOP_STEP_BUDGET
     assert loop_steps.where.endswith("long_step")
+
+
+@pytest.mark.loop_steps_opt_out(reason="it makes a long step to test the monitor")
+async def test_a_collection_of_new_objects_counts(loop_steps: LoopSteps) -> None:
+    done = asyncio.get_running_loop().create_future()
+
+    def collect() -> None:
+        # No full collection comes between.
+        gc.disable()
+        end = time.thread_time() + LOOP_STEP_BUDGET + 0.05
+        while time.thread_time() < end:
+            new = [[] for _ in range(100_000)]
+            gc.collect(0)
+        gc.enable()
+        done.set_result(len(new))
+
+    asyncio.get_running_loop().call_soon(collect)
+    await done
+    assert loop_steps.longest > LOOP_STEP_BUDGET
+
+
+async def test_the_garbage_collection_does_not_count(loop_steps: LoopSteps) -> None:
+    heap = [[] for _ in range(1_000_000)]
+    done = asyncio.get_running_loop().create_future()
+
+    def collect() -> None:
+        start = time.thread_time()
+        while time.thread_time() < start + LOOP_STEP_BUDGET + 0.05:
+            gc.collect()
+        done.set_result(len(heap))
+
+    await loop_steps.start_over()
+    asyncio.get_running_loop().call_soon(collect)
+    await done
+    assert 0 < loop_steps.longest <= LOOP_STEP_BUDGET
 
 
 async def test_a_long_preparation_does_not_count(loop_steps: LoopSteps) -> None:

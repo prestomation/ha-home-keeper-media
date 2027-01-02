@@ -488,7 +488,9 @@ class _Import:
         if data.get("updated_at"):
             values["updated_at"] = timestamp(data["updated_at"], "updated_at")
         if old and item_id in self.found:
+            # 0 is a value for a place, and here it says that the person did not finish.
             new = _fill(old, values)
+            new["times"] = old["times"] or values.get("times", 0)
         else:
             new = (old or blank_status(self.ctx.now)) | values
         if self.count("statuses", old, new):

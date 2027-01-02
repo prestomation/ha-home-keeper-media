@@ -38,7 +38,7 @@ from .core import wishlist
 from .core.fields import MediaError
 from .core.models import Record, State
 from .core.schedule import Waiting
-from .core.transitions import rename_list
+from .core.transitions import Change, Context, rename_list
 from .runner import FAILURES, Runner, async_call
 from .store import MediaStore
 
@@ -56,6 +56,10 @@ def _is_rename(data: er.EventEntityRegistryUpdatedData) -> bool:
     return old.startswith(f"{TODO_DOMAIN}.")
 
 
+def _follow_name(name: tuple[str, str], state: State, _ctx: Context) -> Change:
+    return rename_list(state, *name)
+
+
 class WishlistSync:
     """Keeps the to-do lists and the wishlist the same."""
 
@@ -69,6 +73,10 @@ class WishlistSync:
         #: The to-do items that a list does not have, and the lists that are not there.
         self._missing = Waiting(SWEEP.total_seconds())
         self._gone = Waiting(START_TIME)
+        #: Whether a step of the last round waits.
+        self._waits = False
+        #: The new entity ids of lists that the document does not have yet.
+        self._names: list[tuple[str, str]] = []
         self._followed: list[str] = []
         self._stop_following: CALLBACK_TYPE | None = None
 
@@ -101,13 +109,19 @@ class WishlistSync:
     ) -> None:
         """Follow a list that gets another entity id."""
         data: Any = event.data
-        old = data["old_entity_id"]
+        self._names.append((data["old_entity_id"], data["entity_id"]))
+        self._runner.async_request()
         try:
-            await self._store.async_apply(
-                lambda state, _: rename_list(state, old, data["entity_id"])
-            )
+            await self._async_save_names()
         except (MediaError, HomeAssistantError) as err:
-            _LOGGER.debug("Cannot save the new name of %s: %r", old, err)
+            _LOGGER.debug("Cannot save the new name of a list: %r", err)
+
+    async def _async_save_names(self) -> None:
+        while self._names:
+            name = self._names[0]
+            await self._store.async_apply(partial(_follow_name, name))
+            if self._names and self._names[0] is name:
+                self._names.pop(0)
 
     @callback
     def _async_stop(self) -> None:
@@ -129,11 +143,20 @@ class WishlistSync:
 
     async def _async_pass(self) -> None:
         self._async_check_lists()
-        while await self._async_round():
-            # Read the ids of the new to-do items, before the user completes one.
-            pass
+        failures: list[Exception] = []
+        try:
+            await self._async_save_names()
+            while await self._async_round(failures):
+                # Read the ids of the new to-do items, before the user completes one.
+                pass
+        except HomeAssistantError as err:
+            failures.append(err)
+        if failures:
+            self._runner.async_try_later("Cannot update the to-do lists", failures[-1])
+        elif not self._waits:
+            self._runner.async_worked()
 
-    async def _async_round(self) -> bool:
+    async def _async_round(self, failures: list[Exception]) -> bool:
         """Read the lists, do the steps, and give whether there is a new to-do item."""
         names = wishlist.lists_to_read(self._store.state)
         self._async_follow(names)
@@ -141,18 +164,23 @@ class WishlistSync:
         planned = self._store.state
         steps = wishlist.plan(planned, lists)
         wait = self._missing.left((s.key for s in steps if s.waits), monotonic())
+        self._waits = any(wait.values())
         added = False
         for step in steps:
             if wait.get(step.key) or not wishlist.is_due(
                 step, planned, self._store.state
             ):
                 continue
+            if step.adds:
+                self._missing.again(step.key)
             try:
                 await self._async_do(step, planned)
                 added = added or step.adds
+            except MediaError as err:
+                # The document changed during the call, and that asks for the next pass.
+                _LOGGER.debug("The wishlist changed during the pass: %r", err)
             except FAILURES as err:
-                # The list is the one of the user, and the next pass tries again.
-                _LOGGER.debug("Cannot change %s: %r", step.entity_id, err)
+                failures.append(err)
         return added
 
     @callback
@@ -203,11 +231,13 @@ class WishlistSync:
 
     async def _async_do(self, step: wishlist.Step, planned: State) -> None:
         if step.adds:
-            try:
-                await self._async_call("add_item", step.entity_id, {"item": step.text})
-            except FAILURES:
-                await self._store.async_apply(partial(wishlist.is_late, step))
-                raise
+            # The to-do item can come after a time-out, a stop or a failed write.
+            await self._store.async_apply(partial(wishlist.is_late, step))
+            # The user can change the wishlist during that.
+            await self._store.async_saved()
+            if not wishlist.can_add(step, self._store.state):
+                return
+            await self._async_call("add_item", step.entity_id, {"item": step.text})
         elif step.do == "drop" and step.uid:
             await self._async_call("remove_item", step.entity_id, {"item": step.uid})
         await self._store.async_apply(partial(wishlist.done, step, planned))

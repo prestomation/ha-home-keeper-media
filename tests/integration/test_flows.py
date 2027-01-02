@@ -80,6 +80,28 @@ def test_a_deleted_task_does_not_come_back(ha: Client, home: dict[str, str]) -> 
     ha.media("delete_copy", copy_id=second)
 
 
+def test_the_old_task_of_a_loan_that_opens_again(
+    ha: Client, home: dict[str, str]
+) -> None:
+    """The event of Home Keeper says that the deleted task was done."""
+    data = {"copy_id": home["copy"], "party": "Lee", "due": "2035-05-01"}
+    loan = ha.media("lend_copy", **data)["loan"]["id"]
+    ha.wait_for(lambda: len(_tasks(ha, loan)) == 1)
+    (old,) = _tasks(ha, loan)
+    ha.call("home_keeper", "complete_task", task_id=old["id"])
+    ha.wait_for(lambda: _tasks(ha, loan) == [])
+    ha.wait_for(lambda: ha.media("list_loans", open=True)["loans"] == [])
+    ha.media("update_loan", loan_id=loan, returned=None)
+    ha.wait_for(lambda: len(_tasks(ha, loan)) == 1)
+    ha.call("home_keeper", "delete_task", task_id=old["id"], force=True)
+    ha.media("update_loan", loan_id=loan, due="2035-07-01")
+    ha.wait_for(
+        lambda: [t["next_due"][:10] for t in _tasks(ha, loan)] == ["2035-07-01"]
+    )
+    ha.media("delete_loan", loan_id=loan)
+    ha.wait_for(lambda: _tasks(ha, loan) == [])
+
+
 def test_the_wishlist_and_a_local_to_do_list(ha: Client) -> None:
     flow = ha.post("/api/config/config_entries/flow", {"handler": "local_todo"}).json()
     done = ha.post(
