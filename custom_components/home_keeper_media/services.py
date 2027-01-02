@@ -31,7 +31,7 @@ from homeassistant.helpers import entity_registry as er
 
 from . import people
 from .api_surface import SERVICES, Call
-from .const import DOMAIN, PANEL_VERSION
+from .const import DOMAIN, LIBRARY_DOMAIN, PANEL_VERSION
 from .core import models, transitions
 from .core.fields import MediaError
 from .core.models import Record, State
@@ -343,12 +343,16 @@ async def _set_person_settings(req: Request) -> Record:
 
 @callback
 def todo_lists(hass: HomeAssistant) -> dict[str, str]:
-    """``{entity id: name}`` of each to-do list of another integration."""
+    """``{entity id: name}`` of each to-do list that can be the one of a wishlist.
+
+    A new to-do item in a list of Home Keeper Library adds a book. A list of this
+    integration would send each change back.
+    """
     registry = er.async_get(hass)
     out = {}
     for state in hass.states.async_all(TODO_DOMAIN):
         entry = registry.async_get(state.entity_id)
-        if entry is None or entry.platform != DOMAIN:
+        if entry is None or entry.platform not in (DOMAIN, LIBRARY_DOMAIN):
             out[state.entity_id] = state.name
     return out
 
