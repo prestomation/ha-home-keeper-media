@@ -19,6 +19,7 @@ from homeassistant.core import Event, HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.util import dt as dt_util
+from homeassistant.util.hass_dict import HassKey
 
 from .const import DOMAIN, HOME_KEEPER_DOMAIN, ICON, NAME, SIGNAL_CHANGED
 from .core import loan_tasks
@@ -34,6 +35,9 @@ _LOGGER = logging.getLogger(__name__)
 EVENT_COMPLETED = f"{HOME_KEEPER_DOMAIN}_task_completed"
 EVENT_UPDATED = f"{HOME_KEEPER_DOMAIN}_task_updated"
 EVENT_DELETED = f"{HOME_KEEPER_DOMAIN}_task_deleted"
+
+#: The last :class:`LoanSync`, which can be unloaded.
+_LAST: HassKey[LoanSync] = HassKey(f"{DOMAIN}_loan_sync")
 
 
 async def _async_call(
@@ -55,6 +59,13 @@ async def async_delete_tasks(hass: HomeAssistant) -> None:
         _LOGGER.warning("Cannot delete the loan tasks in Home Keeper: %r", err)
 
 
+@callback
+def _async_note_deleted(hass: HomeAssistant, event: Event[Any]) -> None:
+    """Note a deleted task. This also works while the entry reloads."""
+    last = hass.data[_LAST]
+    last._deleted.note(last._store.state, event.data, last._entry.entry_id)
+
+
 class LoanSync:
     """Keeps the tasks and the loans the same."""
 
@@ -71,7 +82,12 @@ class LoanSync:
     @callback
     def async_start(self) -> None:
         """Do a pass soon, and after each change of a loan or a task."""
-        entry, bus = self._entry, self._hass.bus
+        entry, bus, data = self._entry, self._hass.bus, self._hass.data
+        if last := data.get(_LAST):
+            self._deleted = last._deleted
+        else:
+            bus.async_listen(EVENT_DELETED, partial(_async_note_deleted, self._hass))
+        data[_LAST] = self
         entry.async_on_unload(
             async_dispatcher_connect(
                 self._hass, SIGNAL_CONFIG_ENTRY_CHANGED, self._async_entry_changed
@@ -108,16 +124,19 @@ class LoanSync:
             self._runner.async_request()
 
     async def _async_task_deleted(self, event: Event[Any]) -> None:
-        """Remember that the user does not want the task of this loan."""
-        task_id, loan_id = event.data.get("task_id"), loan_tasks.loan_of(event.data)
-        if loan_id is None:
+        """Save a refusal at once. If that fails, the next pass does it."""
+        if loan_tasks.loan_of(event.data) is None:
             return
         self._runner.async_request()
-        if self._deleted.is_refusal(self._store.state, loan_id, task_id):
-            try:
-                await self._async_link(loan_id, {"task_id": None})
-            except (MediaError, HomeAssistantError) as err:
-                _LOGGER.debug("Cannot save that the task is gone: %r", err)
+        try:
+            await self._async_save_refusals()
+        except (MediaError, HomeAssistantError) as err:
+            _LOGGER.debug("Cannot save that the task is gone: %r", err)
+
+    async def _async_save_refusals(self) -> None:
+        for loan_id in sorted(self._deleted.refused):
+            await self._store.async_apply(partial(loan_tasks.refuse, loan_id))
+            self._deleted.refused.discard(loan_id)
 
     async def _async_link(self, loan_id: str, row: Record | None) -> None:
         await self._store.async_apply(
@@ -130,8 +149,9 @@ class LoanSync:
         failure: Exception | None = None
         planned = self._store.state
         try:
+            await self._async_save_refusals()
             reply = await _async_call(self._hass, "list_tasks", {}, reply=True)
-            self._deleted.listed()
+            self._deleted.listed(reply["tasks"])
             planned = self._store.state
             steps = loan_tasks.plan(
                 planned,
@@ -139,6 +159,8 @@ class LoanSync:
                 self._entry.entry_id,
                 dt_util.get_default_time_zone(),
             )
+        except MediaError:
+            raise
         except FAILURES as err:
             steps, failure = [], err
         for step in steps:
@@ -180,21 +202,17 @@ class LoanSync:
                 await _async_call(
                     self._hass, "update_task", task | {"due": loan["due"]}
                 )
-                await self._async_link(loan_id, deleted.link(step.task_id, loan["due"]))
+                link = deleted.link(loan_id, step.task_id, loan["due"])
+                await self._async_link(loan_id, link)
             case "add" if loan:
-                if deleted.is_by_user(loan_tasks.link_of(planned, loan_id)):
-                    await self._async_link(loan_id, {"task_id": None})
-                    return
                 data = await self._async_task_data(loan)
                 # A refusal can wait for the disk now.
                 await self._store.async_saved()
                 if not loan_tasks.is_due(step, planned, self._store.state):
                     return
-                deleted.add_starts(loan_id)
                 new = await _async_call(self._hass, "add_task", data, reply=True)
-                link = deleted.link(new["task_id"], loan["due"])
+                link = deleted.link(loan_id, new["task_id"], loan["due"])
                 await self._async_link(loan_id, link)
-                deleted.add_ends(loan_id)
             case "link" | "take" | "return" | "forget":
                 await self._store.async_apply(
                     partial(loan_tasks.apply, step, planned, deleted)

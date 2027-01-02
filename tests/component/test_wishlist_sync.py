@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import itertools
 from datetime import timedelta
+from unittest.mock import patch
 
 import pytest
 from conftest import settle
@@ -19,6 +20,7 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.util import dt as dt_util
+from homeassistant.util.file import WriteError
 
 from custom_components.home_keeper_media import runner, wishlist_sync
 from custom_components.home_keeper_media.const import DOMAIN, ISSUE_TODO_LIST_MISSING
@@ -44,6 +46,7 @@ class FakeList(TodoListEntity):
         self._attr_todo_items: list[TodoItem] = []
         self.adds = 0
         self.refuses = False
+        self.prefix = ""
         self.is_fast = asyncio.Event()
         self.is_fast.set()
 
@@ -52,6 +55,7 @@ class FakeList(TodoListEntity):
         if self.refuses:
             raise HomeAssistantError("The list is full")
         await self.is_fast.wait()
+        item.summary = f"{self.prefix}{item.summary}"
         item.uid = f"uid{next(self._ids)}"
         item.status = TodoItemStatus.NEEDS_ACTION
         self._attr_todo_items = [*self._attr_todo_items, item]
@@ -399,6 +403,85 @@ async def test_an_add_that_needs_long(
     link = media.store.state["local"]["todo"][home["item"]]
     assert link["uid"] == (await rows(hass))[0]["uid"]
     assert "is_late" not in link
+
+
+def full_disk():
+    """Each write of a storage file fails."""
+    name = "homeassistant.helpers.storage.Store._async_write_data"
+    return patch(name, side_effect=WriteError("disk full"))
+
+
+async def add_slowly(hass, shop, home, alex, call) -> None:
+    """Start a pass that waits for the list to add the item."""
+    shop.is_fast.clear()
+    await call("add_to_wishlist", alex, item_id=home["item"], buy=True)
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=5))
+    await asyncio.sleep(0.02)
+    assert shop.adds == 1
+
+
+async def check_1_item(hass, shop, home, call, clock) -> None:
+    """A pass comes before the to-do item, and each later one finds it."""
+    shop.is_fast.set()
+    await call("update_item", item_id=home["item"], description="x")
+    await settle(hass)
+    assert shop.adds == 1
+    await change(hass, "add_item", item="Night Ferry")
+    await settle(hass)
+    await clock.sweep(hass, 2)
+    assert await texts(hass) == ["Night Ferry"]
+
+
+async def test_a_reload_while_the_list_adds_an_item(
+    hass, shop, home, media_entry, alex, call, clock
+) -> None:
+    await add_slowly(hass, shop, home, alex, call)
+    assert await hass.config_entries.async_reload(media_entry.entry_id)
+    await check_1_item(hass, shop, home, call, clock)
+
+
+@pytest.mark.allowed_log("disk full", reason="a failed write is the case")
+async def test_the_disk_fails_after_an_add_that_needs_long(
+    hass, shop, home, alex, call, clock, monkeypatch
+) -> None:
+    monkeypatch.setattr(runner, "CALL_TIMEOUT", 0.05)
+    await add_slowly(hass, shop, home, alex, call)
+    with full_disk():
+        await asyncio.sleep(0.1)
+    await check_1_item(hass, shop, home, call, clock)
+
+
+@pytest.mark.allowed_log("disk full", reason="a failed write is the case")
+async def test_the_disk_fails_before_an_add(
+    hass, shop, home, alex, call, clock
+) -> None:
+    """The list gets the item only after the document can say so."""
+    await call("add_to_wishlist", alex, item_id=home["item"], buy=True)
+    with full_disk():
+        await settle(hass)
+    assert shop.adds == 0
+    await clock.sweep(hass)
+    assert await texts(hass) == ["Night Ferry"]
+
+
+async def test_a_list_that_changes_the_text(
+    hass, shop, home, media, alex, call, clock
+) -> None:
+    """The answer of the list is the only sign that it has the to-do item."""
+    shop.prefix = "Shop: "
+    await wish(hass, home, call, alex)
+    await clock.sweep(hass, 3)
+    assert await texts(hass) == ["Shop: Night Ferry"]
+
+
+async def test_an_item_that_leaves_while_the_list_adds_it(
+    hass, shop, home, alex, call
+) -> None:
+    await add_slowly(hass, shop, home, alex, call)
+    await call("remove_from_wishlist", item_id=home["item"])
+    shop.is_fast.set()
+    await settle(hass)
+    assert (shop.adds, await rows(hass)) == (1, [])
 
 
 async def test_a_list_that_refuses_an_item(

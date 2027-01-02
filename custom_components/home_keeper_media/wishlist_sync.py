@@ -203,11 +203,9 @@ class WishlistSync:
 
     async def _async_do(self, step: wishlist.Step, planned: State) -> None:
         if step.adds:
-            try:
-                await self._async_call("add_item", step.entity_id, {"item": step.text})
-            except FAILURES:
-                await self._store.async_apply(partial(wishlist.is_late, step))
-                raise
+            # The to-do item can come after a time-out, a stop or a failed write.
+            await self._store.async_apply(partial(wishlist.is_late, step))
+            await self._async_call("add_item", step.entity_id, {"item": step.text})
         elif step.do == "drop" and step.uid:
             await self._async_call("remove_item", step.entity_id, {"item": step.uid})
         await self._store.async_apply(partial(wishlist.done, step, planned))

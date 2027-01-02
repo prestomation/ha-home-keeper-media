@@ -330,6 +330,11 @@ class MediaMachine(RuleBasedStateMachine):
         for row in self.backup["items"]:
             if row["id"] not in result.state["items"]:
                 others.remove(fold(row["title"]))
+        # A conflict with a copy stops only a loan, and the copy itself is still there.
+        refused = {p.index for p in result.problems if p.section == "loans"}
+        loans = [r for n, r in enumerate(self.backup["loans"]) if n not in refused]
+        for section, rows in (("copies", self.backup["copies"]), ("loans", loans)):
+            assert {row["id"] for row in rows} <= set(result.state[section])
         # A merge can give a shelf another id, but each one has its own shelf here.
         assert len(result.state["shelves"]) >= len(self.backup["shelves"])
         self.state = result.state

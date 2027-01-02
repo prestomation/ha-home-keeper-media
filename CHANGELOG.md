@@ -4,6 +4,18 @@ Each change that a user can see is in this file. The format is
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the versions follow
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html). `RELEASE.md` has the release steps.
 
+## [0.1.0b3]
+
+### Fixed
+
+- **Deleted loan tasks.** A loan task that you delete in Home Keeper stays away, also if Home Keeper
+  Media reloads at that moment.
+- **Old loan tasks.** You can delete the completed task of a loan that you opened again. The loan
+  keeps its new task.
+- **Double to-do items.** A slow to-do list gets each thing to buy 1 time, also after a reload.
+- **Import of finished counts.** An import keeps how often you finished an item if you set its
+  status again before the import.
+
 ## [0.1.0b2]
 
 ### Added

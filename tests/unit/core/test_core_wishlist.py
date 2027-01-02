@@ -335,11 +335,13 @@ class WishlistMachine(RuleBasedStateMachine):
         self.mode = {A: "on", B: "on"}
         self.coming: list = []
         self.late_since = {}
-        #: The items to buy, the ones with a to-do item that the user changed, and the
-        #: number of to-do items that can stay because their id was not known.
+        #: The items to buy, and the ones with a to-do item that the user changed.
         self.to_buy: set[str] = set()
         self.in_doubt: set[str] = set()
-        self.unknown = 0
+        #: The to-do items that can stay, because their id was not known when their item
+        #: left, and the texts of such items during the pass that can still add them.
+        self.unknown: set[str] = set()
+        self.leaving: set[str] = set()
         #: The to-do items of a list that was empty for too long. They can stay.
         self.lost: set[str] = set()
         for person, item_id in zip(PEOPLE, self.items, strict=True):
@@ -363,6 +365,8 @@ class WishlistMachine(RuleBasedStateMachine):
 
     def add(self, step):
         new = row(f"u{next(self.uids)}", step.text)
+        if step.text in self.leaving:
+            self.unknown.add(new["uid"])
         if self.mode[step.entity_id] == "slow":
             self.coming.append((step.entity_id, new))
             raise CallError
@@ -398,27 +402,20 @@ class WishlistMachine(RuleBasedStateMachine):
 
     def do(self, step, planned):
         if step.adds:
-            try:
-                yield from self.call(step.entity_id, partial(self.add, step))
-            except CallError:
-                yield from self.store(partial(wishlist.is_late, step), adds=True)
-                raise
+            yield from self.store(partial(wishlist.is_late, step))
+            yield from self.call(step.entity_id, partial(self.add, step))
         elif step.do == "drop" and step.uid:
             yield from self.call(step.entity_id, partial(self.remove, step))
-        yield from self.store(partial(wishlist.done, step, planned), adds=step.adds)
+        yield from self.store(partial(wishlist.done, step, planned))
 
-    def store(self, change, adds):
-        try:
-            yield
-        except CallError:
-            # The list can have a new to-do item, and the document does not say so.
-            self.unknown += adds
-            raise
+    def store(self, change):
+        yield
         self.state = change(self.state, context()).state
 
     def next_step(self, error=None):
         try:
             if self.run is None:
+                self.leaving = set()
                 self.run = self.one_pass()
                 next(self.run)
             elif error:
@@ -443,17 +440,27 @@ class WishlistMachine(RuleBasedStateMachine):
         if self.run is not None:
             self.run.close()
             self.run = None
-            # The list can have a new to-do item, and the document does not say so.
-            self.unknown += 1
         self.missing = Waiting(SWEEP)
 
     # ── The user and the lists ───────────────────────────────────────────────
 
     def leave(self, item_id):
-        """Count a to-do item that stays, because nobody knows its id yet."""
+        """Note the to-do items that stay, because nobody knows their id yet."""
         link = self.state["local"].get("todo", {}).get(item_id)
-        if self.run is not None or (link and not link["uid"]):
-            self.unknown += 1
+        if link and not link["uid"]:
+            text = wishlist.text_of(self.state["items"][item_id])
+            known = {row["uid"] for row in self.links()}
+            rows = [
+                *itertools.chain(*self.lists.values()),
+                *(r for _, r in self.coming),
+            ]
+            self.unknown |= {r["uid"] for r in rows if r["summary"] == text} - known
+            if self.run is not None:
+                self.leaving.add(text)
+
+    def links(self):
+        local = self.state["local"]
+        return [*local.get("todo", {}).values(), *local.get("todo_remove", {}).values()]
 
     def wish(self, item_id, person, buy):
         if item_id not in self.state["items"]:
@@ -524,9 +531,7 @@ class WishlistMachine(RuleBasedStateMachine):
         late = [name for name, t in self.late_since.items() if self.now - t >= SWEEP]
         if late:
             # Nobody can tell this from a list that lost its items.
-            local = self.state["local"]
-            links = [*local["todo"].values(), *local.get("todo_remove", {}).values()]
-            self.lost |= {row["uid"] for row in links if row["entity_id"] in late}
+            self.lost |= {r["uid"] for r in self.links() if r["entity_id"] in late}
             self.in_doubt |= set(self.items)
 
     # ── The result ───────────────────────────────────────────────────────────
@@ -571,8 +576,9 @@ class WishlistMachine(RuleBasedStateMachine):
                 least[target] += not bought and item_id not in self.in_doubt
                 assert not bought or item_id in self.in_doubt
         for name, rows in self.lists.items():
-            count = sum(r["status"] != "completed" for r in rows)
-            assert least[name] <= count <= most[name] + self.unknown + len(self.lost)
+            uids = {r["uid"] for r in rows if r["status"] != "completed"}
+            assert least[name] <= len(uids)
+            assert len(uids - self.unknown - self.lost) <= most[name]
 
     def teardown(self):
         if hasattr(self, "state"):

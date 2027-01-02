@@ -43,6 +43,9 @@ ALLOWED_LOGS = {
     "test_store_file.py::test_a_file_that_is_not_json_is_no_new_start",
     "test_store.py::test_a_first_save_that_fails_gets_a_new_try",
     "test_store_file.py::test_a_removal_keeps_a_file_that_cannot_be_read",
+    "test_loan_sync.py::test_a_done_task_goes_while_a_call_adds_one",
+    "test_wishlist_sync.py::test_the_disk_fails_after_an_add_that_needs_long",
+    "test_wishlist_sync.py::test_the_disk_fails_before_an_add",
     "test_opt_outs.py::test_the_log_check_sees_an_allowed_warning",
 }
 

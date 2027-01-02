@@ -11,7 +11,7 @@ implements:
   - custom_components/home_keeper_media/runner.py
   - custom_components/home_keeper_media/core/schedule.py
 related: [core, shared-places, store-and-services]
-source_hash: 08961904d820
+source_hash: 9b5392d9775d
 ---
 
 # Architecture

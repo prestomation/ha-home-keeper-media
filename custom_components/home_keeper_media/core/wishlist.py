@@ -13,8 +13,9 @@ the to-do item is off the list.
 plan finds the to-do item by its text. A link without a uid never adds a second to-do
 item, also if the list changed the text.
 
-A call that fails or needs too long can still have added the to-do item. The link then
-has ``"is_late": True``, and the next try waits until the to-do item can be there.
+A call that fails, needs too long or is cancelled can still add the to-do item. So the
+link has ``"is_late": True`` before the call and until its answer, and the next try
+waits until the to-do item can be there.
 """
 
 from __future__ import annotations
@@ -46,7 +47,7 @@ Do = Literal["add", "again", "link", "leave", "drop", "gone", "keep"]
 class Step:
     """1 step for the caller.
 
-    * ``add``: add ``text`` to the list, and store ``link``, or :func:`is_late`.
+    * ``add``: store :func:`is_late`, add ``text`` to the list, and store ``link``.
     * ``again``: the same, because an earlier ``add`` did not work.
     * ``link``: store ``link``.
     * ``leave``: forget the link, and remember to remove the to-do item ``uid``.
