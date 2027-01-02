@@ -769,6 +769,23 @@ async def test_the_event_of_a_deletion_comes_during_a_reload(
     assert tasks(hass) == {}
 
 
+async def test_a_loan_opens_again_before_the_first_pass(
+    hass, media_entry, loan, call, slow_delete
+) -> None:
+    """The refusal during the reload ends with the loan."""
+    delete, saved = slow_delete
+    job = await delete(next(iter(tasks(hass))))
+    assert await hass.config_entries.async_unload(media_entry.entry_id)
+    saved.set()
+    await job
+    await hass.async_block_till_done()
+    assert await hass.config_entries.async_setup(media_entry.entry_id)
+    await call("return_loan", loan_id=loan["id"])
+    await call("update_loan", loan_id=loan["id"], returned=None)
+    await settle(hass)
+    assert len(tasks(hass)) == 1
+
+
 async def test_a_reload_while_the_link_goes_to_the_disk(
     hass, media_entry, home, call
 ) -> None:

@@ -109,6 +109,7 @@ class LoanSync:
     def _async_document_changed(self, change: Change) -> None:
         if change.state["loans"] is not self._loans:
             self._loans = change.state["loans"]
+            self._deleted.changed(change.state)
             self._runner.async_request()
 
     @callback

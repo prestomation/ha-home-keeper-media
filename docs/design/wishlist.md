@@ -5,7 +5,7 @@ implements:
   - custom_components/home_keeper_media/core/wishlist.py
   - custom_components/home_keeper_media/wishlist_sync.py
 related: [store-and-services, entities]
-source_hash: 152d3c589c04
+source_hash: d32e94af1a92
 ---
 
 # Wishlist and to-do lists
@@ -59,9 +59,9 @@ state `unavailable` or `unknown` is not read.
 after that. So the link with `is_late` is in the document before the call, and the answer of the
 list takes the mark away. These are 2 writes. The second one is for a list that changes the text,
 because only the answer says that the to-do item is there. The next try is 10 minutes later, and
-only if the to-do item is not there. The passes run 1 at a time, so a request during a call adds no
-second to-do item. With 2 items of the same title, a new to-do item goes to the link that surely
-has one before it goes to a late link.
+only if the to-do item is not there. Each try has its own 10 minutes. The passes run 1 at a time, so
+a request during a call adds no second to-do item. With 2 items of the same title, a new to-do item
+goes to the link that surely has one before it goes to a late link.
 
 **A list that is gone.** 2 minutes after the first miss, 1 repair issue names the lists that should
 have a to-do item and are not there. A list counts only for a thing that is not bought yet, and only

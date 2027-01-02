@@ -400,6 +400,8 @@ class WishlistMachine(RuleBasedStateMachine):
             for step in steps:
                 if left.get(step.key) or not wishlist.is_due(step, planned, self.state):
                     continue
+                if step.adds:
+                    self.missing.again(step.key)
                 try:
                     yield from self.do(step, planned)
                     added = added or step.adds
@@ -415,6 +417,18 @@ class WishlistMachine(RuleBasedStateMachine):
         elif step.do == "drop" and step.uid:
             yield from self.call(step.entity_id, partial(self.remove, step))
         yield from self.store(partial(wishlist.done, step, planned))
+        if step.do == "link":
+            self.take_lost(step.link["uid"])
+
+    def take_lost(self, uid):
+        """A link takes a lost to-do item by its text, so the new one with it stays."""
+        rows = [*itertools.chain(*self.lists.values()), *(r for _, r in self.coming)]
+        text = next((r["summary"] for r in rows if r["uid"] == uid), None)
+        if uid in self.lost:
+            self.lost.remove(uid)
+            known = {row["uid"] for row in self.links()} | self.lost | self.unknown
+            twins = (r["uid"] for r in rows if r["summary"] == text)
+            self.lost |= {*[key for key in twins if key not in known][:1]}
 
     def store(self, change):
         yield
@@ -722,3 +736,35 @@ def test_a_list_that_is_empty_2_times_for_a_moment():
     model.go_on(steps=2)
     model.settle()
     assert len(model.lists[A]) == 1
+
+
+def test_a_lost_to_do_item_gets_the_link_again():
+    """Its list was empty for too long, so 1 to-do item stays, but not 2."""
+    model = WishlistMachine()
+    model.start(title="Dusk")
+    model.change_list(entity_id=B, mode="late")
+    model.wait(seconds=SWEEP)
+    model.go_on(steps=6)
+    model.change_wish(buy=True, person="sam", which=1)
+    model.go_on(steps=4)
+    model.settle()
+    model.take_off(how=tr.delete_item, which=1)
+    model.settle()
+    assert len(model.lists[B]) == 1
+
+
+def test_a_second_slow_add_has_its_own_time():
+    """The to-do item of the second try also needs some time to come."""
+    model = WishlistMachine()
+    model.start(title="Dusk")
+    model.take_off(how=tr.unwish, which=0)
+    model.settle()
+    model.change_list(entity_id=A, mode="slow")
+    model.change_wish(buy=True, person="alex", which=0)
+    model.run_passes()
+    model.run_passes()
+    model.now += SWEEP
+    model.run_passes()
+    assert len(model.coming) == 2
+    model.run_passes()
+    assert len(model.coming) == 2

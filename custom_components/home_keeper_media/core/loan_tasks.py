@@ -212,12 +212,18 @@ class Deleted:
         if is_new or link_of(state, loan_id).get("task_id") == task_id:
             self.refused.add(loan_id)
 
+    def changed(self, state: State) -> None:
+        """Forget the refusals of the loans that ended. The user can open one again."""
+        loans = state["loans"]
+        self.refused = {
+            key for key in self.refused if key in loans and rules.is_open(loans[key])
+        }
+
     def refuse(self, loan_id: str, state: State, _ctx: Context) -> Change:
-        """Store the refusal of a loan, if no other change did it since."""
-        loan = state["loans"].get(loan_id)
-        if loan_id in self.refused and loan and rules.wants_task(loan):
-            return remember(state, "tasks", loan_id, {"task_id": None})
-        return Change(state, {}, ())
+        """Store the refusal of a loan, if the loan did not end since."""
+        if loan_id not in self.refused:
+            return Change(state, {}, ())
+        return remember(state, "tasks", loan_id, {"task_id": None})
 
     def link(self, loan_id: str, task_id: str | None, due: str | None) -> Record:
         """The link to a task after a call, or the refusal if the task is gone."""

@@ -324,7 +324,7 @@ def test_the_deletion_of_the_caller_is_no_refusal():
     assert is_refusal(linked(lent(), "t2"), gone("t2"), deleted) is True
 
 
-def test_only_a_loan_that_wants_a_task_gets_a_refusal():
+def test_a_refusal_in_memory_stays_until_the_loan_ends():
     def refuse(state):
         return deleted.refuse("n7", state, context())
 
@@ -333,7 +333,12 @@ def test_only_a_loan_that_wants_a_task_gets_a_refusal():
     deleted.refused.add("n7")
 
     assert loan_tasks.link_of(refuse(linked(lent())).state, "n7") == REFUSED
-    for state in (linked(lent(due=None)), returned(lent()), small(context())):
+    # A loan without a due date keeps its refusal for the next one.
+    deleted.changed(linked(lent(due=None)))
+    assert deleted.refused == {"n7"}
+    for state in (returned(lent()), small(context())):
+        deleted.refused = {"n7"}
+        deleted.changed(state)
         assert refuse(state).state is state
 
 
@@ -425,6 +430,7 @@ class LoanMachine(RuleBasedStateMachine):
         # The store does the changes in their order, so a refusal from before is first.
         self.save()
         self.state = step(self.state).state
+        self.deleted.changed(self.state)
 
     def link(self, loan_id, row):
         return self.store(lambda s: loan_tasks.store_link(s, loan_id, row))
@@ -552,6 +558,7 @@ class LoanMachine(RuleBasedStateMachine):
         with contextlib.suppress(tr.MediaError):
             change = step(self.state, *args, **kwargs)
             self.state = change.state
+            self.deleted.changed(self.state)
             return change.record
         return None
 
@@ -808,5 +815,28 @@ def test_a_refusal_does_not_come_2_times():
     model.delete_loan(which=0)
     model.return_loan(which=0)
     model.open_again(which=0)
+    model.settle()
+    assert len(model.tasks) == 1
+
+
+def test_a_loan_opens_again_before_its_refusal_is_saved():
+    """The refusal is from before the reload, and it ends with the loan."""
+    model = LoanMachine()
+    model.delete_open_task(which=0)
+    model.unload()
+    model.go_on(steps=1)
+    model.return_loan(which=0)
+    model.open_again(which=0)
+    model.settle()
+    assert len(model.tasks) == 2
+
+
+def test_the_due_date_goes_before_the_refusal_is_saved():
+    model = LoanMachine()
+    model.delete_open_task(which=0)
+    model.unload()
+    model.go_on(steps=1)
+    model.set_due(which=0, due=None)
+    model.set_due(which=0, due=DUE)
     model.settle()
     assert len(model.tasks) == 1

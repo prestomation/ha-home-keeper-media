@@ -5,7 +5,7 @@ implements:
   - custom_components/home_keeper_media/core/loan_tasks.py
   - custom_components/home_keeper_media/loan_sync.py
 related: [store-and-services, architecture]
-source_hash: fdcbe6cb3bf6
+source_hash: 120bd9b92ea0
 ---
 
 # Loan tasks
@@ -78,7 +78,7 @@ away. So the user can also delete a task while a call adds one.
 and its list lacks the task before that. So a pass can add another task first, and the event then
 counts for that one too. The unload of this integration can also stop the change that writes a
 refusal. So `loan_tasks.Deleted` and its listener stay in memory during a reload, and each pass
-first writes the refusals that the document lacks.
+first writes the refusals that the document lacks. Such a refusal also ends with its loan.
 
 A step that fails leaves the other steps as they are. The next pass comes 60 seconds later, with 1
 warning in the log until all steps work.

@@ -147,6 +147,8 @@ class WishlistSync:
                 step, planned, self._store.state
             ):
                 continue
+            if step.adds:
+                self._missing.again(step.key)
             try:
                 await self._async_do(step, planned)
                 added = added or step.adds

@@ -465,6 +465,20 @@ async def test_the_disk_fails_before_an_add(
     assert await texts(hass) == ["Night Ferry"]
 
 
+async def test_a_second_add_that_needs_long(
+    hass, shop, home, alex, call, clock, monkeypatch
+) -> None:
+    """Each try has its own 10 minutes for the to-do item."""
+    monkeypatch.setattr(runner, "CALL_TIMEOUT", 0.01)
+    await add_slowly(hass, shop, home, alex, call)
+    await settle(hass)
+    await clock.sweep(hass)
+    assert shop.adds == 2
+    await call("update_item", item_id=home["item"], description="x")
+    await settle(hass)
+    assert shop.adds == 2
+
+
 async def test_a_list_that_changes_the_text(
     hass, shop, home, media, alex, call, clock
 ) -> None:

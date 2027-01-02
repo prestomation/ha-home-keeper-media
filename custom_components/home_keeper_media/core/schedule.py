@@ -61,6 +61,10 @@ class Waiting:
         self._limit = limit
         self._since: dict[str, float] = {}
 
+    def again(self, key: str) -> None:
+        """Start the time of a thing again."""
+        self._since.pop(key, None)
+
     def left(self, keys: Iterable[str], now: float) -> dict[str, float]:
         """The seconds that each key still waits, 0 at the end.
 
