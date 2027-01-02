@@ -36,15 +36,9 @@ from . import people
 from .const import DOMAIN, ISSUE_TODO_LIST_MISSING, SIGNAL_CHANGED
 from .core import wishlist
 from .core.fields import MediaError
-from .core.models import Record
-from .core.transitions import (
-    TODO_REMOVE,
-    Change,
-    leave_list,
-    remember,
-    rename_list,
-    wish,
-)
+from .core.models import Record, State
+from .core.schedule import Waiting
+from .core.transitions import rename_list
 from .runner import FAILURES, Runner, async_call
 from .store import MediaStore
 
@@ -72,10 +66,9 @@ class WishlistSync:
         self._entry = entry
         self._store = store
         self._runner = Runner(hass, entry, self._async_pass)
-        #: When a pass first saw that the to-do item of an item was gone.
-        self._absent: dict[str, float] = {}
-        #: When a pass first saw that a list in use was gone.
-        self._list_gone: float | None = None
+        #: The to-do items that a list does not have, and the lists that are not there.
+        self._missing = Waiting(SWEEP.total_seconds())
+        self._gone = Waiting(START_TIME)
         self._followed: list[str] = []
         self._stop_following: CALLBACK_TYPE | None = None
 
@@ -136,49 +129,47 @@ class WishlistSync:
 
     async def _async_pass(self) -> None:
         self._async_check_lists()
+        while await self._async_round():
+            # Read the ids of the new to-do items, before the user completes one.
+            pass
+
+    async def _async_round(self) -> bool:
+        """Read the lists, do the steps, and give whether there is a new to-do item."""
         names = wishlist.lists_to_read(self._store.state)
         self._async_follow(names)
         lists = {name: await self._async_read(name) for name in names}
-        steps = wishlist.plan(self._store.state, lists)
-        now = monotonic()
-        self._absent = {
-            step.key: self._absent.get(step.key, now)
-            for step in steps
-            if step.do == "keep"
-        }
+        planned = self._store.state
+        steps = wishlist.plan(planned, lists)
+        wait = self._missing.left((s.key for s in steps if s.waits), monotonic())
         added = False
         for step in steps:
-            if (
-                step.do == "keep"
-                and now - self._absent[step.key] < SWEEP.total_seconds()
+            if wait.get(step.key) or not wishlist.is_due(
+                step, planned, self._store.state
             ):
-                # A list can load its items late, so 1 read is not enough.
                 continue
             try:
-                await self._async_do(step)
-                added = added or step.do == "add"
+                await self._async_do(step, planned)
+                added = added or step.adds
             except FAILURES as err:
                 # The list is the one of the user, and the next pass tries again.
                 _LOGGER.debug("Cannot change %s: %r", step.entity_id, err)
-        if added:
-            # Read the ids of the new to-do items, before the user completes one.
-            await self._async_pass()
+        return added
 
     @callback
     def _async_check_lists(self) -> None:
         """Show the repair issue while a list in use is not in Home Assistant."""
         present = {person.id for person in people.persons(self._hass)}
         names = wishlist.lists_to_fill(self._store.state, present)
-        gone = sorted(name for name in names if self._hass.states.get(name) is None)
-        if not gone:
-            self._list_gone = None
-            ir.async_delete_issue(self._hass, DOMAIN, ISSUE_TODO_LIST_MISSING)
-            return
+        gone = [name for name in names if self._hass.states.get(name) is None]
         now = monotonic()
-        if self._list_gone is None or not self._hass.is_running:
-            self._list_gone = now
-        if (wait := self._list_gone + START_TIME - now) > 0:
-            self._runner.async_request(wait)
+        if not self._hass.is_running:
+            self._gone.left((), now)
+        wait = self._gone.left(gone, now)
+        if waits := [seconds for seconds in wait.values() if seconds]:
+            self._runner.async_request(min(waits))
+        missing = sorted(name for name, seconds in wait.items() if not seconds)
+        if not missing:
+            ir.async_delete_issue(self._hass, DOMAIN, ISSUE_TODO_LIST_MISSING)
             return
         ir.async_create_issue(
             self._hass,
@@ -188,12 +179,7 @@ class WishlistSync:
             is_persistent=False,
             severity=ir.IssueSeverity.WARNING,
             translation_key=ISSUE_TODO_LIST_MISSING,
-            translation_placeholders={"lists": ", ".join(gone)},
-        )
-
-    async def _async_link(self, item_id: str, row: Record | None) -> None:
-        await self._store.async_apply(
-            lambda state, _: remember(state, "todo", item_id, row)
+            translation_placeholders={"lists": ", ".join(missing)},
         )
 
     async def _async_call(
@@ -215,30 +201,13 @@ class WishlistSync:
             _LOGGER.debug("Cannot read %s: %r", entity_id, err)
             return None
 
-    async def _async_do(self, step: wishlist.Step) -> None:
-        match step.do:
-            case "add":
+    async def _async_do(self, step: wishlist.Step, planned: State) -> None:
+        if step.adds:
+            try:
                 await self._async_call("add_item", step.entity_id, {"item": step.text})
-                await self._async_link(step.key, step.link)
-            case "link":
-                await self._async_link(step.key, step.link)
-            case "leave":
-                await self._store.async_apply(
-                    lambda state, _: leave_list(state, step.key, step.uid)
-                )
-            case "drop":
-                if step.uid:
-                    data = {"item": step.uid}
-                    await self._async_call("remove_item", step.entity_id, data)
-                await self._store.async_apply(
-                    lambda state, _: remember(state, TODO_REMOVE, step.key, None)
-                )
-            case "keep":
-                await self._store.async_apply(partial(_do_not_buy, step.key))
-
-
-def _do_not_buy(item_id: str, state: Any, ctx: Any) -> Change:
-    """Turn ``buy`` off, and forget the link."""
-    change = remember(state, "todo", item_id, None)
-    entry = state["items"][item_id]["wishlist"]
-    return change.then(lambda s, _: wish(s, item_id, entry["person_id"], ctx))
+            except FAILURES:
+                await self._store.async_apply(partial(wishlist.is_late, step))
+                raise
+        elif step.do == "drop" and step.uid:
+            await self._async_call("remove_item", step.entity_id, {"item": step.uid})
+        await self._store.async_apply(partial(wishlist.done, step, planned))

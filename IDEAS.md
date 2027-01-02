@@ -10,7 +10,8 @@ docs in `docs/design/` describe what is built.
 
 ## Planned for the first version
 
-- **Camera scanner.** A photo of a cover gives the title. It comes from a separate change.
+- **Camera scanner.** A photo of a cover gives the title. It comes from a separate change. Its
+  class `CheckedStore` then replaces `_File` in `store.py`.
 
 ## Later kinds
 
@@ -39,6 +40,8 @@ docs in `docs/design/` describe what is built.
 - **Overdue event.** An event on the day after the due date of a loan. The task in Home Keeper and
   the sensor show it now.
 - **New name in the other lists.** A new title of an item changes its task and its to-do item.
+- **Finish dates.** Keep each finish date of a person and an item, so that the count of a year stays
+  right after a second view. Use the same design in Home Keeper Library.
 
 ## Tests
 

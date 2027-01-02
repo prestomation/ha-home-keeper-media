@@ -108,19 +108,23 @@ def async_add_for_people(
     #: The name of each person with entities, by the id of the person.
     names: dict[str, str] = {}
 
+    def renamed() -> dict[str, str]:
+        return rules.new_names(names, {p.id: p.name for p in people.persons(hass)})
+
     @callback
     def add() -> None:
-        new = [p for p in people.persons(hass) if names.get(p.id) != p.name]
-        names.update({person.id: person.name for person in new})
-        if entities := [entity for person in new for entity in build(person)]:
+        present = {person.id: person for person in people.persons(hass)}
+        new = renamed()
+        names.update(new)
+        if entities := [entity for key in new for entity in build(present[key])]:
             async_add_entities(entities)
 
     async def follow_people() -> None:
-        now = {person.id: person.name for person in people.persons(hass)}
+        new = renamed()
         for entity in list(platform.entities.values()):
             if not isinstance(entity, PersonEntity):
                 continue
-            if now.get(entity.person.id, entity.person.name) != entity.person.name:
+            if entity.person.id in new:
                 await entity.async_remove()
             else:
                 entity.async_write_ha_state()

@@ -120,9 +120,13 @@ def test_an_id_wins_over_a_name():
 
 def test_a_library_that_lost_its_places():
     state, rooms = small(context()), {"a": room("a", "Den")}
-    assert places.is_lost(state, library()) is True
-    assert places.is_lost(state, library(rooms=rooms)) is False
-    assert places.is_lost(models.empty_state(), library()) is False
+    state = state | {"shelf_owner": "e"}
+    assert places.is_lost(state, library(), "e", False) is True
+    assert places.is_lost(state, library(), "e", True) is False
+    assert places.is_lost(state, library(), "other", False) is False
+    assert places.is_lost(state, library(rooms=rooms), "e", False) is False
+    empty = models.empty_state() | {"shelf_owner": "e"}
+    assert places.is_lost(empty, library(), "e", False) is False
 
 
 def test_mirror_and_release():

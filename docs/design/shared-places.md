@@ -6,7 +6,7 @@ implements:
   - custom_components/home_keeper_media/library.py
   - custom_components/home_keeper_media/shelf_items.py
 related: [architecture, core]
-source_hash: 03223b20bd92
+source_hash: 46a820c60360
 ---
 
 # Shared places
@@ -40,6 +40,8 @@ from, or nothing. `places.next_step` gives the next step:
 | Loaded, the same config entry | `merge` | `mirror`, or `merge` if the library lost its data |
 | Loaded, another config entry | `merge` | `merge` |
 
+- **Share.** `places.share` is the merge or the mirror, and gives the places that the library
+  lacks. It runs inside the store, so no change comes between the plan and the new document.
 - **Merge.** `places.plan_merge` finds each own place in the library, by its id and then by its name
   below the same parent. 1 place of the library stands for 1 own place. The caller sends the
   missing places to the `import_data` service of the library and makes the plan again.
@@ -87,7 +89,8 @@ empty, and a mirror of it would take each shelf away. The merge sends the shelve
 ## Tests
 
 - `tests/unit/core/test_core_model.py` has a library that an admin installs, reloads, disables,
-  removes and replaces, in a random sequence with all other changes.
+  removes and replaces, in a random sequence with all other changes. An import into it can fail,
+  and it can lose its data or its last room.
 - `tests/contract/test_library_import.py` does the merge with the real import code of the library.
   CI runs it for the newest `main` and for the newest release of the library.
 - `tests/component/test_library_link.py` has a library that is slow, fails or goes away.

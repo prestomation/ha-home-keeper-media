@@ -2,15 +2,29 @@
 
 from __future__ import annotations
 
+from typing import Literal, assert_never
+
 from . import transitions
 from .models import State
 from .transitions import Change, Context
 from .wishlist import Titles
 
 
-def may_change(*, is_admin: bool, caller: str | None, person_id: str) -> bool:
-    """Whether the person *caller* can change the list of *person_id*."""
-    return is_admin or caller == person_id
+def may_change(
+    caller: Literal["user", "automation", "unknown"], *, is_admin: bool, is_own: bool
+) -> bool:
+    """Whether a caller can change a list. *is_own* is True for the list of the user.
+
+    An automation calls a service with no user. Assist calls no service, so nobody knows
+    which user speaks, and each person can use it for each list.
+    """
+    match caller:
+        case "user":
+            return is_admin or is_own
+        case "automation" | "unknown":
+            return True
+        case _:
+            assert_never(caller)
 
 
 def add(

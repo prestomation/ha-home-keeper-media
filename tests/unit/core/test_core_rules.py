@@ -11,6 +11,13 @@ from custom_components.home_keeper_media.core import models, rules
 from custom_components.home_keeper_media.core import transitions as tr
 
 
+def test_the_people_who_need_new_entities():
+    shown = {"a": "Alex", "s": "Sam", "gone": "Kim"}
+    now = {"a": "Alex", "s": "Samuel", "n": "Robin"}
+    assert rules.new_names(shown, now) == {"s": "Samuel", "n": "Robin"}
+    assert rules.new_names(now, now) == {}
+
+
 def test_overdue():
     loan = models.blank_loan("2026-10-01") | {"due": "2026-10-04"}
     assert not rules.is_overdue(loan, "2026-10-04")
