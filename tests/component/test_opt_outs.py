@@ -53,7 +53,9 @@ ALLOWED_LOGS = {
 
 
 def _long_work() -> None:
-    time.sleep(LOOP_STEP_BUDGET + 0.05)
+    end = time.thread_time() + LOOP_STEP_BUDGET + 0.05
+    while time.thread_time() < end:
+        pass
 
 
 @pytest.mark.loop_steps_opt_out(reason="it makes a long step to test the monitor")

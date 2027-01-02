@@ -85,8 +85,8 @@ writes, entry reloads and changes of repair issues. `tests/noise/baseline.json` 
 ## Blocking calls and the log gate
 
 - **Each component test runs with 3 gates** (`tests/component/conftest.py`): Blockbuster for a
-  blocking call, `LOOP_STEP_BUDGET` for 1 step of the event loop, and the log for a warning. An
-  opt-out needs a reason and a row in `tests/component/test_opt_outs.py`.
+  blocking call, `LOOP_STEP_BUDGET` for the CPU time of 1 step of the event loop, and the log for a
+  warning. An opt-out needs a reason and a row in `tests/component/test_opt_outs.py`.
 - **The Docker jobs end with `ci/check_ha_log.py`**, also after a failed test. It fails on a warning
   or an error of this integration, a blocking call, a coroutine that nobody awaited, an unclosed
   resource, a deprecation and a slow callback.

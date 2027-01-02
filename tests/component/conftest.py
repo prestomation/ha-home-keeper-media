@@ -87,7 +87,12 @@ CHECKED_LOGGERS = (
 
 
 class LoopSteps:
-    """Times every event-loop step (each ``Handle._run``) while it is on."""
+    """Times every event-loop step (each ``Handle._run``) while it is on.
+
+    The time is the CPU time of the thread. With the time of a clock, a test fails by
+    chance when other programs keep the machine busy. A step that only waits is a
+    blocking call, which the ``blockbuster`` fixture finds.
+    """
 
     def __init__(self) -> None:
         self.on = False
@@ -124,11 +129,11 @@ class LoopSteps:
         def timed(handle: asyncio.Handle) -> None:
             if not steps.on:
                 return original(handle)
-            start = time.perf_counter()
+            start = time.thread_time()
             try:
                 return original(handle)
             finally:
-                spent = time.perf_counter() - start
+                spent = time.thread_time() - start
                 steps.samples.append(spent)
                 if spent > steps.longest:
                     steps.longest = spent
