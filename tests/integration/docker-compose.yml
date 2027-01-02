@@ -14,5 +14,15 @@ services:
       # nobody awaited and an unclosed resource. ci/check_ha_log.py reads them.
       - PYTHONDEVMODE=1
       - PYTHONASYNCIODEBUG=1
+      # No test reads the real TMDB.
+      - HOME_KEEPER_MEDIA_TMDB_URL=http://tmdb:8080
     tmpfs:
       - /tmp
+
+  # The image of Home Assistant has Python, so this needs no other image.
+  tmdb:
+    image: ghcr.io/home-assistant/home-assistant:${HA_TAG:-stable}
+    entrypoint: ["python3", "/fake_tmdb/server.py"]
+    init: true
+    volumes:
+      - ../fake_tmdb:/fake_tmdb:ro

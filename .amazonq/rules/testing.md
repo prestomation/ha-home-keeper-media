@@ -30,6 +30,8 @@ Run the cheapest tier first.
   served files.
 - **The tiers never share a pytest run.** `tests/unit/conftest.py` puts stub packages in place of
   the integration. `pytest-homeassistant` blocks the network that the Docker tier needs.
+- **No test reads the real TMDB.** `tests/fake_tmdb` has invented records, as a server for Docker
+  and as a function for the component tier. A test needs no real token.
 - The Docker tiers use the Home Keeper release in `ci/companions.env`.
 
 ## Write a test that can fail

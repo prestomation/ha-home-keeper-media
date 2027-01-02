@@ -11,6 +11,9 @@ Each change that a user can see is in this file. The format is
 - **[Movie and media library](https://github.com/prestomation/ha-home-keeper-media/blob/main/docs/INTEGRATING.md).**
   The services add your movies and other media, and give the shelf of each copy. The status, the
   rating and the notes are separate for each person.
+- **[Movie title search](https://github.com/prestomation/ha-home-keeper-media/blob/main/docs/INTEGRATING.md#search-for-a-movie).**
+  Search for a movie, and it gets its details and its poster. You need a free TMDB token of your
+  own. What you type or change always stays, and you can use your own picture.
 - **[Shared rooms and shelves](https://github.com/prestomation/ha-home-keeper-media/blob/main/docs/INTEGRATING.md#home-keeper-library).**
   Books and media are on the same shelves if Home Keeper Library is installed. If you remove it,
   your rooms and shelves stay.

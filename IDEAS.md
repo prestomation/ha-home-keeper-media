@@ -13,7 +13,6 @@ docs in `docs/design/` describe what is built.
 - **Media tab and card.** The tab at `/home-keeper/media` in the panel of Home Keeper. The
   frontend guardrails come with it. [DEVELOPING.md](docs/DEVELOPING.md#with-the-frontend) lists
   them.
-- **Movie lookup.** A search on TMDB with the token of the user.
 - **Camera scanner.** A photo of a cover gives the title. It comes from a separate change.
 
 ## Later kinds
@@ -36,6 +35,8 @@ docs in `docs/design/` describe what is built.
 
 ## Services and links
 
+- **Own posters in the export.** The document has no pictures. An archive with the document and the
+  pictures could have them.
 - **Media in the Home Keeper export.** Register at Home Keeper as a companion, so its export and
   import have the media too.
 - **Overdue event.** An event on the day after the due date of a loan. The task in Home Keeper and

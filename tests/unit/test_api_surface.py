@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ast
 from pathlib import Path
 
 import pytest
@@ -90,3 +91,22 @@ def test_a_name_that_the_scan_cannot_read_is_an_error(source: str) -> None:
     with pytest.raises(ValueError, match="use a literal name"):
         scan.services(source)
         scan.events(source)
+
+
+def test_every_http_method_is_declared() -> None:
+    """Each view of Home Assistant has its methods as functions of the class."""
+    found = set()
+    for source in scan.sources():
+        for node in ast.walk(ast.parse(source)):
+            if isinstance(node, ast.ClassDef) and "HomeAssistantView" in map(
+                ast.unparse, node.bases
+            ):
+                body = {ast.unparse(line) for line in node.body}
+                assert "requires_auth = True" in body, node.name
+                found |= {
+                    (node.name, part.name.upper())
+                    for part in node.body
+                    if isinstance(part, ast.AsyncFunctionDef)
+                    and not part.name.startswith("_")
+                }
+    assert found == {("PosterView", call.method) for call in api_surface.HTTP_CALLS}

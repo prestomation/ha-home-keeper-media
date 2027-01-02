@@ -9,8 +9,8 @@ implements:
   - custom_components/home_keeper_media/diagnostics.py
   - custom_components/home_keeper_media/home_keeper.py
   - custom_components/home_keeper_media/runner.py
-related: [core, shared-places, store-and-services]
-source_hash: ced9a89f3634
+related: [core, shared-places, store-and-services, movie-lookup]
+source_hash: 50a189178f12
 ---
 
 # Architecture
@@ -40,12 +40,14 @@ Home Keeper gives it a place in the panel.
 | `api_surface.py` | The services, commands and events that others can use | No |
 | `const.py` | The names that more than 1 module uses | No |
 | `home_keeper.py` | The check of Home Keeper and the repair issue | Yes |
-| `config_flow.py` | The 1 step that adds the integration | Yes |
+| `config_flow.py` | The step that adds the integration, and the steps for the token | Yes |
 | `diagnostics.py` | The file that a user adds to a bug report | Yes |
 | `store.py` | The document, its file and its events ([store and services](store-and-services.md)) | Yes |
 | `services.py`, `websocket_api.py` | The ways in | Yes |
 | `library.py`, `shelf_items.py` | The link to Home Keeper Library ([shared places](shared-places.md)) | Yes |
 | `loan_sync.py`, `wishlist_sync.py` | The links to the tasks and to the to-do lists | Yes |
+| `tmdb_client.py`, `lookups.py` | The title search and its background work ([movie lookup](movie-lookup.md)) | Yes |
+| `posters.py`, `poster_view.py` | The files of the posters and their HTTP address | Yes |
 | `runner.py` | 1 run of a link for many changes, and a new try after a failure | Yes |
 | `sensor.py`, `todo.py` | The [entities](entities.md) | Yes |
 | `__init__.py` | Setup, unload and removal of the config entry | Yes |
@@ -61,15 +63,17 @@ reload shows no repair issue. The handler writes only the repair issue, so it ne
 Each check has a number, and only the newest one shows its result. An unload also makes a check old.
 
 **Config entry.** `manifest.json` has `single_config_entry`, so a home has 1 library. The entry
-holds no data and no options. Its `runtime_data` has the store and the links.
+has no options. Its data has the token of the lookup, and a mark that there is a document. Its
+`runtime_data` has the store and the links.
 
 **Links.** Each link has a plan in the core and a module that does the steps. The plan compares both
 sides, so a lost event costs nothing. `runner.Runner` starts a pass 1 second after a change, and 1
 pass sees all changes of that second. A change during a pass gives 1 more pass. No link delays the
 setup.
 
-**Diagnostics.** The file has the version of the entry, the state of Home Keeper and of the library,
-and the number of records in each section. It has no title, name or other data of the home.
+**Diagnostics.** The file has the version of the entry, the state of Home Keeper, of the library and
+of the lookup, and the number of records in each section. It has no title, name or other data of the
+home.
 
 ## Trade-offs
 
@@ -90,6 +94,7 @@ and the number of records in each section. It has no title, name or other data o
 |---|---|
 | [core](core.md) | The records, the rules and the changes as pure functions |
 | [store-and-services](store-and-services.md) | The storage, the services, who can call them, and the replies |
+| [movie-lookup](movie-lookup.md) | The title search, the posters, and the terms of TMDB |
 | [entities](entities.md) | The sensors and the to-do list of each person |
 | [loan-tasks](loan-tasks.md) | The loans as tasks in Home Keeper |
 | [wishlist](wishlist.md) | The things to buy on a to-do list |

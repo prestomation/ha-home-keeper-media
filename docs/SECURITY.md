@@ -29,6 +29,8 @@ A user without the access gets `Unauthorized`.
 | `add_copy`, `update_copy`, `move_copy`, `delete_copy` | Admin | They change the library for all users. |
 | `lend_copy`, `borrow_item`, `return_loan`, `update_loan`, `delete_loan` | Admin | They write a task in Home Keeper, and have the name of a person outside the home. |
 | `add_to_wishlist`, `remove_from_wishlist` | Admin | They can write to the to-do list of a person. |
+| `lookup`, `refresh_item` | Admin | They use the token of the home, and send a title or a link to TMDB. |
+| `unlink_item`, `remove_poster` | Admin | They change the library for all users. |
 | `export_data`, `import_data` | Admin | They read or write the full library. |
 | `set_status`, `clear_status` | Open, for the own person | An admin can name each person. |
 | `set_person_settings` | Open, for the own person | Only an admin can set `wishlist_todo`, because titles go to that list. |
@@ -42,6 +44,30 @@ A user without the access gets `Unauthorized`.
 | `home_keeper_media/get_state` | Open. The reply hides the fields below. |
 | `home_keeper_media/subscribe` | Open. It sends only the word `changed`. |
 | `home_keeper_media/list_todo_entities` | Admin, because it shows the to-do lists of the home. |
+
+## HTTP address
+
+Each method needs a login, and a user without the access gets the status 401.
+
+| Method | Path | Access |
+|---|---|---|
+| `GET` | `/api/home_keeper_media/posters/{name}` | Open. A poster is for all users, as the item is. |
+| `POST` | `/api/home_keeper_media/posters/{name}` | Admin. `name` is the id of the item that gets the picture. |
+
+The name of a poster is random, and no other file can be read through this address. An own picture
+has at most 10 MB. It becomes a new JPEG with no metadata, so the place of a photo does not stay.
+
+## The token of TMDB
+
+- The token comes in only through the configuration of the integration, as a password field. No form
+  shows it again.
+- It is in the data of the config entry, in the storage of Home Assistant. As each such token, it
+  is in a backup, and a person with access to the files can read it.
+- It is in no log, event, reply, diagnostics file, address or error text.
+- TMDB gets the titles that an admin searches, the ids of the linked records, and the language. It
+  gets no data about the people, the shelves or the loans.
+- The list of search results shows small pictures from `image.tmdb.org`. The browser of the admin
+  reads them, so TMDB sees the address of that browser. All stored posters come from Home Assistant.
 
 ## What a reply hides
 

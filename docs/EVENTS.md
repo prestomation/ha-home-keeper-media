@@ -41,9 +41,11 @@ An event has ids only. Use `home_keeper_media.get_item` to read the item.
 | `home_keeper_media_wishlist_updated` | The mark `buy` changes. | `item_id`, `person_id`, `changed` |
 | `home_keeper_media_wishlist_removed` | An item leaves the wishlist. | `item_id`, `person_id` |
 | `home_keeper_media_person_settings_updated` | The settings of a person change. | `person_id`, `changed` |
+| `home_keeper_media_lookup_data_removed` | The content of TMDB goes, because the token is gone or the content is too old. | `items` |
 | `home_keeper_media_data_imported` | An import is saved. | `created`, `updated`, `problems` |
 
-- `changed` is the list of the changed fields.
+- `changed` is the list of the changed fields. `poster` is in it if the item shows another picture.
+- `items` is the number of items. This 1 event replaces an `item_updated` for each of them.
 - `direction` is `out` for a lent copy and `in` for a borrowed item. A borrowed item has no copy, so
   `copy_id` is null.
 - `shared` is true while Home Keeper Library owns the places.

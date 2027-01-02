@@ -9,9 +9,8 @@ implements:
   - custom_components/home_keeper_media/core/transitions.py
   - custom_components/home_keeper_media/core/document.py
   - custom_components/home_keeper_media/core/transfer.py
-  - custom_components/home_keeper_media/core/lookup.py
 related: [architecture, shared-places, store-and-services]
-source_hash: bf19ab9d88d1
+source_hash: 86c511e0d1d0
 ---
 
 # Pure core
@@ -77,10 +76,10 @@ document as it was. `transitions.Context` gives the time, the date and the ids. 
 many items gives this index to `rules.where_is`.
 
 **Export and import.** `transfer.build_export` gives lists of records with the fields that this
-version knows. It leaves out `local` and `shelf_owner`, which are for 1 installation, and the
-photos. `transfer.plan_import` checks each record with the same field checks as a service call. A
-wrong record gives a problem with its section and its index, and the other records go on. The same
-import again changes nothing.
+version knows. It leaves out `local` and `shelf_owner`, which are for 1 installation, the photos,
+the posters and the content of a lookup. `transfer.plan_import` checks each record with the same
+field checks as a service call. A wrong record gives a problem with its section and its index, and
+the other records go on. The same import again changes nothing.
 
 An import finds a record by its id. A row without a good id gets an id from its text, which is the
 same each time. A second row for the same record is a problem.
@@ -97,10 +96,11 @@ caller does not know.
 A copy can need its loan first, and a loan its copy. The import thus reads the rows of both
 sections again, until no more rows fit.
 
-**Lookup and scan.** `lookup.LookupProvider` is the interface of a title search for 1 kind.
-`lookup.RecognizedItem` is the result of a scan of a cover. `item_data` and `copy_data` turn it
-into the input of `transitions.add_item` and `transitions.add_copy`. A word for a kind that this
-version does not know becomes the label of an item of the kind `other`.
+**Lookup and scan.** The [movie lookup](movie-lookup.md) has the interface of a title search, and
+the rules for what it fills in an item. `lookup.RecognizedItem` is the result of a scan of a cover.
+`item_data` and `copy_data` turn it into the input of `transitions.add_item` and
+`transitions.add_copy`. A word for a kind that this version does not know becomes the label of an
+item of the kind `other`.
 
 ## Trade-offs
 
