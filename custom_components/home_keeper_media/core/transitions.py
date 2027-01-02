@@ -42,7 +42,9 @@ from .models import (
     blank_place,
     blank_status,
     check_fields,
+    check_input,
     check_item,
+    check_loan_format,
 )
 
 #: The word for 1 record of a section, in the event names and the error keys.
@@ -421,7 +423,7 @@ def add_copy(
     item = get(state, "items", item_id)
     copy = blank_copy(ctx.now) | {"item_id": item_id}
     copy["format"] = KINDS[item["kind"]].formats[0]
-    copy |= check_fields(COPY_FIELDS, data)
+    copy |= check_input(COPY_FIELDS, data)
     check_copy(state, copy)
     copy["id"] = ctx.new_id()
     draft = Draft(state)
@@ -435,7 +437,7 @@ def add_copy(
 def update_copy(state: State, copy_id: str, data: Record) -> Change:
     """Change a copy. A new ``shelf_id`` moves it. A digital copy leaves its shelf."""
     old = get(state, "copies", copy_id)
-    values = check_fields(COPY_FIELDS, data)
+    values = check_input(COPY_FIELDS, data)
     if values.get("format") == FORMAT_DIGITAL:
         values.setdefault("shelf_id", None)
     copy, changed = _merge(old, values)
@@ -480,9 +482,10 @@ def check_loan(loan: Record) -> None:
 
 def _start_loan(state: State, base: Record, data: Record, ctx: Context) -> Change:
     loan = blank_loan(ctx.today) | base
-    loan |= check_fields(LOAN_FIELDS, {"party": None} | data)
+    loan |= check_input(LOAN_FIELDS, {"party": None} | data)
     loan["started"] = loan["started"] or ctx.today
     check_loan(loan)
+    check_loan_format(get(state, "items", loan["item_id"])["kind"], loan["format"])
     loan["id"] = ctx.new_id()
     draft = Draft(state)
     draft.put("loans", loan)
@@ -526,11 +529,13 @@ def update_loan(state: State, loan_id: str, data: Record) -> Change:
     A date for ``returned`` ends the loan, and None opens it again.
     """
     old = get(state, "loans", loan_id)
-    values = check_fields(LOAN_FIELDS | {"returned": iso_date}, data)
+    values = check_input(LOAN_FIELDS | {"returned": iso_date}, data)
     if "started" in values and values["started"] is None:
         raise MediaError("field_required", field="started")
     loan, changed = _merge(old, values)
     check_loan(loan)
+    if "format" in changed:
+        check_loan_format(state["items"][loan["item_id"]]["kind"], loan["format"])
     draft = Draft(state)
     opens = rules.is_open(loan) and not rules.is_open(old)
     if opens and loan["copy_id"] is not None:
@@ -553,7 +558,8 @@ def return_loan(
     old = get(state, "loans", loan_id)
     if not rules.is_open(old):
         raise MediaError("loan_already_returned")
-    when = iso_date(returned, "returned") or max(ctx.today, old["started"])
+    typed = check_input({"returned": iso_date}, {"returned": returned})["returned"]
+    when = typed or max(ctx.today, old["started"])
     loan = old | {"returned": when}
     check_loan(loan)
     draft = Draft(state)
@@ -597,7 +603,7 @@ def set_status(
     """
     get(state, "items", item_id)
     person = text(person_id, "person_id", MAX_SHORT, required=True)
-    values = check_fields(STATUS_FIELDS, data)
+    values = check_input(STATUS_FIELDS, data)
     rows = state["statuses"].get(person, {})
     old = rows.get(item_id)
     base = old or blank_status(ctx.now)

@@ -10,7 +10,7 @@ implements:
   - custom_components/home_keeper_media/core/document.py
   - custom_components/home_keeper_media/core/transfer.py
 related: [architecture, shared-places, store-and-services, cover-scan]
-source_hash: e5671babd376
+source_hash: 5cf4e2c4e699
 ---
 
 # Pure core
@@ -82,6 +82,9 @@ version knows. It leaves out `local` and `shelf_owner`, which are for 1 installa
 with `read`, the posters and the content of a lookup. `transfer.plan_import` checks each record with
 the same field checks as a service call. A wrong record gives a problem with its section and its
 index, and the other records go on. The same import again changes nothing.
+
+Only a service call also checks the year of a date (`models.check_input`) and that the kind of the
+item has the format of a loan. A document or a file from before these checks still loads.
 
 An import finds a record by its id. A row without a good id gets an id from its text, which is the
 same each time. A second row for the same record is a problem.

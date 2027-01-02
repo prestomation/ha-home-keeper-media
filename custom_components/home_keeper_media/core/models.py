@@ -52,6 +52,7 @@ from .fields import (
     MediaError,
     barcode,
     boolean,
+    choice,
     choice_of,
     choice_or_none,
     count_of,
@@ -214,6 +215,26 @@ def check_fields(checks: dict[str, Check], data: Record, *, prefix: str = "") ->
     return {
         name: checks[name](value, f"{prefix}{name}") for name, value in data.items()
     }
+
+
+def check_input(checks: dict[str, Check], data: Record) -> Record:
+    """Like :func:`check_fields`, for what a caller types.
+
+    The year of a date must be in ``RANGES``, because a browser sends the year 0002
+    while a user types 2024. A document and an export with such a date still load.
+    """
+    values = check_fields(checks, data)
+    first, last = f"{RANGES['year'][0]}-01-01", f"{RANGES['year'][1]}-12-31"
+    for name, value in values.items():
+        if checks[name] is iso_date and not first <= (value or first) <= last:
+            raise MediaError("out_of_range", field=name, low=first, high=last)
+    return values
+
+
+def check_loan_format(kind: str, value: str | None) -> None:
+    """Refuse a borrowed item in a format that its kind does not have."""
+    if value is not None:
+        choice(value, "format", KINDS[kind].formats)
 
 
 def check_kind(value: Any) -> str:

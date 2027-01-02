@@ -116,7 +116,10 @@ Without it, the call is for the person of the user. `status: null` removes only 
 ### End a loan or open it again
 
 `return_loan` ends a loan today. `update_loan` with `returned` sets another day, and
-`returned: null` opens the loan again. A copy can have only 1 open loan.
+`returned: null` opens the loan again. A copy can have only 1 open loan. The `format` of a loan must
+be a format of the kind of the item.
+
+Each date needs a year from 1000 to 2200.
 
 ### Find an item
 

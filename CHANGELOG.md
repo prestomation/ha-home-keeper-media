@@ -25,6 +25,11 @@ Each change that a user can see is in this file. The format is
   You save the library as a file and import a file. The page shows what an import changes before you
   start it.
 
+### Changed
+
+- **Loan formats and dates.** A new loan takes only a format of the kind of its item. Each date that
+  you set needs a year from 1000 to 2200, and your stored data stays as it is.
+
 ## [0.1.0b5]
 
 ### Fixed
