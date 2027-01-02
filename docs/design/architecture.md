@@ -60,10 +60,10 @@ Home Keeper gives it a place in the panel.
 
 **Home Keeper.** `manifest.json` names `home_keeper` and `home_keeper_library` in
 `after_dependencies`, and also `ai_task` and `media_source` for the scans and `lovelace` for the
-card. Home Assistant then loads them first if they are installed, and loads this integration also
-without them. `home_keeper.async_check` gives the reason why Home Keeper is not ready. The config
-flow stops with that reason. `HomeKeeperLink` shows it as a repair issue. With no reason, it adds
-the Media tab and a companion row in Home Keeper. That row has the switch of the tab.
+card. If they are installed, Home Assistant loads them first. This integration also loads without
+them. `home_keeper.async_check` gives the reason why Home Keeper is not ready. The config flow
+stops with that reason. `HomeKeeperLink` shows it as a repair issue. With no reason, it adds the
+Media tab and a companion row in Home Keeper. That row has the switch of the tab.
 `HomeKeeperLink.shows_tab` is true while the tab is there and the switch is on. A change of it sends
 `SIGNAL_TAB`, and the open screens read it in `get_state`.
 
