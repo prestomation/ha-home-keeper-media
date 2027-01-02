@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import asyncio
 import itertools
+from datetime import timedelta
 
 import pytest
 from conftest import settle
@@ -13,11 +15,12 @@ from homeassistant.components.todo import (
     TodoListEntity,
     TodoListEntityFeature,
 )
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.util import dt as dt_util
 
-from custom_components.home_keeper_media import wishlist_sync
+from custom_components.home_keeper_media import runner, wishlist_sync
 from custom_components.home_keeper_media.const import DOMAIN, ISSUE_TODO_LIST_MISSING
 from custom_components.home_keeper_media.wishlist_sync import START_TIME, SWEEP
 
@@ -39,8 +42,16 @@ class FakeList(TodoListEntity):
         self.entity_id = entity_id
         self._attr_unique_id = entity_id
         self._attr_todo_items: list[TodoItem] = []
+        self.adds = 0
+        self.refuses = False
+        self.is_fast = asyncio.Event()
+        self.is_fast.set()
 
     async def async_create_todo_item(self, item: TodoItem) -> None:
+        self.adds += 1
+        if self.refuses:
+            raise HomeAssistantError("The list is full")
+        await self.is_fast.wait()
         item.uid = f"uid{next(self._ids)}"
         item.status = TodoItemStatus.NEEDS_ACTION
         self._attr_todo_items = [*self._attr_todo_items, item]
@@ -360,3 +371,64 @@ async def test_an_unload_stops_the_link(hass, shop, home, media_entry, alex, cal
     await change(hass, "remove_item", item="Night Ferry")
     await settle(hass)
     assert store.state["items"][home["item"]]["wishlist"]["buy"] is True
+
+
+@pytest.mark.parametrize("too_long", [False, True])
+async def test_an_add_that_needs_long(
+    hass, shop, home, media, alex, call, clock, monkeypatch, too_long
+) -> None:
+    """The passes that the user asks for in that time do not add the item again."""
+    if too_long:
+        monkeypatch.setattr(runner, "CALL_TIMEOUT", 0.01)
+    shop.is_fast.clear()
+    await call("add_to_wishlist", alex, item_id=home["item"], buy=True)
+    for number in range(4):
+        await call("update_item", item_id=home["item"], description=f"{number}")
+        async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=5))
+        await asyncio.sleep(0.05)
+    assert shop.adds == 1
+    shop.is_fast.set()
+    if too_long:
+        # The list got the to-do item after the time-out.
+        await change(hass, "add_item", item="Night Ferry")
+        shop.adds = 1
+    await settle(hass)
+    await clock.sweep(hass, 2)
+    assert shop.adds == 1
+    assert await texts(hass) == ["Night Ferry"]
+    link = media.store.state["local"]["todo"][home["item"]]
+    assert link["uid"] == (await rows(hass))[0]["uid"]
+    assert "is_late" not in link
+
+
+async def test_a_list_that_refuses_an_item(
+    hass, shop, home, alex, sam, call, clock
+) -> None:
+    """The other list gets its item, and the next try comes after some time."""
+    other = (await call("add_item", title="Dusk"))["item"]["id"]
+    await call("set_person_settings", person_id="sam", wishlist_todo=OTHER)
+    shop.refuses = True
+    await wish(hass, home, call, alex)
+    await call("add_to_wishlist", item_id=other, person_id="sam", buy=True)
+    await settle(hass)
+    assert shop.adds == 1
+    assert await texts(hass, OTHER) == ["Dusk"]
+    shop.refuses = False
+    await clock.sweep(hass)
+    assert await texts(hass) == ["Night Ferry"]
+
+
+async def test_an_item_leaves_while_the_list_loads_late(
+    hass, shop, home, media, alex, call, clock
+) -> None:
+    await wish(hass, home, call, alex)
+    items, shop._attr_todo_items = shop._attr_todo_items, []
+    shop.async_write_ha_state()
+    await call("remove_from_wishlist", item_id=home["item"])
+    await settle(hass)
+    assert media.store.state["local"]["todo_remove"]
+    shop._attr_todo_items = items
+    shop.async_write_ha_state()
+    await settle(hass)
+    assert await rows(hass) == []
+    assert media.store.state["local"]["todo_remove"] == {}

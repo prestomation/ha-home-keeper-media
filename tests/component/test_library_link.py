@@ -34,6 +34,7 @@ from homeassistant.loader import IntegrationNotFound
 from homeassistant.util import dt as dt_util
 
 from custom_components.home_keeper_media import library as link_module
+from custom_components.home_keeper_media import runner
 from custom_components.home_keeper_media.const import (
     DOMAIN,
     LIBRARY_DOMAIN,
@@ -242,7 +243,7 @@ async def test_a_reply_with_another_shape_changes_nothing(
 async def test_a_slow_library_stops_nothing(hass, library, home, media, call) -> None:
     library.wait = asyncio.Event()
     await library.start()
-    with patch.object(link_module, "CALL_TIMEOUT", 0.01):
+    with patch.object(runner, "CALL_TIMEOUT", 0.01):
         async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=2))
         async with asyncio.timeout(5):
             await library.called.wait()

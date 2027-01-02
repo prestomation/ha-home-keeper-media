@@ -10,7 +10,7 @@ implements:
   - custom_components/home_keeper_media/core/document.py
   - custom_components/home_keeper_media/core/transfer.py
 related: [architecture, shared-places, store-and-services]
-source_hash: 86c511e0d1d0
+source_hash: ffb45379ddb5
 ---
 
 # Pure core
@@ -88,6 +88,9 @@ A row with a new id can also match an item by its title, its kind, its year and 
 place by its name. The import uses this match only if 1 row and 1 free record fit. A record that
 another row finds by its id is not free. In each other case the row is a new record. After such a
 match, the import only fills the empty fields of the record, its `refs` and its statuses.
+
+The checks of a copy and of a loan are the ones of the services. The first copy of an item takes it
+off the wishlist, unless the file has the wishlist of that item.
 
 An import leaves 2 settings of a person as they are, and `transfer.ImportPlan.kept` names them. It
 does not turn `share_status` on for a person who is here, and it does not set a to-do list that the

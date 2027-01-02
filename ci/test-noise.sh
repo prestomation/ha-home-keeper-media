@@ -11,7 +11,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 HA_CONFIG="$(mktemp -d "${TMPDIR:-/tmp}/hkm-noise-config.XXXXXX")"
-export HA_CONFIG HA_PROJECT=hkm-noise HA_PORT="${HA_PORT:-8123}"
+export HA_CONFIG HA_PROJECT="${HA_PROJECT:-hkm-noise}" HA_PORT="${HA_PORT:-8123}"
 cp -a tests/integration/ha_config/. "$HA_CONFIG/"
 mkdir -p "$HA_CONFIG/custom_components"
 cp -a tests/noise/hkm_noise_probe "$HA_CONFIG/custom_components/"

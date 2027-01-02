@@ -5,9 +5,9 @@
   none, it adds the item.
 * A deleted to-do item removes the status. The rating, the dates and the notes stay.
 
-Home Assistant lets each user change each to-do list. So each method here checks that
-the caller is the person or an admin. Assist calls the methods with no service call and
-gives no user, so it cannot change these lists.
+Home Assistant lets each user change each to-do list. So for a service call, each method
+here checks that the user is the person or an admin. Assist calls the methods with no
+service call and gives no user, so it can change each list.
 """
 
 from __future__ import annotations
@@ -115,17 +115,12 @@ class UpNextList(PersonEntity, TodoListEntity):
         self.hass.loop.call_soon(call.clear)
 
     async def _async_change(self, step: Step) -> None:
-        """Change the document, if the caller is the person or an admin.
+        """Change the document, if the caller can do that.
 
         Call it before any other ``await``.
         """
-        call = _CALL.get(None)
-        context, caller = call.pop() if call else (None, None)
-        if (
-            context is None
-            or caller is asyncio.current_task()
-            or not await self._async_may_change(context)
-        ):
+        context = self._take_context()
+        if not await self._async_may_change(context):
             raise HomeAssistantError(
                 translation_domain=DOMAIN,
                 translation_key="todo_not_allowed",
@@ -138,10 +133,27 @@ class UpNextList(PersonEntity, TodoListEntity):
         except MediaError as err:
             raise error_of(err) from err
 
-    async def _async_may_change(self, context: HAContext) -> bool:
+    @callback
+    def _take_context(self) -> HAContext | None:
+        """The context of the service call that runs now, or None without a call.
+
+        The events of the store get this context. The entity forgets its own one,
+        because the state change could come from another call.
+        """
+        self._context = None
+        if not (call := _CALL.get(None)):
+            return None
+        context, task = call.pop()
+        return None if task is asyncio.current_task() else context
+
+    async def _async_may_change(self, context: HAContext | None) -> bool:
+        if context is None:
+            return up_next.may_change("unknown", is_admin=False, is_own=False)
         caller = await people.async_caller(self.hass, context.user_id)
         return up_next.may_change(
-            is_admin=caller.is_admin, caller=caller.person_id, person_id=self.person.id
+            "user" if context.user_id else "automation",
+            is_admin=caller.is_admin,
+            is_own=caller.person_id == self.person.id,
         )
 
     async def async_create_todo_item(self, item: TodoItem) -> None:

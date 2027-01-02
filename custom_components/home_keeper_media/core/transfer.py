@@ -48,7 +48,6 @@ from .models import (
     COPY_FIELDS,
     DIRECTIONS,
     FORMAT,
-    FORMAT_DIGITAL,
     ITEM_FIELDS,
     KIND_OTHER,
     KINDS,
@@ -71,7 +70,14 @@ from .models import (
     check_item,
     check_wishlist,
 )
-from .transitions import Context, Draft, check_loan
+from .transitions import (
+    Context,
+    Draft,
+    check_copy,
+    check_free,
+    check_loan,
+    clear_wishlist,
+)
 
 #: An id from a file goes into paths and addresses, so it has only safe characters.
 _ID = re.compile(r"[A-Za-z0-9_-]{1,64}")
@@ -161,6 +167,9 @@ class _Import:
         self.ids: dict[str, dict[str, str]] = {name: {} for name in RECORD_SECTIONS}
         #: The items that a row found by the title.
         self.found: set[str] = set()
+        #: The items that the file puts on the wishlist, and the ones that it changes.
+        self.wishes: set[str] = set()
+        self.changed: set[str] = set()
         self.seen: set[tuple[str, ...]] = set()
         self.rows_without_id: Counter[str] = Counter()
         self.data: dict[str, list[Any]] = {}
@@ -275,9 +284,11 @@ class _Import:
     def ref(self, section: str, row: Record, name: str) -> str:
         """The id here of the record that *row* names."""
         raw = text(row.get(name), name, MAX_SHORT, required=True)
-        if raw not in self.ids[section]:
+        if raw in self.ids[section]:
+            return self.ids[section][raw]
+        if raw not in self.draft.state[section]:
             raise MediaError("import_no_record", field=name, id=raw)
-        return self.ids[section][raw]
+        return raw
 
     def remember(self, row: _Row) -> None:
         """Let a later row name this record by the id of the file."""
@@ -362,6 +373,10 @@ class _Import:
     def item(self, row: _Row) -> None:
         new = row.result
         old = self.draft.state["items"].get(row.key)
+        if row.values.get("wishlist"):
+            self.wishes.add(row.key)
+        if new != old:
+            self.changed.add(row.key)
         if old:
             given = "updated_at" in row.values and row.key not in self.found
             if new != old and not given:
@@ -399,14 +414,22 @@ class _Import:
             new["created_at"] = timestamp(data["created_at"], "created_at")
         if data.get("shelf_id"):
             new["shelf_id"] = self.ref("shelves", data, "shelf_id")
-        if new["format"] == FORMAT_DIGITAL:
-            if new["shelf_id"]:
-                raise MediaError("digital_no_shelf")
-            if old and rules.open_loan(self.draft.state, old["id"]):
-                raise MediaError("digital_no_loan")
+        check_copy(self.draft.state, new | {"id": row.key})
         if old and old["item_id"] != new["item_id"]:
             raise MediaError("import_other_item", id=old["id"])
+        if old is None:
+            self.first_copy(new["item_id"])
         self.store(row, new)
+
+    def first_copy(self, item_id: str) -> None:
+        """Take an item off the wishlist, if the file does not put it there."""
+        state = self.draft.state
+        item = state["items"][item_id]
+        is_wish = item["wishlist"] and item_id not in self.wishes
+        if is_wish and not rules.copies_of(state, item_id):
+            clear_wishlist(self.draft, item)
+            if item_id not in self.changed:
+                self.count("items", item, None)
 
     def loan(self, row: _Row) -> None:
         data = row.data
@@ -426,9 +449,8 @@ class _Import:
             new |= {"copy_id": None, "person_id": person}
         else:
             self.lent_copy(data, new, old)
-        if old and rules.is_open(new) and not rules.is_open(old):
-            # The task of the time before is done.
-            self.draft.drop_local("tasks", row.key)
+        if old:
+            self.draft.follow_task(old, new)
         self.store(row, new)
 
     def lent_copy(self, row: Record, new: Record, old: Record | None) -> None:
@@ -437,13 +459,9 @@ class _Import:
         copy = self.draft.state["copies"][new["copy_id"]]
         if copy["item_id"] != new["item_id"]:
             raise MediaError("import_other_item", id=copy["id"])
-        if not rules.is_open(new):
-            return
-        if copy["format"] == FORMAT_DIGITAL:
-            raise MediaError("digital_no_loan")
-        other = rules.open_loan(self.draft.state, copy["id"])
-        if other and (old is None or other["id"] != old["id"]):
-            raise MediaError("copy_already_lent")
+        here = rules.open_loan(self.draft.state, copy["id"])
+        if rules.is_open(new) and not (here and old and here["id"] == old["id"]):
+            check_free(self.draft.state, copy)
 
     # ── People ───────────────────────────────────────────────────────────────
 

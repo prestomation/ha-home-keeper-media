@@ -12,12 +12,10 @@ here. With equal places it changes nothing, so the loop ends after 1 refresh.
 
 from __future__ import annotations
 
-import asyncio
 from functools import partial
 from time import monotonic
 from typing import Any
 
-import voluptuous as vol
 from homeassistant.config_entries import (
     SIGNAL_CONFIG_ENTRY_CHANGED,
     ConfigEntry,
@@ -25,7 +23,6 @@ from homeassistant.config_entries import (
     ConfigEntryState,
 )
 from homeassistant.core import Context, Event, HomeAssistant, callback
-from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.dispatcher import (
     async_dispatcher_connect,
     async_dispatcher_send,
@@ -34,9 +31,11 @@ from homeassistant.loader import IntegrationNotFound, async_get_integration
 
 from .const import LIBRARY_DOMAIN, SIGNAL_BOOKS, SIGNAL_CHANGED
 from .core import places
-from .core.models import PLACE_SECTIONS, Record, State
+from .core.fields import MediaError
+from .core.models import PLACE_SECTIONS
+from .core.schedule import Waiting
 from .core.transitions import NOUNS, Change
-from .runner import Runner
+from .runner import FAILURES, Runner, async_call
 from .shelf_items import ShelfItems
 from .store import MediaStore
 
@@ -60,15 +59,10 @@ REMOVED_EVENTS = {
     f"{LIBRARY_DOMAIN}_{NOUNS[section]}_removed" for section in PLACE_SECTIONS
 }
 SERVICES = ("list_locations", "import_data")
-# The library has this many seconds for an answer.
-CALL_TIMEOUT = 60.0
 # The library can save a deletion for some seconds before it fires the event.
 LOST_DELAY = 10.0
 # A place that the user adds during a merge needs 1 more round.
 MERGE_ROUNDS = 3
-
-#: What a call of the library, or a reply with another shape, can raise.
-_FAILURES = (HomeAssistantError, LookupError, TimeoutError, TypeError, vol.Invalid)
 
 
 def _places(reply: Any) -> places.Places:
@@ -94,29 +88,6 @@ def _books(reply: Any) -> dict[str, int]:
     }
 
 
-def _share(
-    library: places.Places,
-    owner: str,
-    missing: dict[str, list[Record]],
-    was_emptied: bool,
-    state: State,
-    _ctx: Any,
-) -> Change:
-    """Use the places of the library, or put what it lacks in *missing*.
-
-    It runs inside the store, so no change comes between the plan and the new document.
-    Without *was_emptied*, an empty library lost its data, and it gets the places back.
-    """
-    is_lost = places.is_lost(state, library) and not was_emptied
-    if state["shelf_owner"] == owner and not is_lost:
-        return places.mirror(state, library)
-    plan = places.plan_merge(state, library)
-    if plan.complete:
-        return places.adopt(state, library, owner, plan)
-    missing.update(plan.missing)
-    return Change(state, {}, ())
-
-
 class LibraryLink:
     """Follows the library, and keeps the places of both the same."""
 
@@ -128,8 +99,8 @@ class LibraryLink:
         self._store = store
         #: The library told that a place is gone, and no read came after that.
         self._removed = False
-        #: When a pass first saw that the library lost its places.
-        self._lost_since: float | None = None
+        #: The library that lost its places. It gets them back only after some time.
+        self._lost = Waiting(LOST_DELAY)
         #: The number of books on each shelf. It is never in the document.
         self.books: dict[str, int] = {}
         self._items = ShelfItems(hass, entry, store)
@@ -216,7 +187,9 @@ class LibraryLink:
             elif library.entry_id and step in ("merge", "mirror"):
                 await self._items.async_register()
                 await self._async_share(library.entry_id)
-        except _FAILURES as err:
+        except MediaError:
+            raise
+        except FAILURES as err:
             self._runner.async_try_later(
                 "Cannot use the rooms and shelves of Home Keeper Library", err
             )
@@ -246,12 +219,13 @@ class LibraryLink:
             library = _places(locations)
             # An event can come during the read.
             was_emptied = was_emptied or self._removed
-            if not was_emptied and self._async_is_new_loss(owner, library):
+            lost = places.is_lost(self._store.state, library, owner, was_emptied)
+            left = self._lost.left([owner] if lost else [], monotonic())
+            if wait := left.get(owner):
+                self._runner.async_request(wait)
                 return
-            missing: dict[str, list[Record]] = {}
-            await self._store.async_apply(
-                partial(_share, library, owner, missing, was_emptied)
-            )
+            step = partial(places.share, library, owner, was_emptied)
+            missing = (await self._store.async_apply(step)).record
             if not missing:
                 self._async_set_books(_books(locations))
                 return
@@ -262,20 +236,6 @@ class LibraryLink:
         raise LookupError("the library still lacks places after the import")
 
     @callback
-    def _async_is_new_loss(self, owner: str, library: places.Places) -> bool:
-        """Whether the library lost its places just now. A later pass reads again."""
-        state = self._store.state
-        if state["shelf_owner"] != owner or not places.is_lost(state, library):
-            self._lost_since = None
-            return False
-        if self._lost_since is None:
-            self._lost_since = monotonic()
-        if (wait := self._lost_since + LOST_DELAY - monotonic()) <= 0:
-            return False
-        self._runner.async_request(wait)
-        return True
-
-    @callback
     def _async_set_books(self, books: dict[str, int]) -> None:
         """Keep the new numbers, and let the open tabs read again."""
         if books != self.books:
@@ -283,10 +243,7 @@ class LibraryLink:
             async_dispatcher_send(self._hass, SIGNAL_BOOKS)
 
     async def _async_call(self, service: str, data: dict[str, Any]) -> Any:
-        async with asyncio.timeout(CALL_TIMEOUT):
-            return await self._hass.services.async_call(
-                LIBRARY_DOMAIN, service, data, blocking=True, return_response=True
-            )
+        return await async_call(self._hass, LIBRARY_DOMAIN, service, data, reply=True)
 
     # ── Changes of a place ───────────────────────────────────────────────────
 

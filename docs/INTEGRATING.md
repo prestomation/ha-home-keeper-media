@@ -133,9 +133,13 @@ status of that person that the caller can read.
 
 `export_data` gives a document, and `import_data` takes it. `dry_run: true` checks a document
 and changes nothing. The reply has the number of new and changed records, and a list of
-`problems`. An import never deletes a record. If a person who is here does not share their
-status, this setting stays. A `wishlist_todo` that Home Assistant does not have also stays out.
-`problems` names both with the level `warning`.
+`problems`. An import never deletes a record. If a person who
+is here does not share their status, this setting stays. A `wishlist_todo` that Home Assistant does
+not have also stays out. `problems` names both with the level `warning`.
+
+A row can use the id of a record that is already in the library, such as `item_id`. The first copy
+of an item takes it off the wishlist, as with `add_copy`. To keep it there, put its `wishlist` in
+the document.
 
 An export has the links of the items, but not their details from TMDB. After an import, a home with
 a token reads them again. `skipped` has the number of items without these details, of own posters

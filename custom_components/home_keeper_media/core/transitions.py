@@ -121,6 +121,26 @@ class Draft:
             kept = {key: row for key, row in rows.items() if key != record_id}
             self.section("local")[purpose] = kept
 
+    def follow_task(self, old: Record, loan: Record) -> None:
+        """Change the link to the task after a change of a loan, see ``loan_tasks.py``.
+
+        A loan that opens again can have an open task, and its link then has no date.
+        The user can have refused a task only for the time before. A loan that wants no
+        task now can have one without a link.
+        """
+        rows = self.state["local"].get("tasks", {})
+        link = new = rows.get(loan["id"])
+        if rules.is_open(loan) and not rules.is_open(old):
+            is_refused = link and link.get("task_id", "") is None
+            new = link | {"due": None} if link and not is_refused else None
+        elif rules.wants_task(old) and not rules.wants_task(loan) and link is None:
+            new = {"due": old["due"]}
+        if new != link:
+            self.drop_local("tasks", loan["id"])
+            if new:
+                rows = self.state["local"].get("tasks", {})
+                self.section("local")["tasks"] = rows | {loan["id"]: new}
+
     def leave_list(self, item_id: str) -> None:
         """Forget the to-do item of an item, and remember to remove it from its list."""
         link = self.state["local"].get("todo", {}).get(item_id)
@@ -339,11 +359,18 @@ def _set_photos(
 # ── Copies ───────────────────────────────────────────────────────────────────
 
 
-def _check_copy(state: State, copy: Record) -> None:
+def check_copy(state: State, copy: Record) -> None:
+    """Refuse a copy that does not fit its shelf or its loan. A new one has no id."""
     if copy["shelf_id"] is not None:
         get(state, "shelves", copy["shelf_id"])
         if copy["format"] == FORMAT_DIGITAL:
             raise MediaError("digital_no_shelf")
+    if (
+        copy["format"] == FORMAT_DIGITAL
+        and "id" in copy
+        and rules.open_loan(state, copy["id"])
+    ):
+        raise MediaError("digital_no_loan")
 
 
 def add_copy(state: State, item_id: str, data: Record, ctx: Context) -> Change:
@@ -352,11 +379,11 @@ def add_copy(state: State, item_id: str, data: Record, ctx: Context) -> Change:
     copy = blank_copy(ctx.now) | {"item_id": item_id}
     copy["format"] = KINDS[item["kind"]].formats[0]
     copy |= check_fields(COPY_FIELDS, data)
-    _check_copy(state, copy)
+    check_copy(state, copy)
     copy["id"] = ctx.new_id()
     draft = Draft(state)
     if item["wishlist"] and not rules.copies_of(state, item_id):
-        _clear_wishlist(draft, item)
+        clear_wishlist(draft, item)
     draft.put("copies", copy)
     draft.fire("copy_added", id=copy["id"], item_id=item_id)
     return draft.done(copy)
@@ -368,10 +395,8 @@ def update_copy(state: State, copy_id: str, data: Record) -> Change:
     values = check_fields(COPY_FIELDS, data)
     if values.get("format") == FORMAT_DIGITAL:
         values.setdefault("shelf_id", None)
-        if rules.open_loan(state, copy_id):
-            raise MediaError("digital_no_loan")
     copy, changed = _merge(old, values)
-    _check_copy(state, copy)
+    check_copy(state, copy)
     draft = Draft(state)
     if changed:
         draft.put("copies", copy)
@@ -426,7 +451,7 @@ def _loan_ids(loan: Record) -> Record:
     return {name: loan[name] for name in ("id", "item_id", "copy_id", "direction")}
 
 
-def _check_free(state: State, copy: Record) -> None:
+def check_free(state: State, copy: Record) -> None:
     """Refuse a loan of a copy that cannot go out."""
     if copy["format"] == FORMAT_DIGITAL:
         raise MediaError("digital_no_loan")
@@ -437,7 +462,7 @@ def _check_free(state: State, copy: Record) -> None:
 def lend(state: State, copy_id: str, data: Record, ctx: Context) -> Change:
     """Lend a copy to *party*. The copy keeps its shelf for the return."""
     copy = get(state, "copies", copy_id)
-    _check_free(state, copy)
+    check_free(state, copy)
     base = {"direction": "out", "copy_id": copy_id, "item_id": copy["item_id"]}
     return _start_loan(state, base, data, ctx)
 
@@ -464,13 +489,12 @@ def update_loan(state: State, loan_id: str, data: Record) -> Change:
     loan, changed = _merge(old, values)
     check_loan(loan)
     draft = Draft(state)
-    if rules.is_open(loan) and not rules.is_open(old):
-        if loan["copy_id"] is not None:
-            _check_free(state, get(state, "copies", loan["copy_id"]))
-        # The task of the time before is done.
-        draft.drop_local("tasks", loan_id)
+    opens = rules.is_open(loan) and not rules.is_open(old)
+    if opens and loan["copy_id"] is not None:
+        check_free(state, get(state, "copies", loan["copy_id"]))
     if changed:
         draft.put("loans", loan)
+        draft.follow_task(old, loan)
         if rules.is_open(old) and not rules.is_open(loan):
             changed.remove("returned")
             draft.fire("loan_returned", **_loan_ids(loan))
@@ -491,6 +515,7 @@ def return_loan(
     check_loan(loan)
     draft = Draft(state)
     draft.put("loans", loan)
+    draft.follow_task(old, loan)
     draft.fire("loan_returned", **_loan_ids(loan))
     return draft.done(loan)
 
@@ -631,7 +656,8 @@ def wish(
     return draft.done(item)
 
 
-def _clear_wishlist(draft: Draft, item: Record) -> None:
+def clear_wishlist(draft: Draft, item: Record) -> None:
+    """Take *item* off the wishlist and off the to-do list."""
     draft.put("items", item | {"wishlist": None})
     draft.leave_list(item["id"])
     person = item["wishlist"]["person_id"]
@@ -644,7 +670,7 @@ def unwish(state: State, item_id: str) -> Change:
     if not item["wishlist"]:
         raise MediaError("not_on_wishlist")
     draft = Draft(state)
-    _clear_wishlist(draft, item)
+    clear_wishlist(draft, item)
     return draft.done(draft.state["items"][item_id])
 
 
