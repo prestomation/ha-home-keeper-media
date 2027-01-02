@@ -97,6 +97,21 @@ test.describe('lists', { tag: '@responsive' }, () => {
     await expect(tab.locator('.hkm-dialog')).toContainText('No changes to import');
   });
 
+  // Home Assistant takes at most 16 MB. A file of this size goes over REST, as its error does.
+  test('reads a large file, and says what is wrong with it', async ({ page }) => {
+    const tab = await openTab(page, '/import');
+    const read = (format: number, mb: number): Promise<void> => {
+      const buffer = Buffer.from(JSON.stringify({ format, padding: 'x'.repeat(mb * 1024 * 1024) }));
+      return tab.locator('[data-k="import-file"]').setInputFiles({ name: 'a.json', mimeType: 'application/json', buffer });
+    };
+    await read(1, 14.9);
+    await expect(tab.locator('.hkm-dialog')).toContainText('No changes to import');
+    await read(1, 15);
+    await expect(tab.locator('.hkm-dialog')).toContainText('15 MB or less');
+    await read(999, 4);
+    await expect(tab.locator('.hkm-dialog')).toContainText('The document has format 999');
+  });
+
   test('asks before the import', async ({ page }) => {
     await deleteItems('From a file');
     const tab = await openTab(page, '/import');

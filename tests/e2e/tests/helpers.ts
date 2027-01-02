@@ -29,8 +29,8 @@ function trackErrors(page: Page): string[] {
   const ours = (text: string): boolean => /home_keeper_media|home-keeper-media|media-(tab|card)/.test(text);
   page.on('pageerror', (err) => ours(`${err.stack}`) && errors.push(String(err.stack)));
   page.on('console', (msg: ConsoleMessage) => {
-    // The browser writes this line for each refused picture. The test reads the toast.
-    if (/\/posters\//.test(msg.location().url) && msg.text().includes('status of 400')) return;
+    // The browser writes this line for each refused picture or file. The test reads the text.
+    if (/\/posters\/|\/import_data/.test(msg.location().url) && msg.text().includes('status of 400')) return;
     if (msg.type() === 'error' && ours(`${msg.text()} ${msg.location().url}`)) errors.push(msg.text());
   });
   return errors;
