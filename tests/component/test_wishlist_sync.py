@@ -432,3 +432,22 @@ async def test_an_item_leaves_while_the_list_loads_late(
     await settle(hass)
     assert await rows(hass) == []
     assert media.store.state["local"]["todo_remove"] == {}
+
+
+async def test_an_item_that_leaves_after_the_plan(
+    hass, shop, home, media, alex, call
+) -> None:
+    """A pass plans 2 new to-do items. Then the second item leaves the wishlist."""
+    other = (await call("add_item", title="Dusk"))["item"]["id"]
+    shop.is_fast.clear()
+    for item_id in (home["item"], other):
+        await call("add_to_wishlist", alex, item_id=item_id, buy=True)
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=5))
+    await asyncio.sleep(0.05)
+    assert shop.adds == 1
+    first = min(home["item"], other)
+    await call("remove_from_wishlist", item_id=max(home["item"], other))
+    shop.is_fast.set()
+    await settle(hass)
+    assert shop.adds == 1
+    assert list(media.store.state["local"]["todo"]) == [first]

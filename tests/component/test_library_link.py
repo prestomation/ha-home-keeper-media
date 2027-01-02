@@ -456,3 +456,44 @@ async def test_a_wrong_number_of_books_is_no_number(hass, shared, media, books) 
     shared.fire("copy_added")
     await settle(hass)
     assert media.library.books == {}
+
+
+@pytest.mark.parametrize("late", [False, True])
+async def test_a_library_that_needs_long_for_a_change(
+    hass, shared, home, media, call, late
+) -> None:
+    """The user gets an error, and then sees what the library has."""
+    gate, work = asyncio.Event(), []
+
+    async def change() -> None:
+        if late:
+            await gate.wait()
+            shared.room("Attic")
+            shared.fire("room_added")
+        else:
+            # The library stops before its event and its answer.
+            shared.room("Attic")
+            await gate.wait()
+
+    async def handler(_call) -> None:
+        # As in the library, the change goes on without its caller.
+        work.append(hass.loop.create_task(change()))
+        await asyncio.shield(work[0])
+
+    hass.services.async_register(
+        LIBRARY_DOMAIN, "add_room", handler, supports_response="optional"
+    )
+    with (
+        patch.object(runner, "CALL_TIMEOUT", 0.01),
+        pytest.raises(HomeAssistantError) as caught,
+    ):
+        await call("add_room", name="Attic")
+    assert caught.value.translation_key == "library_slow"
+    if late:
+        await settle(hass)
+        assert names(media) == {"Den"}
+        gate.set()
+    await settle(hass)
+    assert names(media) == {"Den", "Attic"}
+    gate.set()
+    await work[0]

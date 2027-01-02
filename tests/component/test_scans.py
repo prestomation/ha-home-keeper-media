@@ -199,9 +199,9 @@ async def test_the_phone_reads_when_there_is_no_ai(hass, call, scan, home) -> No
 
 
 async def test_another_title_with_1_tap(call, scan) -> None:
-    await scan()
-    item = (await call("confirm_scan", scan_id=A, choice="0:1"))["item"]
-    assert item["title"] == "Al Pacino"
+    _, other = (await scan())["choices"]
+    item = (await call("confirm_scan", scan_id=A, choice=other["id"]))["item"]
+    assert item["title"] == other["title"] == "Al Pacino"
 
 
 async def test_a_typed_title_is_marked(call, scan) -> None:

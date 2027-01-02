@@ -6,7 +6,7 @@ implements:
   - custom_components/home_keeper_media/library.py
   - custom_components/home_keeper_media/shelf_items.py
 related: [architecture, core]
-source_hash: 46a820c60360
+source_hash: c4f8c46bd887
 ---
 
 # Shared places
@@ -61,7 +61,8 @@ from, or nothing. `places.next_step` gives the next step:
 - **Change a place here.** The core checks the call first, because only it knows the copies. Then
   the place service sends the same call to the library, with the user of the caller, and reads the
   places again. An error of the library goes to the caller. While the library loads, the call
-  fails with `places_shared`.
+  fails with `places_shared`. After 60 seconds with no answer it fails with `library_slow`. The
+  change can still come, so 1 more pass reads the places.
 
 `library.LibraryLink` does the steps. It listens to the config entries and to the events of the
 library. A pass starts 1 second after a change, and after the setup, so the order of the start

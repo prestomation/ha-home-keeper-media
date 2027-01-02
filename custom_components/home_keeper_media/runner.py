@@ -14,7 +14,7 @@ from typing import Any
 
 import voluptuous as vol
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
+from homeassistant.core import CALLBACK_TYPE, Context, HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.event import async_call_later
 
@@ -51,11 +51,12 @@ async def async_call(
     data: dict[str, Any],
     *,
     reply: bool = False,
+    context: Context | None = None,
 ) -> Any:
     """Call a service of another integration, and wait for its end."""
     async with asyncio.timeout(CALL_TIMEOUT):
         return await hass.services.async_call(
-            domain, service, data, blocking=True, return_response=reply
+            domain, service, data, blocking=True, context=context, return_response=reply
         )
 
 

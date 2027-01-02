@@ -168,7 +168,13 @@ def plan(state: State, lists: Lists) -> list[Step]:
             uid = None if row and _is_done(row) else left["uid"]
             do = "drop" if row else "gone"
             steps.append(Step(do, key, left["entity_id"], uid))
-    for key in sorted({*links, *targets}):
+
+    def order(key: str) -> tuple[bool, bool, str]:
+        """A new to-do item is for the link that surely has one, then for a late one."""
+        link = links.get(key)
+        return link is None, bool(link and link.get("is_late")), key
+
+    for key in sorted({*links, *targets}, key=order):
         link, target = links.get(key), targets.get(key)
         entity_id: str = link["entity_id"] if link else targets[key]
         rows = lists.get(entity_id)

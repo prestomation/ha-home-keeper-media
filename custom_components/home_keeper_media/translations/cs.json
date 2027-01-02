@@ -128,6 +128,9 @@
     "status_not_found": {
       "message": "Osoba nemá pro tuto položku žádný stav."
     },
+    "library_slow": {
+      "message": "Home Keeper Library neodpověděl včas. Změna ještě může přijít. Než to zkusíte znovu, podívejte se na místnosti a police."
+    },
     "places_shared": {
       "message": "Místnosti a police spravuje Home Keeper Library. Zkuste to znovu po jeho spuštění."
     },

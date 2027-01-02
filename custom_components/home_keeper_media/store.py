@@ -96,8 +96,7 @@ class MediaStore:
     async def async_close(self) -> None:
         """Wait for the change that runs, and refuse each later one."""
         self._closed = True
-        async with self._lock:
-            pass
+        await self.async_saved()
 
     async def async_remove(self) -> None:
         """Delete the file."""
@@ -122,6 +121,11 @@ class MediaStore:
             return change
 
         return await self._async_alone(run)
+
+    async def async_saved(self) -> None:
+        """Wait for each change that came before, so that ``state`` has it."""
+        async with self._lock:
+            pass
 
     async def _async_alone[T](self, job: Callable[[], Coroutine[Any, Any, T]]) -> T:
         """Run *job* after the other changes, and to its end."""

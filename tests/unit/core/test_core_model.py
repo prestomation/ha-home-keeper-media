@@ -20,6 +20,7 @@ from core_support import (
     check_events,
     copy_fields,
     dates,
+    examples,
     hex_context,
     item_fields,
     loan_fields,
@@ -602,6 +603,6 @@ class MediaMachine(RuleBasedStateMachine):
 
 
 MediaMachine.TestCase.settings = settings(
-    max_examples=300, stateful_step_count=30, deadline=None
+    max_examples=examples(300), stateful_step_count=30, deadline=None
 )
 TestMedia = MediaMachine.TestCase

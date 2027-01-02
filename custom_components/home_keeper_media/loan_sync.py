@@ -131,6 +131,7 @@ class LoanSync:
         planned = self._store.state
         try:
             reply = await _async_call(self._hass, "list_tasks", {}, reply=True)
+            self._deleted.listed()
             planned = self._store.state
             steps = loan_tasks.plan(
                 planned,
@@ -164,7 +165,11 @@ class LoanSync:
         task: Record = {"task_id": step.task_id}
         match step.do:
             case "delete":
-                await _async_call(self._hass, "delete_task", task | {"force": True})
+                deleted.own = step.task_id
+                try:
+                    await _async_call(self._hass, "delete_task", task | {"force": True})
+                finally:
+                    deleted.own = None
                 await self._async_link(loan_id, None)
             case "complete":
                 await _async_call(
@@ -181,10 +186,15 @@ class LoanSync:
                     await self._async_link(loan_id, {"task_id": None})
                     return
                 data = await self._async_task_data(loan)
+                # A refusal can wait for the disk now.
+                await self._store.async_saved()
+                if not loan_tasks.is_due(step, planned, self._store.state):
+                    return
+                deleted.add_starts(loan_id)
                 new = await _async_call(self._hass, "add_task", data, reply=True)
-                await self._async_link(
-                    loan_id, deleted.link(new["task_id"], loan["due"])
-                )
+                link = deleted.link(new["task_id"], loan["due"])
+                await self._async_link(loan_id, link)
+                deleted.add_ends(loan_id)
             case "link" | "take" | "return" | "forget":
                 await self._store.async_apply(
                     partial(loan_tasks.apply, step, planned, deleted)
