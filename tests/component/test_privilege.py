@@ -22,6 +22,19 @@ NEEDED = {
     "lookup": {"kind": "movie"},
     "move_copy": {"copy_id": "x", "shelf_id": "x"},
     "add_copy": {"item_id": "x"},
+    "add_scan_photo": {"scan_id": "x", "file": "x", "side": "cover"},
+    "read_again": {"item_ids": ["x"]},
+    **{
+        name: {"scan_id": "x"}
+        for name in (
+            "add_scan",
+            "update_scan",
+            "read_scan",
+            "stop_scan",
+            "confirm_scan",
+            "delete_scan",
+        )
+    },
     **{name: {"copy_id": "x"} for name in ("update_copy", "delete_copy", "lend_copy")},
     **{n: {"loan_id": "x"} for n in ("return_loan", "update_loan", "delete_loan")},
     **{

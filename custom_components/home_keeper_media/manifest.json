@@ -2,9 +2,11 @@
   "domain": "home_keeper_media",
   "name": "Home Keeper Media",
   "after_dependencies": [
+    "ai_task",
     "home_keeper",
     "home_keeper_library",
-    "lovelace"
+    "lovelace",
+    "media_source"
   ],
   "codeowners": [
     "@prestomation"
@@ -20,5 +22,5 @@
   "issue_tracker": "https://github.com/prestomation/ha-home-keeper-media/issues",
   "requirements": [],
   "single_config_entry": true,
-  "version": "0.1.0b5"
+  "version": "0.1.0b6"
 }

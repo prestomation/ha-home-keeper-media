@@ -11,8 +11,8 @@ implements:
   - custom_components/home_keeper_media/runner.py
   - custom_components/home_keeper_media/core/schedule.py
   - custom_components/home_keeper_media/alone.py
-related: [core, shared-places, store-and-services, tab-and-card, movie-lookup]
-source_hash: 6a200c5b0b0c
+related: [core, shared-places, store-and-services, tab-and-card, movie-lookup, cover-scan]
+source_hash: e4027735b54b
 ---
 
 # Architecture
@@ -47,6 +47,8 @@ Home Keeper gives it a place in the panel.
 | `diagnostics.py` | The file that a user adds to a bug report | Yes |
 | `store.py` | The document, its file and its events ([store and services](store-and-services.md)) | Yes |
 | `services.py`, `websocket_api.py` | The ways in | Yes |
+| `scans.py`, `scan_calls.py`, `scan_form.py`, `scan_rows.py`, `media_source.py` | The [scan of covers](cover-scan.md) | Yes |
+| `scan_kit/` | A copy of Home Keeper Scanner, which nobody changes here | In part |
 | `library.py`, `shelf_items.py` | The link to Home Keeper Library ([shared places](shared-places.md)) | Yes |
 | `loan_sync.py`, `wishlist_sync.py` | The links to the tasks and to the to-do lists | Yes |
 | `tmdb_client.py`, `lookups.py` | The title search and its background work ([movie lookup](movie-lookup.md)) | Yes |
@@ -57,12 +59,13 @@ Home Keeper gives it a place in the panel.
 | `__init__.py` | Setup, unload and removal of the config entry | Yes |
 
 **Home Keeper.** `manifest.json` names `home_keeper` and `home_keeper_library` in
-`after_dependencies`. Home Assistant then loads them first if they are installed, and loads this
-integration also without them. `home_keeper.async_check` gives the reason why Home Keeper is not
-ready. The config flow stops with that reason. `HomeKeeperLink` shows it as a repair issue. With no
-reason, it adds the Media tab and a companion row in Home Keeper. That row has the switch of the
-tab. `HomeKeeperLink.shows_tab` is true while the tab is there and the switch is on. A change of it
-sends `SIGNAL_TAB`, and the open screens read it in `get_state`.
+`after_dependencies`, and also `ai_task` and `media_source` for the scans and `lovelace` for the
+card. Home Assistant then loads them first if they are installed, and loads this integration also
+without them. `home_keeper.async_check` gives the reason why Home Keeper is not ready. The config
+flow stops with that reason. `HomeKeeperLink` shows it as a repair issue. With no reason, it adds
+the Media tab and a companion row in Home Keeper. That row has the switch of the tab.
+`HomeKeeperLink.shows_tab` is true while the tab is there and the switch is on. A change of it sends
+`SIGNAL_TAB`, and the open screens read it in `get_state`.
 
 **An old Home Keeper.** The check looks for the module `panel_tabs` of Home Keeper, and not for a
 version number. So it is also right for a beta.
@@ -81,6 +84,9 @@ has no options. Its data has the token of the lookup, and a mark that there is a
 sides, so a lost event costs nothing. `runner.Runner` starts a pass 1 second after a change, and 1
 pass sees all changes of that second. A change during a pass gives 1 more pass. No link delays the
 setup.
+
+**Pictures.** The setup registers the HTTP views of the posters and of the scan photos 1 time. Each
+view asks for the loaded entry at each request.
 
 **Diagnostics.** The file has the version of the entry, the state of Home Keeper, of the library and
 of the lookup, and the number of records in each section. It has no title, name or other data of the
@@ -111,4 +117,5 @@ home.
 | [entities](entities.md) | The sensors and the to-do list of each person |
 | [loan-tasks](loan-tasks.md) | The loans as tasks in Home Keeper |
 | [wishlist](wishlist.md) | The things to buy on a to-do list |
+| [cover-scan](cover-scan.md) | The queue, the readers and the photos of the scans |
 | [shared-places](shared-places.md) | The rooms and shelves that 2 integrations share |

@@ -9,8 +9,8 @@ implements:
   - custom_components/home_keeper_media/websocket_api.py
   - custom_components/home_keeper_media/texts.py
   - custom_components/home_keeper_media/core/projections.py
-related: [core, architecture, shared-places]
-source_hash: fffeb7fcda31
+related: [core, architecture, shared-places, cover-scan]
+source_hash: 95dea0b31f5c
 ---
 
 # Store and services
@@ -42,10 +42,12 @@ automations and for other integrations. The tables of the services and the event
 document and a `Context`, and gives a `Change` of the core. It does the steps 1 at a time. For each
 one it saves the new document, keeps it, fires the events and sends `SIGNAL_CHANGED`. With the same
 sections as before, it saves nothing. The entities, the links and the open tabs listen to the
-signal. These steps are 1 task that goes on when the caller is cancelled.
+signal. These steps are 1 task that goes on when the caller is cancelled. A step with `quiet` sends
+no signal. Only the [queue of the scans](cover-scan.md) uses it.
 
-Home Assistant logs a failed write, and `Store.async_save` then returns as usual. So the store has
-its own subclass that sees the failure. The call then fails with `save_failed`.
+Home Assistant logs a failed write, and `Store.async_save` then returns as usual. So the file is a
+`CheckedStore` of the scanner kit, which sees the failure. The call then fails with `save_failed`.
+It also fails while Home Assistant stops, because the file is then written later.
 
 **Setup.** `document.load` checks the file. Damage or a newer version gives a setup error with a
 translated reason. The first setup saves an empty document and then sets `has_document` in the data
@@ -60,7 +62,8 @@ path. The loan tasks then stay for a later restore.
 
 **Services.** `api_surface.SERVICES` is the table. `services.py` has the fields and the handler for
 each name, and `websocket_api.py` makes the twin from the same row. `services.async_run` does each
-call of both: it checks the access, runs the handler and makes a translated error of a `MediaError`.
+call of both: it checks the access, runs the handler and makes a translated error of a `MediaError`
+or of a `QueueError` of the scanner.
 The services are there from the start of Home Assistant. Without a loaded entry they fail with
 `not_loaded`.
 
@@ -77,9 +80,9 @@ makes an index of the copies and the loans 1 time. The list runs in the executor
 
 **Websocket.** `get_state` gives the whole view in 1 reply. `subscribe` sends only the word
 `changed`, so an event never has data that the user must not read. It also sends the word at
-midnight, because the days to a due date then change, and when the Media tab comes or goes.
-`get_state` has the kinds, the statuses, and the limits of the texts and the numbers too, so a
-client needs no copy of them. Its `tab` says if a link to the Media tab works.
+midnight, because the days to a due date then change, and when the Media tab comes or goes. An admin
+also gets `scans_changed`. `get_state` has the kinds, the statuses, and the limits of the texts and
+the numbers too, so a client needs no copy of them. Its `tab` says if a link to the Media tab works.
 
 **Import.** The plan of an import runs in the executor, and other changes wait for it. `dry_run`
 gives the same counts and problems, and changes nothing. The list `problems` in the reply also names

@@ -66,6 +66,7 @@ the Security section of the PR.
 - **Open, for the own person: the status, the notes and the settings of a person.**
 - **Open: a read that the card or a native entity needs**, through `core/projections.py`.
 - **Admin-only: the library**: the places, the items, the copies, the loans and the wishlist.
+- **Admin-only: the scans of covers**, because a scan can send a photo to an AI.
 - **Admin-only: settings of the home**, and each operation that sends text to a place the caller
   cannot reach, such as a to-do list or a task in Home Keeper.
 - **Admin-only: bulk operations**, such as an import or an export.

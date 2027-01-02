@@ -44,13 +44,14 @@ also_copy = [
     "docs",
     "hacs.json",
     "pyproject.toml",
+    "scanner.lock.json",
     "tests/unit",
     "tests/noise",
     "tests/integration/ha_config",
     "website/scripts",
 ]
 # The pure core. The rest of the integration imports Home Assistant, and only the slower
-# tiers run it. A new core module goes in this list (tests/unit/test_mutation_surface.py).
+# tiers run it. A new pure module goes in this list (tests/unit/test_mutation_surface.py).
 only_mutate = [
     "custom_components/home_keeper_media/core/batch.py",
     "custom_components/home_keeper_media/core/content.py",
@@ -63,12 +64,14 @@ only_mutate = [
     "custom_components/home_keeper_media/core/places.py",
     "custom_components/home_keeper_media/core/projections.py",
     "custom_components/home_keeper_media/core/rules.py",
+    "custom_components/home_keeper_media/core/scan.py",
     "custom_components/home_keeper_media/core/schedule.py",
     "custom_components/home_keeper_media/core/tmdb.py",
     "custom_components/home_keeper_media/core/transfer.py",
     "custom_components/home_keeper_media/core/transitions.py",
     "custom_components/home_keeper_media/core/up_next.py",
     "custom_components/home_keeper_media/core/wishlist.py",
+    "custom_components/home_keeper_media/scan_rows.py",
 ]
 pytest_add_cli_args = ["-p", "no:pytest_homeassistant"]
 pytest_add_cli_args_test_selection = ["tests/unit"]

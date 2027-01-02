@@ -11,7 +11,7 @@ ICON = "mdi:movie-open"
 
 # The same string as the version in manifest.json. CI compares them, and the frontend
 # bundles read their version from here.
-PANEL_VERSION = "0.1.0b5"
+PANEL_VERSION = "0.1.0b6"
 
 STORAGE_KEY = DOMAIN
 # The version of the file of Home Assistant. It stays 1, because the document has its
@@ -37,6 +37,11 @@ SIGNAL_BOOKS = f"{DOMAIN}_library_books"
 SIGNAL_LOOKUP = f"{DOMAIN}_lookup"
 # The signal when the Media tab comes or goes. It has no data.
 SIGNAL_TAB = f"{DOMAIN}_tab"
+
+# The signal after each change of the scans, or of the reader. It has no data.
+SIGNAL_SCANS = f"{DOMAIN}_scans"
+# The folder of the scan photos in .storage.
+PHOTO_FOLDER = f"{DOMAIN}_photos"
 
 # The integration that this integration requires.
 HOME_KEEPER_DOMAIN = "home_keeper"

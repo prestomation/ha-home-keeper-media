@@ -15,6 +15,7 @@ from custom_components.home_keeper_media import services
 from custom_components.home_keeper_media.api_surface import EVENTS, SERVICES
 from custom_components.home_keeper_media.const import DOMAIN
 from custom_components.home_keeper_media.core import models
+from custom_components.home_keeper_media.scan_kit import extract, photos, readers
 
 COMPONENT = Path(services.__file__).parent
 NAMES = {spec.name for spec in SERVICES}
@@ -50,6 +51,10 @@ def test_the_choices_in_services_yaml_are_those_of_the_core() -> None:
     assert options("add_copy", "condition") == list(models.CONDITIONS)
     assert options("set_status", "status") == list(models.STATUSES)
     assert options("list_loans", "direction") == list(models.DIRECTIONS)
+    for service in ("add_scan", "add_scan_photo"):
+        assert options(service, "side") == list(models.SIDES)
+    assert set(photos.SIZES) == set(models.SIDES) == set(extract.SIDES)
+    assert set(options("set_scan_settings", "scan_with")) == set(readers.SETTINGS)
 
 
 async def test_places(hass, media, home, call) -> None:

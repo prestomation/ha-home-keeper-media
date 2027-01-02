@@ -73,6 +73,18 @@ SERVICES: tuple[Call, ...] = (
     Call("remove_poster", admin_only=True),
     Call("export_data", admin_only=True, only_reply=True),
     Call("import_data", admin_only=True),
+    # The scans write to the library, and a scan can go to the AI of the home.
+    Call("add_scan", admin_only=True),
+    Call("add_scan_photo", admin_only=True),
+    Call("update_scan", admin_only=True),
+    Call("read_scan", admin_only=True),
+    Call("stop_scan", admin_only=True),
+    Call("confirm_scan", admin_only=True),
+    Call("delete_scan", admin_only=True),
+    Call("read_again", admin_only=True),
+    Call("set_scan_settings", admin_only=True),
+    Call("delete_scan_photos", admin_only=True),
+    Call("list_scans", admin_only=True, only_reply=True),
     Call("list_items", admin_only=False, only_reply=True),
     Call("get_item", admin_only=False, only_reply=True),
     Call("list_places", admin_only=False, only_reply=True),
@@ -85,6 +97,7 @@ WEBSOCKET_COMMANDS: tuple[Call, ...] = (
     Call(f"{_DOMAIN}/get_state", admin_only=False),
     Call(f"{_DOMAIN}/subscribe", admin_only=False),
     Call(f"{_DOMAIN}/list_todo_entities", admin_only=True),
+    Call(f"{_DOMAIN}/get_scan_settings", admin_only=True),
 )
 
 
@@ -100,9 +113,14 @@ class HttpCall:
 #: The address of ``poster_view.py``. This file has no import, so that a test without
 #: Home Assistant can load it. A test compares the address with the one in the replies.
 POSTER_PATH = f"/api/{_DOMAIN}/posters/{{name}}"
+#: The address of the scan photos, from ``scan_kit/files.py``. A user who is not an
+#: admin gets only the photo of an item.
+SCAN_PHOTO_PATH = f"/api/{_DOMAIN}/scan_photos/{{file}}"
 HTTP_CALLS: tuple[HttpCall, ...] = (
     HttpCall("GET", POSTER_PATH, admin_only=False),
     HttpCall("POST", POSTER_PATH, admin_only=True),
+    HttpCall("GET", SCAN_PHOTO_PATH, admin_only=False),
+    HttpCall("POST", SCAN_PHOTO_PATH, admin_only=True),
 )
 
 _ITEM = ("id", "kind")
@@ -138,6 +156,8 @@ _FIELDS: dict[str, tuple[str, ...]] = {
     "person_settings_updated": ("person_id", "changed"),
     "lookup_data_removed": ("items",),
     "data_imported": ("created", "updated", "problems"),
+    "scan_photos_removed": ("items",),
+    "scan_reading_finished": ("id", "item_id", "state"),
 }
 EVENTS: tuple[EventSpec, ...] = tuple(
     EventSpec(f"{_DOMAIN}_{name}", fields) for name, fields in _FIELDS.items()

@@ -276,6 +276,30 @@
     },
     "poster_too_large": {
       "message": "Das Bild ist zu groß. Das Maximum ist {mb} MB."
+    },
+    "scan_gone": {
+      "message": "Der Scan ist nicht mehr da."
+    },
+    "scan_exists": {
+      "message": "Für dieses Medium gibt es schon einen Scan."
+    },
+    "scan_busy": {
+      "message": "Der Scan läuft schon."
+    },
+    "scan_nothing_to_send": {
+      "message": "Die KI kann diesen Scan nicht lesen. Prüfe die Scan-Einstellungen und die Fotos."
+    },
+    "scan_already_added": {
+      "message": "Der Scan ist schon in der Bibliothek."
+    },
+    "scan_changed": {
+      "message": "Die Werte wurden inzwischen geändert. Sieh sie dir noch einmal an."
+    },
+    "scan_reader_changed": {
+      "message": "Der Leser der Scans hat sich geändert, deshalb wurde nichts gesendet. Prüfe seinen Namen und versuche es noch einmal."
+    },
+    "ai_entity_not_found": {
+      "message": "{entity_id} ist keine KI-Entität von Home Assistant."
     }
   },
   "services": {
@@ -920,6 +944,10 @@
         "wishlist_todo": {
           "name": "Wunschliste",
           "description": "Die To-do-Liste für die Medien, die zu kaufen sind. Nur ein Admin-Benutzer kann sie festlegen."
+        },
+        "scan_auto": {
+          "name": "Automatische Aufnahmen",
+          "description": "Der Scanner macht selbst eine Aufnahme, wenn er einen Titel lesen kann."
         }
       }
     },
@@ -1078,6 +1106,208 @@
     "list_people": {
       "name": "Personen auflisten",
       "description": "Die Personen und ihre Medien-Einstellungen zurückgeben."
+    },
+    "add_scan": {
+      "name": "Scan hinzufügen",
+      "description": "Einen Scan eines Covers oder eines Rückens hinzufügen. Eine KI oder das Telefon liest ihn, und nichts kommt in die Bibliothek, bevor du es bestätigst.",
+      "fields": {
+        "scan_id": {
+          "name": "Scan-ID",
+          "description": "Eine neue ID aus 32 Hexadezimalziffern. Dieselbe ID noch einmal ist derselbe Scan."
+        },
+        "shelf_id": {
+          "name": "Regalboden",
+          "description": "Die ID des Regalbodens für das neue Exemplar."
+        },
+        "file": {
+          "name": "Foto",
+          "description": "Der Dateiname eines Fotos, das schon hochgeladen ist."
+        },
+        "side": {
+          "name": "Seite",
+          "description": "Die Seite des Mediums auf dem Foto."
+        },
+        "text": {
+          "name": "Erkannter Text",
+          "description": "Der Text, den das Telefon auf dieser Seite gelesen hat."
+        },
+        "titles": {
+          "name": "Titel",
+          "description": "Die möglichen Titel, die das Telefon gefunden hat, die besten zuerst."
+        },
+        "title": {
+          "name": "Titel",
+          "description": "Ein Titel, den der Benutzer eingegeben hat."
+        },
+        "automatic": {
+          "name": "Automatisch",
+          "description": "Der Scanner hat die Aufnahme selbst gemacht, deshalb wartet der Scan einige Sekunden, bevor er an die KI geht."
+        },
+        "on_phone": {
+          "name": "Auf diesem Telefon",
+          "description": "Den Scan nicht an eine KI senden."
+        },
+        "reader_id": {
+          "name": "ID des Lesers",
+          "description": "Die ID des Lesers, den der Benutzer gesehen hat. Ist es jetzt ein anderer Leser, gibt es einen Fehler und nichts wird gesendet."
+        }
+      }
+    },
+    "add_scan_photo": {
+      "name": "Scan-Foto hinzufügen",
+      "description": "Ein Foto einer weiteren Seite zu einem Scan hinzufügen. Eine KI liest dann alle Fotos des Scans.",
+      "fields": {
+        "scan_id": {
+          "name": "Scan-ID",
+          "description": "Die ID des Scans."
+        },
+        "file": {
+          "name": "Foto",
+          "description": "Der Dateiname eines Fotos, das schon hochgeladen ist."
+        },
+        "side": {
+          "name": "Seite",
+          "description": "Die Seite des Mediums auf dem Foto."
+        },
+        "text": {
+          "name": "Erkannter Text",
+          "description": "Der Text, den das Telefon auf dieser Seite gelesen hat."
+        },
+        "on_phone": {
+          "name": "Auf diesem Telefon",
+          "description": "Den Scan nicht an eine KI senden."
+        },
+        "reader_id": {
+          "name": "ID des Lesers",
+          "description": "Die ID des Lesers, den der Benutzer gesehen hat. Ist es jetzt ein anderer Leser, gibt es einen Fehler und nichts wird gesendet."
+        }
+      }
+    },
+    "update_scan": {
+      "name": "Scan aktualisieren",
+      "description": "Einem Scan einen eingegebenen Titel oder das Ergebnis des Telefons geben oder wählen, was er anzeigt.",
+      "fields": {
+        "scan_id": {
+          "name": "Scan-ID",
+          "description": "Die ID des Scans."
+        },
+        "title": {
+          "name": "Titel",
+          "description": "Ein Titel, den der Benutzer eingegeben hat."
+        },
+        "texts": {
+          "name": "Texte",
+          "description": "Der Text, den das Telefon gelesen hat, für jede Seite."
+        },
+        "titles": {
+          "name": "Titel",
+          "description": "Die möglichen Titel, die das Telefon gefunden hat, die besten zuerst."
+        },
+        "show_newest": {
+          "name": "Neuestes Ergebnis anzeigen",
+          "description": "Das neueste Ergebnis des Scans anzeigen."
+        },
+        "wait_for_back": {
+          "name": "Auf die Rückseite warten",
+          "description": "Den Scan zurückhalten, bis das Foto der Rückseite da ist, höchstens 1 Minute lang."
+        }
+      }
+    },
+    "read_scan": {
+      "name": "Scan mit KI lesen",
+      "description": "Einen Scan noch einmal an die KI senden.",
+      "fields": {
+        "scan_id": {
+          "name": "Scan-ID",
+          "description": "Die ID des Scans."
+        },
+        "reader_id": {
+          "name": "ID des Lesers",
+          "description": "Die ID des Lesers, den der Benutzer gesehen hat. Ist es jetzt ein anderer Leser, gibt es einen Fehler und nichts wird gesendet."
+        }
+      }
+    },
+    "stop_scan": {
+      "name": "Scan stoppen",
+      "description": "Die Anfrage an die KI für einen Scan stoppen. Die Fotos bleiben.",
+      "fields": {
+        "scan_id": {
+          "name": "Scan-ID",
+          "description": "Die ID des Scans."
+        }
+      }
+    },
+    "confirm_scan": {
+      "name": "Scan bestätigen",
+      "description": "Das gescannte Medium zur Bibliothek hinzufügen. Bei einem neu gelesenen Medium die gewählten Felder übernehmen.",
+      "fields": {
+        "scan_id": {
+          "name": "Scan-ID",
+          "description": "Die ID des Scans."
+        },
+        "choice": {
+          "name": "Auswahl",
+          "description": "Die ID eines anderen Titels in der Auswahl des Scans."
+        },
+        "fields": {
+          "name": "Felder",
+          "description": "Bei einem neu gelesenen Medium: die zu ändernden Felder. Ohne Feld bleibt das Medium, wie es ist."
+        },
+        "seen": {
+          "name": "Gesehene Werte",
+          "description": "Der Wert \"seen\" des Scans. Wenn die Werte danach geändert wurden, gibt der Aufruf einen Fehler."
+        }
+      }
+    },
+    "delete_scan": {
+      "name": "Scan löschen",
+      "description": "Einen Scan mit seinen Fotos löschen. Die Fotos eines Mediums in der Bibliothek bleiben.",
+      "fields": {
+        "scan_id": {
+          "name": "Scan-ID",
+          "description": "Die ID des Scans."
+        }
+      }
+    },
+    "read_again": {
+      "name": "Medien neu lesen",
+      "description": "Die gespeicherten Fotos von Medien neu lesen. Nichts ändert sich, bevor du jedes Ergebnis bestätigst.",
+      "fields": {
+        "item_ids": {
+          "name": "Medien",
+          "description": "Die IDs der Medien."
+        },
+        "on_phone": {
+          "name": "Auf diesem Telefon",
+          "description": "Den Scan nicht an eine KI senden."
+        },
+        "reader_id": {
+          "name": "ID des Lesers",
+          "description": "Die ID des Lesers, den der Benutzer gesehen hat. Ist es jetzt ein anderer Leser, gibt es einen Fehler und nichts wird gesendet."
+        }
+      }
+    },
+    "set_scan_settings": {
+      "name": "Scan-Einstellungen festlegen",
+      "description": "Wählen, wer die Scans liest.",
+      "fields": {
+        "scan_with": {
+          "name": "Scannen mit",
+          "description": "\"Automatisch\" verwendet die bevorzugte KI von Home Assistant, wenn es eine gibt, sonst das Telefon."
+        },
+        "ai_entity_id": {
+          "name": "KI",
+          "description": "Die KI, wenn \"Scannen mit\" auf KI steht. Leer ist die bevorzugte KI von Home Assistant."
+        }
+      }
+    },
+    "delete_scan_photos": {
+      "name": "Scan-Fotos löschen",
+      "description": "Die gespeicherten Scan-Fotos aller Medien löschen. Die Medien bleiben."
+    },
+    "list_scans": {
+      "name": "Scans auflisten",
+      "description": "Die nicht bestätigten Scans auflisten und angeben, wer den nächsten Scan liest."
     }
   }
 }

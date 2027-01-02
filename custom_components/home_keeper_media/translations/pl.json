@@ -276,6 +276,30 @@
     },
     "poster_too_large": {
       "message": "Obraz jest za duży. Maksimum to {mb} MB."
+    },
+    "scan_gone": {
+      "message": "Skanu już nie ma."
+    },
+    "scan_exists": {
+      "message": "Dla tej pozycji istnieje już skan."
+    },
+    "scan_busy": {
+      "message": "Skan jest już w toku."
+    },
+    "scan_nothing_to_send": {
+      "message": "AI nie może odczytać tego skanu. Sprawdź ustawienia skanowania i zdjęcia."
+    },
+    "scan_already_added": {
+      "message": "Skan jest już w bibliotece."
+    },
+    "scan_changed": {
+      "message": "Wartości w międzyczasie się zmieniły. Sprawdź je ponownie."
+    },
+    "scan_reader_changed": {
+      "message": "Czytnik skanów się zmienił, więc nic nie wysłano. Sprawdź jego nazwę i spróbuj ponownie."
+    },
+    "ai_entity_not_found": {
+      "message": "{entity_id} nie jest encją AI w Home Assistant."
     }
   },
   "services": {
@@ -920,6 +944,10 @@
         "wishlist_todo": {
           "name": "Lista życzeń",
           "description": "Lista zadań dla pozycji do kupienia. Tylko administrator może ją ustawić."
+        },
+        "scan_auto": {
+          "name": "Automatyczne zdjęcia",
+          "description": "Skaner sam robi zdjęcie, gdy potrafi odczytać tytuł."
         }
       }
     },
@@ -1078,6 +1106,208 @@
     "list_people": {
       "name": "Wyświetl osoby",
       "description": "Zwróć osoby i ich ustawienia mediów."
+    },
+    "add_scan": {
+      "name": "Dodaj skan",
+      "description": "Dodaj skan okładki lub grzbietu. Odczyta go AI lub telefon i nic nie trafi do biblioteki, dopóki tego nie potwierdzisz.",
+      "fields": {
+        "scan_id": {
+          "name": "Skan",
+          "description": "Nowe ID z 32 cyfr szesnastkowych. To samo ID ponownie oznacza ten sam skan."
+        },
+        "shelf_id": {
+          "name": "Półka",
+          "description": "ID półki dla nowego egzemplarza."
+        },
+        "file": {
+          "name": "Zdjęcie",
+          "description": "Nazwa pliku już przesłanego zdjęcia."
+        },
+        "side": {
+          "name": "Strona",
+          "description": "Strona pozycji widoczna na zdjęciu."
+        },
+        "text": {
+          "name": "Tekst",
+          "description": "Tekst, który telefon odczytał z tej strony."
+        },
+        "titles": {
+          "name": "Tytuły",
+          "description": "Możliwe tytuły znalezione przez telefon, najlepsze jako pierwsze."
+        },
+        "title": {
+          "name": "Tytuł",
+          "description": "Tytuł wpisany przez użytkownika."
+        },
+        "automatic": {
+          "name": "Automatycznie",
+          "description": "Skaner sam zrobił zdjęcie, więc skan czeka kilka sekund, zanim trafi do AI."
+        },
+        "on_phone": {
+          "name": "Na tym telefonie",
+          "description": "Nie wysyłaj skanu do AI."
+        },
+        "reader_id": {
+          "name": "ID czytnika",
+          "description": "ID czytnika, który użytkownik widział. Jeśli teraz jest to inny czytnik, pojawi się błąd i nic nie zostanie wysłane."
+        }
+      }
+    },
+    "add_scan_photo": {
+      "name": "Dodaj zdjęcie do skanu",
+      "description": "Dodaj do skanu zdjęcie innej strony. Następnie AI odczyta wszystkie zdjęcia skanu.",
+      "fields": {
+        "scan_id": {
+          "name": "Skan",
+          "description": "ID skanu."
+        },
+        "file": {
+          "name": "Zdjęcie",
+          "description": "Nazwa pliku już przesłanego zdjęcia."
+        },
+        "side": {
+          "name": "Strona",
+          "description": "Strona pozycji widoczna na zdjęciu."
+        },
+        "text": {
+          "name": "Tekst",
+          "description": "Tekst, który telefon odczytał z tej strony."
+        },
+        "on_phone": {
+          "name": "Na tym telefonie",
+          "description": "Nie wysyłaj skanu do AI."
+        },
+        "reader_id": {
+          "name": "ID czytnika",
+          "description": "ID czytnika, który użytkownik widział. Jeśli teraz jest to inny czytnik, pojawi się błąd i nic nie zostanie wysłane."
+        }
+      }
+    },
+    "update_scan": {
+      "name": "Zaktualizuj skan",
+      "description": "Nadaj skanowi wpisany tytuł lub wynik z telefonu albo wybierz, co ma pokazywać.",
+      "fields": {
+        "scan_id": {
+          "name": "Skan",
+          "description": "ID skanu."
+        },
+        "title": {
+          "name": "Tytuł",
+          "description": "Tytuł wpisany przez użytkownika."
+        },
+        "texts": {
+          "name": "Teksty",
+          "description": "Tekst odczytany przez telefon, dla każdej strony."
+        },
+        "titles": {
+          "name": "Tytuły",
+          "description": "Możliwe tytuły znalezione przez telefon, najlepsze jako pierwsze."
+        },
+        "show_newest": {
+          "name": "Pokaż najnowszy wynik",
+          "description": "Pokaż najnowszy wynik skanu."
+        },
+        "wait_for_back": {
+          "name": "Czekaj na tył",
+          "description": "Wstrzymaj skan, aż pojawi się zdjęcie tyłu, najwyżej przez 1 minutę."
+        }
+      }
+    },
+    "read_scan": {
+      "name": "Odczytaj skan przez AI",
+      "description": "Wyślij skan do AI ponownie.",
+      "fields": {
+        "scan_id": {
+          "name": "Skan",
+          "description": "ID skanu."
+        },
+        "reader_id": {
+          "name": "ID czytnika",
+          "description": "ID czytnika, który użytkownik widział. Jeśli teraz jest to inny czytnik, pojawi się błąd i nic nie zostanie wysłane."
+        }
+      }
+    },
+    "stop_scan": {
+      "name": "Zatrzymaj skan",
+      "description": "Zatrzymaj żądanie do AI dotyczące skanu. Zdjęcia zostają.",
+      "fields": {
+        "scan_id": {
+          "name": "Skan",
+          "description": "ID skanu."
+        }
+      }
+    },
+    "confirm_scan": {
+      "name": "Potwierdź skan",
+      "description": "Dodaj zeskanowaną pozycję do biblioteki. Dla pozycji odczytanej ponownie użyj wybranych pól.",
+      "fields": {
+        "scan_id": {
+          "name": "Skan",
+          "description": "ID skanu."
+        },
+        "choice": {
+          "name": "Wybór",
+          "description": "ID innego tytułu spośród propozycji skanu."
+        },
+        "fields": {
+          "name": "Pola",
+          "description": "Dla pozycji odczytanej ponownie: pola do zmiany. Bez pól pozycja pozostaje bez zmian."
+        },
+        "seen": {
+          "name": "Widziane wartości",
+          "description": "Wartość \"seen\" skanu. Jeśli wartości zmieniły się później, wywołanie zwróci błąd."
+        }
+      }
+    },
+    "delete_scan": {
+      "name": "Usuń skan",
+      "description": "Usuń skan wraz ze zdjęciami. Zdjęcia pozycji w bibliotece zostają.",
+      "fields": {
+        "scan_id": {
+          "name": "Skan",
+          "description": "ID skanu."
+        }
+      }
+    },
+    "read_again": {
+      "name": "Odczytaj pozycje ponownie",
+      "description": "Odczytaj ponownie zapisane zdjęcia pozycji. Nic się nie zmieni, dopóki nie potwierdzisz każdego wyniku.",
+      "fields": {
+        "item_ids": {
+          "name": "Pozycje",
+          "description": "ID pozycji."
+        },
+        "on_phone": {
+          "name": "Na tym telefonie",
+          "description": "Nie wysyłaj skanu do AI."
+        },
+        "reader_id": {
+          "name": "ID czytnika",
+          "description": "ID czytnika, który użytkownik widział. Jeśli teraz jest to inny czytnik, pojawi się błąd i nic nie zostanie wysłane."
+        }
+      }
+    },
+    "set_scan_settings": {
+      "name": "Ustaw skanowanie",
+      "description": "Wybierz, kto odczytuje skany.",
+      "fields": {
+        "scan_with": {
+          "name": "Skanuj przez",
+          "description": "\"Automatycznie\" używa preferowanej AI w Home Assistant, jeśli taka jest, a w przeciwnym razie telefonu."
+        },
+        "ai_entity_id": {
+          "name": "Encja AI",
+          "description": "AI używana, gdy \"Skanuj przez\" ma wartość AI. Puste pole oznacza preferowaną AI w Home Assistant."
+        }
+      }
+    },
+    "delete_scan_photos": {
+      "name": "Usuń zdjęcia skanów",
+      "description": "Usuń zapisane zdjęcia skanów wszystkich pozycji. Pozycje zostają."
+    },
+    "list_scans": {
+      "name": "Wyświetl skany",
+      "description": "Wyświetl niepotwierdzone skany oraz to, kto odczyta następny skan."
     }
   }
 }

@@ -37,6 +37,18 @@ def label_of(item: Record) -> str:
     return str(item["kinds"].get(KIND_OTHER, {}).get("label", ""))
 
 
+def scan_values(item: Record) -> Record:
+    """The fields of an item that a scan can read, with the names of a reading."""
+    return {
+        "title": item["title"],
+        "kind": item["kind"],
+        "label": label_of(item),
+        "creator": ", ".join(creators_of(item)),
+        "year": item["year"],
+        "barcode": item["barcode"],
+    }
+
+
 def group_key(item: Record) -> tuple[str, str]:
     """The group of the item in a list: its kind, and its label in a loose form."""
     return item["kind"], fold(label_of(item))

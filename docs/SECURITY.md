@@ -31,6 +31,8 @@ A user without the access gets `Unauthorized`.
 | `add_to_wishlist`, `remove_from_wishlist` | Admin | They can write to the to-do list of a person. |
 | `lookup`, `refresh_item` | Admin | They use the token of the home, and send a title or a link to TMDB. |
 | `unlink_item`, `remove_poster` | Admin | They change the library for all users. |
+| `add_scan`, `add_scan_photo`, `update_scan`, `read_scan`, `stop_scan`, `confirm_scan`, `delete_scan`, `read_again`, `list_scans` | Admin | They change the library, and they can send a photo to an AI. |
+| `set_scan_settings`, `delete_scan_photos` | Admin | They select the AI, and they change all items. |
 | `export_data`, `import_data` | Admin | They read or write the full library. |
 | `set_status`, `clear_status` | Open, for the own person | An admin can name each person. |
 | `set_person_settings` | Open, for the own person | Only an admin can set `wishlist_todo`, because titles go to that list. |
@@ -42,20 +44,39 @@ A user without the access gets `Unauthorized`.
 |---|---|
 | `home_keeper_media/<service>` | The same as the service with that name |
 | `home_keeper_media/get_state` | Open. The reply hides the fields below. |
-| `home_keeper_media/subscribe` | Open. It sends only the word `changed`. |
+| `home_keeper_media/subscribe` | Open. It sends only the word `changed`, and to an admin also `scans_changed`. |
 | `home_keeper_media/list_todo_entities` | Admin, because it shows the to-do lists of the home. |
+| `home_keeper_media/get_scan_settings` | Admin, because it shows the AI entities of the home. |
 
 ## HTTP address
 
-Each method needs a login, and a user without the access gets the status 401.
+Each method needs a login. A user without the access gets the status 401 for a poster and 403 for a
+scan photo.
 
 | Method | Path | Access |
 |---|---|---|
 | `GET` | `/api/home_keeper_media/posters/{name}` | Open. A poster is for all users, as the item is. |
 | `POST` | `/api/home_keeper_media/posters/{name}` | Admin. `name` is the id of the item that gets the picture. |
+| `GET` | `/api/home_keeper_media/scan_photos/{file}` | Open for the photo of an item. Only an admin gets the photo of an open scan. |
+| `POST` | `/api/home_keeper_media/scan_photos/{file}` | Admin. `file` is the id of the photo with `.jpg`. |
 
-The name of a poster is random, and no other file can be read through this address. An own picture
-has at most 10 MB. It becomes a new JPEG with no metadata, so the place of a photo does not stay.
+- The name of a picture is random, and no other file can be read through these addresses.
+- An own poster has at most 10 MB.
+- The integration makes an own poster and a scan photo new. This removes the place and the camera
+  data.
+- A removal of the integration deletes the posters and the photos. If the stored data cannot be
+  read, the photos and the own posters stay under another name. The log has their path.
+- A scan photo is not in the export, in an event or in the diagnostics file.
+
+## What goes to an AI
+
+- Each scan goes to the preferred AI of Home Assistant for data tasks, if there is one.
+- The admin-only settings have the name of another AI, if an admin selected one.
+- With the setting "On this phone", nothing goes to an AI.
+- The AI gets the photos of the scan, or only the text on them if it takes no pictures. It gets no
+  other data of the library.
+- It gets no tools and no access to Home Assistant. The text on a cover is data for it.
+- Its answer fills a form, and an admin confirms each item.
 
 ## The token of TMDB
 
@@ -75,7 +96,9 @@ has at most 10 MB. It becomes a new JPEG with no metadata, so the place of a pho
 |---|---|
 | Copy | `price`, `value`, `acquired_from` |
 | Loan | `party` |
-| Settings of another person | `wishlist_todo`, and `yearly_goal` if that person does not share their status |
+| Photo of an item | The text on it, which an admin does not get either |
+| Reading of an item | The name of the AI |
+| Settings of another person | `wishlist_todo`. Also `yearly_goal` and `scan_auto`, if that person does not share their status |
 | Status of another person | All of it, if that person does not share their status |
 
 **`private_notes` go only to their person.** An admin does not get them either, also not in an
@@ -106,8 +129,8 @@ Home Assistant shows each entity to each user, and each user can call the `todo`
 
 ## Events
 
-The events have only ids, the kind of an item and the names of the changed fields. Home Assistant
-lets only an admin subscribe to them over the websocket API.
+The events have only ids, the kind of an item, the state of a scan and the names of the changed
+fields. Home Assistant lets only an admin subscribe to them over the websocket API.
 
 Home Assistant itself fires the event `call_service` for each service call, with all data of the
 call. An admin who listens to that event can read the private notes that a person sends with

@@ -66,7 +66,9 @@ jobs:
         with:
           python-version: "3.14"
       - name: Install the test harness and Home Assistant
-        run: pip install -r requirements-test.txt -r requirements-ha-test.txt
+        run: |
+          pip install -r requirements-test.txt -r requirements-ha-test.txt
+          bash ci/install-ai-deps.sh
       - name: Component tests beside the library
         env:
           LIBRARY: ${{ matrix.library }}

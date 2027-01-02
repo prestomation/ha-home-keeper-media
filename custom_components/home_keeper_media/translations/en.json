@@ -276,6 +276,30 @@
     },
     "poster_too_large": {
       "message": "The picture is too large. The maximum is {mb} MB."
+    },
+    "scan_gone": {
+      "message": "The scan is not there any more."
+    },
+    "scan_exists": {
+      "message": "There is already a scan for this item."
+    },
+    "scan_busy": {
+      "message": "The scan is already in progress."
+    },
+    "scan_nothing_to_send": {
+      "message": "The AI cannot read this scan. Look at the scan settings and at the photos."
+    },
+    "scan_already_added": {
+      "message": "The scan is already in the library."
+    },
+    "scan_changed": {
+      "message": "The values changed in the meantime. Look at them again."
+    },
+    "scan_reader_changed": {
+      "message": "The reader of the scans changed, so nothing was sent. Look at its name and try again."
+    },
+    "ai_entity_not_found": {
+      "message": "{entity_id} is not an AI entity of Home Assistant."
     }
   },
   "services": {
@@ -920,6 +944,10 @@
         "wishlist_todo": {
           "name": "Wishlist list",
           "description": "The to-do list for the items to buy. Only an admin user can set it."
+        },
+        "scan_auto": {
+          "name": "Automatic pictures",
+          "description": "The scanner takes a picture by itself when it can read a title."
         }
       }
     },
@@ -1078,6 +1106,208 @@
     "list_people": {
       "name": "List people",
       "description": "Return the people and their media settings."
+    },
+    "add_scan": {
+      "name": "Add scan",
+      "description": "Add a scan of a cover or a spine. An AI or the phone reads it, and nothing goes into the library before you confirm it.",
+      "fields": {
+        "scan_id": {
+          "name": "Scan",
+          "description": "A new ID of 32 hexadecimal digits. The same ID again is the same scan."
+        },
+        "shelf_id": {
+          "name": "Shelf",
+          "description": "The ID of the shelf for the new copy."
+        },
+        "file": {
+          "name": "Photo",
+          "description": "The file name of a photo that is already uploaded."
+        },
+        "side": {
+          "name": "Side",
+          "description": "The side of the item on the photo."
+        },
+        "text": {
+          "name": "Text",
+          "description": "The text that the phone read on this side."
+        },
+        "titles": {
+          "name": "Titles",
+          "description": "The possible titles that the phone found, the best first."
+        },
+        "title": {
+          "name": "Title",
+          "description": "A title that the user typed."
+        },
+        "automatic": {
+          "name": "Automatic",
+          "description": "The scanner took the picture by itself, so the scan waits some seconds before it goes to the AI."
+        },
+        "on_phone": {
+          "name": "On this phone",
+          "description": "Do not send the scan to an AI."
+        },
+        "reader_id": {
+          "name": "Reader ID",
+          "description": "The ID of the reader that the user saw. Another reader now gives an error, and nothing is sent."
+        }
+      }
+    },
+    "add_scan_photo": {
+      "name": "Add scan photo",
+      "description": "Add a photo of another side to a scan. An AI then reads all photos of the scan.",
+      "fields": {
+        "scan_id": {
+          "name": "Scan",
+          "description": "The ID of the scan."
+        },
+        "file": {
+          "name": "Photo",
+          "description": "The file name of a photo that is already uploaded."
+        },
+        "side": {
+          "name": "Side",
+          "description": "The side of the item on the photo."
+        },
+        "text": {
+          "name": "Text",
+          "description": "The text that the phone read on this side."
+        },
+        "on_phone": {
+          "name": "On this phone",
+          "description": "Do not send the scan to an AI."
+        },
+        "reader_id": {
+          "name": "Reader ID",
+          "description": "The ID of the reader that the user saw. Another reader now gives an error, and nothing is sent."
+        }
+      }
+    },
+    "update_scan": {
+      "name": "Update scan",
+      "description": "Give a scan a typed title or the result of the phone, or choose what it shows.",
+      "fields": {
+        "scan_id": {
+          "name": "Scan",
+          "description": "The ID of the scan."
+        },
+        "title": {
+          "name": "Title",
+          "description": "A title that the user typed."
+        },
+        "texts": {
+          "name": "Texts",
+          "description": "The text that the phone read, for each side."
+        },
+        "titles": {
+          "name": "Titles",
+          "description": "The possible titles that the phone found, the best first."
+        },
+        "show_newest": {
+          "name": "Show newest result",
+          "description": "Show the newest result of the scan."
+        },
+        "wait_for_back": {
+          "name": "Wait for the back",
+          "description": "Keep the scan until the photo of the back is there, for 1 minute at most."
+        }
+      }
+    },
+    "read_scan": {
+      "name": "Read scan with AI",
+      "description": "Send a scan to the AI again.",
+      "fields": {
+        "scan_id": {
+          "name": "Scan",
+          "description": "The ID of the scan."
+        },
+        "reader_id": {
+          "name": "Reader ID",
+          "description": "The ID of the reader that the user saw. Another reader now gives an error, and nothing is sent."
+        }
+      }
+    },
+    "stop_scan": {
+      "name": "Stop scan",
+      "description": "Stop the request of the AI for a scan. The photos stay.",
+      "fields": {
+        "scan_id": {
+          "name": "Scan",
+          "description": "The ID of the scan."
+        }
+      }
+    },
+    "confirm_scan": {
+      "name": "Confirm scan",
+      "description": "Add the scanned item to the library. For an item that was read again, use the chosen fields.",
+      "fields": {
+        "scan_id": {
+          "name": "Scan",
+          "description": "The ID of the scan."
+        },
+        "choice": {
+          "name": "Choice",
+          "description": "The ID of another title in the choices of the scan."
+        },
+        "fields": {
+          "name": "Fields",
+          "description": "For an item that was read again: the fields to change. With no field, the item stays as it is."
+        },
+        "seen": {
+          "name": "Seen values",
+          "description": "The value \"seen\" of the scan. If the values changed after that, the call gives an error."
+        }
+      }
+    },
+    "delete_scan": {
+      "name": "Delete scan",
+      "description": "Delete a scan with its photos. The photos of an item in the library stay.",
+      "fields": {
+        "scan_id": {
+          "name": "Scan",
+          "description": "The ID of the scan."
+        }
+      }
+    },
+    "read_again": {
+      "name": "Read items again",
+      "description": "Read the stored photos of items again. Nothing changes before you confirm each result.",
+      "fields": {
+        "item_ids": {
+          "name": "Items",
+          "description": "The IDs of the items."
+        },
+        "on_phone": {
+          "name": "On this phone",
+          "description": "Do not send the scan to an AI."
+        },
+        "reader_id": {
+          "name": "Reader ID",
+          "description": "The ID of the reader that the user saw. Another reader now gives an error, and nothing is sent."
+        }
+      }
+    },
+    "set_scan_settings": {
+      "name": "Set scan settings",
+      "description": "Choose who reads the scans.",
+      "fields": {
+        "scan_with": {
+          "name": "Scan with",
+          "description": "\"Automatic\" uses the preferred AI of Home Assistant if there is one, or else the phone."
+        },
+        "ai_entity_id": {
+          "name": "AI",
+          "description": "The AI for \"Scan with\" set to AI. Empty is the preferred AI of Home Assistant."
+        }
+      }
+    },
+    "delete_scan_photos": {
+      "name": "Delete scan photos",
+      "description": "Delete the stored scan photos of all items. The items stay."
+    },
+    "list_scans": {
+      "name": "List scans",
+      "description": "List the scans that are not confirmed, and who reads the next scan."
     }
   }
 }

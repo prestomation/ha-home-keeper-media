@@ -25,10 +25,12 @@ Keeper Library. With it, the real library is there too, and ``with_library/`` ru
 from __future__ import annotations
 
 import asyncio
+import gc
 import logging
 import os
 import re
 import sys
+import threading
 import time
 from collections.abc import AsyncIterator, Awaitable, Callable, Iterator
 from datetime import timedelta
@@ -60,7 +62,7 @@ from ha_harness import (  # noqa: E402
     MockConfigEntry,
     async_fire_time_changed,
 )
-from homeassistant.core import Context  # noqa: E402
+from homeassistant.core import Context, HomeAssistant  # noqa: E402
 from homeassistant.helpers import entity_registry as er  # noqa: E402
 from homeassistant.util import dt as dt_util  # noqa: E402
 
@@ -91,11 +93,13 @@ class LoopSteps:
 
     The time is the CPU time of the thread. With the time of a clock, a test fails by
     chance when other programs keep the machine busy. A step that only waits is a
-    blocking call, which the ``blockbuster`` fixture finds.
+    blocking call, which the ``blockbuster`` fixture finds. The time of the garbage
+    collector does not count: it cleans up after all tests before this one.
     """
 
     def __init__(self) -> None:
         self.on = False
+        self.collected = 0.0
         self._clear()
 
     def _clear(self) -> None:
@@ -129,20 +133,33 @@ class LoopSteps:
         def timed(handle: asyncio.Handle) -> None:
             if not steps.on:
                 return original(handle)
-            start = time.thread_time()
+            start, collected = time.thread_time(), steps.collected
             try:
                 return original(handle)
             finally:
-                spent = time.thread_time() - start
+                spent = time.thread_time() - start - (steps.collected - collected)
                 steps.samples.append(spent)
                 if spent > steps.longest:
                     steps.longest = spent
                     steps.where = steps.describe(handle)
 
+        loop_thread, began = threading.get_ident(), 0.0
+
+        def collector(phase: str, _info: dict[str, int]) -> None:
+            nonlocal began
+            if threading.get_ident() != loop_thread:
+                return
+            if phase == "start":
+                began = time.thread_time()
+            else:
+                steps.collected += time.thread_time() - began
+
+        gc.callbacks.append(collector)
         asyncio.events.Handle._run = timed  # type: ignore[method-assign]
         try:
             yield
         finally:
+            gc.callbacks.remove(collector)
             asyncio.events.Handle._run = original  # type: ignore[method-assign]
 
 
@@ -219,6 +236,16 @@ def hass_config_dir(hass_tmp_config_dir: str) -> str:
     return hass_tmp_config_dir
 
 
+@pytest.fixture
+def hass(hass: HomeAssistant, tmp_path: Path) -> HomeAssistant:
+    """Home Assistant with its own config directory, before each config entry.
+
+    The harness of an older version has 1 directory for all tests.
+    """
+    hass.config.config_dir = str(tmp_path)
+    return hass
+
+
 @pytest.fixture(autouse=True)
 def auto_enable_custom_integrations(enable_custom_integrations: Any) -> Any:
     """Load the custom integrations in each test."""
@@ -226,10 +253,8 @@ def auto_enable_custom_integrations(enable_custom_integrations: Any) -> Any:
 
 
 @pytest.fixture
-async def hk_entry(hass, tmp_path) -> MockConfigEntry:
+async def hk_entry(hass) -> MockConfigEntry:
     """A loaded config entry of the fake Home Keeper."""
-    # The harness of an older Home Assistant has 1 directory for all tests.
-    hass.config.config_dir = str(tmp_path)
     entry = MockConfigEntry(domain="home_keeper", title="Home Keeper")
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)

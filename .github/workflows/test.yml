@@ -78,7 +78,9 @@ jobs:
         with:
           python-version: "3.14"
       - name: Install the test harness and Home Assistant
-        run: pip install -r requirements-test.txt -r requirements-ha-test.txt
+        run: |
+          pip install -r requirements-test.txt -r requirements-ha-test.txt
+          bash ci/install-ai-deps.sh
       - name: Report the Home Assistant version
         # requirements-ha-test.txt pins it. After a release it is behind until the
         # Dependabot PR merges, so ci/check-ha-version.py would fail here.
@@ -117,6 +119,7 @@ jobs:
           root = pathlib.Path(homeassistant.__file__).parent
           print(json.loads((root / "components/frontend/manifest.json").read_text())["requirements"][0])')"
           pip install "$FRONTEND"
+          bash ci/install-ai-deps.sh
       - name: Check the Home Assistant version
         run: python ci/check-ha-version.py --expect "$OLDEST_HA"
       - name: Component tests

@@ -22,8 +22,16 @@ from homeassistant.util.file import WriteError
 from PIL import Image
 
 from custom_components.home_keeper_media import posters
-from custom_components.home_keeper_media.api_surface import HTTP_CALLS
-from custom_components.home_keeper_media.const import CONF_TMDB_TOKEN, DOMAIN
+from custom_components.home_keeper_media.api_surface import (
+    HTTP_CALLS,
+    POSTER_PATH,
+    SCAN_PHOTO_PATH,
+)
+from custom_components.home_keeper_media.const import (
+    CONF_TMDB_TOKEN,
+    DOMAIN,
+    PHOTO_FOLDER,
+)
 from custom_components.home_keeper_media.core import content
 from custom_components.home_keeper_media.core.fields import MediaError
 from custom_components.home_keeper_media.core.models import empty_state
@@ -194,8 +202,7 @@ async def test_who_can_use_the_address(
     nobody = await hass_client_no_auth()
     reply = await admin.post(URL + home["item"], data=picture())
     shown = (await reply.json())["item"]["poster"]
-    for call in HTTP_CALLS:
-        assert call.path == URL + "{name}"
+    for call in (c for c in HTTP_CALLS if c.path == POSTER_PATH):
         path = shown if call.method == "GET" else URL + home["item"]
         refused = await user.request(call.method, path, data=picture())
         assert (refused.status == 401) is call.admin_only, call
@@ -387,6 +394,44 @@ async def test_a_delete_that_fails_stops_nothing(hass, files, names) -> None:
 
 
 # ── Removal ──────────────────────────────────────────────────────────────────
+
+
+async def test_a_scan_with_a_title_search_keeps_both_pictures(
+    hass, keyed, tmdb, call, hass_client, folder, names
+) -> None:
+    """The photos of a scan and the posters are in 2 folders with 2 clean-ups."""
+    client, scan_id = await hass_client(), "a" * 32
+    photo = SCAN_PHOTO_PATH.format(file=f"{scan_id}.jpg")
+    photos = folder.parent / PHOTO_FOLDER
+
+    async def files() -> list[str]:
+        return await names(photos)
+
+    reply = await client.post(f"{photo}?side=cover", data=picture())
+    assert reply.status == 200
+    await call("add_scan", scan_id=scan_id, file=f"{scan_id}.jpg", titles=["HARBOUR"])
+    item = (await call("confirm_scan", scan_id=scan_id))["item"]
+    item = (await call("refresh_item", item_id=item["id"], ref=HARBOR))["item"]
+    assert (item["title"], item["year"]) == ("Harbour", 1998)
+    assert [p["file"] for p in item["photos"]] == await files()
+    (poster,) = await names()
+
+    await keyed.runtime_data.posters.async_clean()
+    await keyed.runtime_data.scans._async_clean()
+    assert (await names(), await files()) == ([poster], [f"{scan_id}.jpg"])
+
+    exported = json.dumps((await call("export_data"))["data"])
+    for hidden in (poster, scan_id, "certainty", "description"):
+        assert hidden not in exported
+    await call("remove_poster", item_id=item["id"])
+    await hass.async_block_till_done()
+    assert (await names(), await files()) == ([], [f"{scan_id}.jpg"])
+
+    await call("refresh_item", item_id=item["id"], ref=HARBOR)
+    await hass.config_entries.async_remove(keyed.entry_id)
+    await hass.async_block_till_done()
+    for path in (folder, photos):
+        assert not await hass.async_add_executor_job(path.exists)
 
 
 async def test_the_removal_deletes_all_posters(

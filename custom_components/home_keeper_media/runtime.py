@@ -13,6 +13,7 @@ from .home_keeper import HomeKeeperLink
 from .library import LibraryLink
 from .lookups import Lookups
 from .posters import PosterFiles
+from .scans import Scans
 from .store import MediaStore
 
 
@@ -25,6 +26,7 @@ class MediaData:
     library: LibraryLink
     posters: PosterFiles
     lookups: Lookups
+    scans: Scans
 
 
 type MediaConfigEntry = ConfigEntry[MediaData]

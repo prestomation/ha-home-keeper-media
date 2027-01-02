@@ -276,6 +276,30 @@
     },
     "poster_too_large": {
       "message": "图片太大。最大为 {mb} MB。"
+    },
+    "scan_gone": {
+      "message": "该扫描已不存在。"
+    },
+    "scan_exists": {
+      "message": "此条目已有一个扫描。"
+    },
+    "scan_busy": {
+      "message": "扫描已在进行中。"
+    },
+    "scan_nothing_to_send": {
+      "message": "AI 无法读取此扫描。请查看扫描设置和照片。"
+    },
+    "scan_already_added": {
+      "message": "该扫描已在资料库中。"
+    },
+    "scan_changed": {
+      "message": "各个值在此期间已更改。请重新查看。"
+    },
+    "scan_reader_changed": {
+      "message": "扫描的读取器已更改，因此没有发送任何内容。请查看它的名称后重试。"
+    },
+    "ai_entity_not_found": {
+      "message": "{entity_id} 不是 Home Assistant 的 AI 实体。"
     }
   },
   "services": {
@@ -920,6 +944,10 @@
         "wishlist_todo": {
           "name": "心愿清单",
           "description": "用于待购条目的待办事项列表。只有管理员用户才能设置。"
+        },
+        "scan_auto": {
+          "name": "自动拍照",
+          "description": "当扫描器能读出标题时，会自动拍照。"
         }
       }
     },
@@ -1078,6 +1106,208 @@
     "list_people": {
       "name": "列出人员",
       "description": "返回人员及其媒体设置。"
+    },
+    "add_scan": {
+      "name": "添加扫描",
+      "description": "添加封面或侧脊的扫描。由 AI 或手机读取，在您确认之前不会向资料库添加任何内容。",
+      "fields": {
+        "scan_id": {
+          "name": "扫描",
+          "description": "由 32 位十六进制数字组成的新 ID。再次使用相同的 ID 即表示同一个扫描。"
+        },
+        "shelf_id": {
+          "name": "书架层",
+          "description": "用于新藏本的书架层 ID。"
+        },
+        "file": {
+          "name": "照片",
+          "description": "已上传照片的文件名。"
+        },
+        "side": {
+          "name": "面",
+          "description": "照片中条目的面。"
+        },
+        "text": {
+          "name": "文本",
+          "description": "手机在这一面读到的文本。"
+        },
+        "titles": {
+          "name": "候选标题",
+          "description": "手机找到的可能标题，最佳的排在最前。"
+        },
+        "title": {
+          "name": "标题",
+          "description": "用户输入的标题。"
+        },
+        "automatic": {
+          "name": "自动",
+          "description": "照片由扫描器自动拍摄，因此扫描会等待几秒后再发送给 AI。"
+        },
+        "on_phone": {
+          "name": "在此手机上",
+          "description": "不将扫描发送给 AI。"
+        },
+        "reader_id": {
+          "name": "读取器 ID",
+          "description": "用户看到的读取器的 ID。如果现在换成了其他读取器，则会报错，且不发送任何内容。"
+        }
+      }
+    },
+    "add_scan_photo": {
+      "name": "添加扫描照片",
+      "description": "向扫描添加另一面的照片。之后 AI 会读取该扫描的所有照片。",
+      "fields": {
+        "scan_id": {
+          "name": "扫描",
+          "description": "扫描的 ID。"
+        },
+        "file": {
+          "name": "照片",
+          "description": "已上传照片的文件名。"
+        },
+        "side": {
+          "name": "面",
+          "description": "照片中条目的面。"
+        },
+        "text": {
+          "name": "文本",
+          "description": "手机在这一面读到的文本。"
+        },
+        "on_phone": {
+          "name": "在此手机上",
+          "description": "不将扫描发送给 AI。"
+        },
+        "reader_id": {
+          "name": "读取器 ID",
+          "description": "用户看到的读取器的 ID。如果现在换成了其他读取器，则会报错，且不发送任何内容。"
+        }
+      }
+    },
+    "update_scan": {
+      "name": "更新扫描",
+      "description": "为扫描提供输入的标题或手机的结果，或选择它显示的内容。",
+      "fields": {
+        "scan_id": {
+          "name": "扫描",
+          "description": "扫描的 ID。"
+        },
+        "title": {
+          "name": "标题",
+          "description": "用户输入的标题。"
+        },
+        "texts": {
+          "name": "文本",
+          "description": "手机读到的每一面的文本。"
+        },
+        "titles": {
+          "name": "候选标题",
+          "description": "手机找到的可能标题，最佳的排在最前。"
+        },
+        "show_newest": {
+          "name": "显示最新结果",
+          "description": "显示扫描的最新结果。"
+        },
+        "wait_for_back": {
+          "name": "等待背面",
+          "description": "保留扫描直到背面照片到达，最多 1 分钟。"
+        }
+      }
+    },
+    "read_scan": {
+      "name": "用 AI 读取扫描",
+      "description": "再次将扫描发送给 AI。",
+      "fields": {
+        "scan_id": {
+          "name": "扫描",
+          "description": "扫描的 ID。"
+        },
+        "reader_id": {
+          "name": "读取器 ID",
+          "description": "用户看到的读取器的 ID。如果现在换成了其他读取器，则会报错，且不发送任何内容。"
+        }
+      }
+    },
+    "stop_scan": {
+      "name": "停止扫描",
+      "description": "停止针对某个扫描的 AI 请求。照片会保留。",
+      "fields": {
+        "scan_id": {
+          "name": "扫描",
+          "description": "扫描的 ID。"
+        }
+      }
+    },
+    "confirm_scan": {
+      "name": "确认扫描",
+      "description": "将扫描的条目添加到资料库。对于重新读取的条目，使用所选字段。",
+      "fields": {
+        "scan_id": {
+          "name": "扫描",
+          "description": "扫描的 ID。"
+        },
+        "choice": {
+          "name": "选择",
+          "description": "扫描候选项中另一个标题的 ID。"
+        },
+        "fields": {
+          "name": "字段",
+          "description": "对于重新读取的条目：要更改的字段。如果没有字段，条目保持不变。"
+        },
+        "seen": {
+          "name": "已查看的值",
+          "description": "扫描的 \"seen\" 值。如果这些值在此之后已更改，调用会报错。"
+        }
+      }
+    },
+    "delete_scan": {
+      "name": "删除扫描",
+      "description": "删除扫描及其照片。资料库中条目的照片会保留。",
+      "fields": {
+        "scan_id": {
+          "name": "扫描",
+          "description": "扫描的 ID。"
+        }
+      }
+    },
+    "read_again": {
+      "name": "重新读取条目",
+      "description": "重新读取条目已存储的照片。在您确认每个结果之前，不会有任何更改。",
+      "fields": {
+        "item_ids": {
+          "name": "条目",
+          "description": "条目的 ID。"
+        },
+        "on_phone": {
+          "name": "在此手机上",
+          "description": "不将扫描发送给 AI。"
+        },
+        "reader_id": {
+          "name": "读取器 ID",
+          "description": "用户看到的读取器的 ID。如果现在换成了其他读取器，则会报错，且不发送任何内容。"
+        }
+      }
+    },
+    "set_scan_settings": {
+      "name": "设置扫描选项",
+      "description": "选择由谁读取扫描。",
+      "fields": {
+        "scan_with": {
+          "name": "扫描方式",
+          "description": "“自动”在有 Home Assistant 首选 AI 时使用它，否则使用手机。"
+        },
+        "ai_entity_id": {
+          "name": "AI 实体",
+          "description": "当“扫描方式”设为 AI 时使用的 AI。留空表示 Home Assistant 的首选 AI。"
+        }
+      }
+    },
+    "delete_scan_photos": {
+      "name": "删除扫描照片",
+      "description": "删除所有条目已存储的扫描照片。条目会保留。"
+    },
+    "list_scans": {
+      "name": "列出扫描",
+      "description": "列出未确认的扫描，以及由谁读取下一个扫描。"
     }
   }
 }

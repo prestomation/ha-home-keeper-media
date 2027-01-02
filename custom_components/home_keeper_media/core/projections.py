@@ -48,9 +48,12 @@ ADMIN_COPY_FIELDS = ("price", "value", "acquired_from")
 ADMIN_LOAN_FIELDS = ("party",)
 ADMIN_PERSON_FIELDS = ("wishlist_todo",)
 #: The settings that another user reads only if the person shares their status.
-SHARED_PERSON_FIELDS = ("yearly_goal",)
-#: ``photos`` has file names, which no reply can use yet.
-_NOT_IN_A_REPLY = ("kinds", "photos")
+SHARED_PERSON_FIELDS = ("yearly_goal", "scan_auto")
+_NOT_IN_A_REPLY = ("kinds",)
+#: The text on a photo is only for a later reading.
+_NOT_IN_A_PHOTO = ("text",)
+#: The name of the AI entity of the home.
+ADMIN_READ_FIELDS = ("name",)
 #: The address of a poster, with the name of its file after it.
 POSTERS_URL = "/api/home_keeper_media/posters/"
 
@@ -180,6 +183,9 @@ class View:
         out["ref"] = {"source": ref.source, "id": ref.id} if ref else None
         out["poster"] = POSTERS_URL + poster[0] if poster else None
         out["poster_source"] = poster[1] if poster else None
+        out["photos"] = [_without(photo, _NOT_IN_A_PHOTO) for photo in out["photos"]]
+        if out["read"] and not self._is_admin:
+            out["read"] = _without(out["read"], ADMIN_READ_FIELDS)
         if out["wishlist"]:
             row = self._state["local"].get("todo", {}).get(item["id"]) or {}
             out["wishlist"]["bought"] = bool(row.get("bought"))

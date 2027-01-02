@@ -122,4 +122,8 @@ def test_every_http_method_is_declared() -> None:
                     if isinstance(part, ast.AsyncFunctionDef)
                     and not part.name.startswith("_")
                 }
-    assert found == {("PosterView", call.method) for call in api_surface.HTTP_CALLS}
+    views = {
+        api_surface.POSTER_PATH: "PosterView",
+        api_surface.SCAN_PHOTO_PATH: "PhotoView",
+    }
+    assert found == {(views[c.path], c.method) for c in api_surface.HTTP_CALLS}

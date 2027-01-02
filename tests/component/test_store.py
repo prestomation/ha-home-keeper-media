@@ -15,7 +15,7 @@ from conftest import settle
 from ha_harness import MockConfigEntry, async_capture_events
 from homeassistant import config_entries
 from homeassistant.config_entries import ConfigEntryState
-from homeassistant.core import Context, callback
+from homeassistant.core import Context, CoreState, callback
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.storage import Store
@@ -268,6 +268,18 @@ async def test_a_first_save_that_fails_gets_a_new_try(hass, hass_storage) -> Non
         assert not await hass.config_entries.async_setup(entry.entry_id)
     assert entry.state is ConfigEntryState.SETUP_RETRY
     assert entry.data == {}
+
+
+async def test_a_change_while_home_assistant_stops_is_not_called_saved(
+    hass, media, call, monkeypatch
+) -> None:
+    """Home Assistant writes the file later, so a scan must not go to an AI now."""
+    before = media.store.state
+    monkeypatch.setattr(hass, "state", CoreState.stopping)
+    with pytest.raises(HomeAssistantError) as error:
+        await call("add_item", title="Dusk")
+    assert error.value.translation_key == "save_failed"
+    assert media.store.state is before
 
 
 @pytest.mark.allowed_log(

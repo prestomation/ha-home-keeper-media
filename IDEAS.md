@@ -10,8 +10,9 @@ docs in `docs/design/` describe what is built.
 
 ## Planned for the first version
 
-- **Camera scanner.** A photo of a cover gives the title. It comes from a separate change. Its
-  class `CheckedStore` then replaces `_File` in `store.py`.
+- **Scan screens.** The camera, the queue and the settings of the scanner in the tab. They come from
+  Home Keeper Scanner too.
+- **Releases of the scanner.** A weekly job that opens a PR for each new release.
 
 ## Later kinds
 

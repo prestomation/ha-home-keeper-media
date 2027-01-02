@@ -12,7 +12,7 @@ implements:
   - custom_components/home_keeper_media/posters.py
   - custom_components/home_keeper_media/poster_view.py
 related: [core, store-and-services, architecture]
-source_hash: a55bce372106
+source_hash: 60389f64341f
 ---
 
 # Movie lookup

@@ -6,7 +6,7 @@ import copy
 import json
 
 import pytest
-from core_support import context, small
+from core_support import NOW, context, small
 from hypothesis import given
 from hypothesis import strategies as st
 
@@ -200,9 +200,39 @@ def test_an_older_format_gets_the_new_number(monkeypatch):
     assert document.load({"format": 1})["format"] == 2
 
 
+@pytest.mark.parametrize("gone", [("poster", "read"), ("poster",), ("read",)])
+def test_a_document_of_a_beta(gone):
+    """0.1.0b2 had no poster and no reading, and 0.1.0b4 had no poster."""
+    state = small(context())
+    want = copy.deepcopy(state)
+    for item in state["items"].values():
+        for name in gone:
+            del item[name]
+    assert document.load(state) == want
+
+
 def test_a_document_keeps_its_photos():
     state = small(context())
-    photo = {"id": "p", "file": "p.jpg", "added_at": "2026-01-01T00:00:00+00:00"}
-    state["items"]["n5"]["photos"] = [photo]
-    loaded = document.load(state)
-    assert loaded["items"]["n5"]["photos"] == [photo]
+    item = state["items"]["n5"]
+    photo = models.blank_photo() | {"id": "p", "file": "p.jpg", "side": "back"}
+    item["photos"] = [photo]
+    item["read"] = models.blank_read(NOW) | {"by": "ai", "name": "Fake"}
+    loaded = document.load(state)["items"]["n5"]
+    assert (loaded["photos"], loaded["read"]) == ([photo], item["read"])
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("read", "phone"),
+        ("read", {"by": "ai"}),
+        ("read", models.blank_read(NOW) | {"by_hand": "title"}),
+        ("photos", [{"id": "p", "file": "p.jpg"}]),
+        ("photos", [models.blank_photo() | {"text": None}]),
+    ],
+)
+def test_damage_in_a_photo_or_a_reading(field, value):
+    state = small(context())
+    state["items"]["n5"][field] = value
+    with pytest.raises(MediaError, match="document_damaged"):
+        document.load(state)

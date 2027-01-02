@@ -106,8 +106,21 @@ def test_same_data_again(ha: HomeAssistantClient, baseline: Baseline) -> None:
         _media(ha, "update_copy", copy_id=copy["id"], format=copy["format"])
         _media(ha, "move_copy", copy_id=copy["id"], shelf_id=copy["shelf_id"])
         _media(ha, "import_data", document=_media(ha, "export_data"))
+        _media(ha, "set_scan_settings", scan_with="automatic")
+        _media(ha, "delete_scan_photos")
 
     _run(ha, baseline, "same_data_again", again)
+
+
+def test_scan_and_confirm(ha: HomeAssistantClient, baseline: Baseline) -> None:
+    """A scan writes only the file of the library, and its item is 1 item."""
+
+    def scan() -> None:
+        _media(ha, "add_scan", scan_id="5" * 32, title="Dusk")
+        _media(ha, "list_scans")
+        _media(ha, "confirm_scan", scan_id="5" * 32)
+
+    _run(ha, baseline, "scan_and_confirm", scan)
 
 
 def test_set_status(ha: HomeAssistantClient, baseline: Baseline) -> None:
