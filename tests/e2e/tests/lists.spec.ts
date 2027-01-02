@@ -58,6 +58,35 @@ test.describe('lists', { tag: '@responsive' }, () => {
     await deleteItems('The Wished Lamp');
   });
 
+  test('asks which item it is if 2 have the same title', async ({ page }) => {
+    const title = 'The Same Lamp';
+    await deleteItems(title);
+    const [, second] = [await media('add_item', { title, year: 1990 }), await media('add_item', { title, year: 2020 })];
+    const tab = await openTab(page, '/wishlist');
+    await tab.locator('[data-k="wish-add"]').click();
+    const dialog = tab.locator('#dlg .hkm-dialog');
+    await dialog.locator('[name="title"]').fill(title);
+    const which = dialog.locator('[name="item_id"]');
+    await expect(which).toHaveValue('');
+    await dialog.locator('[data-k="d-submit"]').click();
+    await expect(dialog).toBeVisible();
+    await which.selectOption(second.item.id);
+    await dialog.locator('[data-k="d-submit"]').click();
+    await expect(dialog).toHaveCount(0);
+    const same = (await adminState()).items.filter((row: { title: string }) => row.title === title);
+    expect(same.map((row: { year: number; wishlist: unknown }) => [row.year, Boolean(row.wishlist)]).sort()).toEqual([[1990, false], [2020, true]]);
+
+    // "Got it" takes an item off the wishlist, also if it had a copy before.
+    await media('add_copy', { item_id: second.item.id, format: 'dvd' });
+    await media('add_to_wishlist', { item_id: second.item.id, person_id: 'alex' });
+    const row = tab.locator('[data-wish]').filter({ hasText: title });
+    await row.locator('[data-k^="got-"]').click();
+    await dialog.locator('[data-k="d-submit"]').click();
+    await expect(row).toHaveCount(0);
+    expect((await itemByTitle(title)).title).toBe(title);
+    await deleteItems(title);
+  });
+
   test('exports the data, and the import of that file changes nothing', async ({ page }) => {
     const tab = await openTab(page, '/settings');
     const [download] = await Promise.all([page.waitForEvent('download'), tab.locator('[data-k="export"]').click()]);

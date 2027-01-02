@@ -325,7 +325,7 @@ function body(ctx: ViewCtx, state: DialogState, areas: Option[]): Body | null {
       return {
         title: t('action.add_to_wishlist'),
         submit: add,
-        html: `${item ? `<p><b>${escapeHTML(item.title)}</b></p>` : titleFields(ctx, f, state)}${person()}${f.check('buy', t('wishlist.buy'), false, t('wishlist.buy_hint'))}`,
+        html: `${item ? `<p><b>${escapeHTML(item.title)}</b></p>` : titleFields(ctx, f, state)}<div class="hkm-fields">${person()}</div>${f.check('buy', t('wishlist.buy'), false, t('wishlist.buy_hint'))}`,
       };
     }
     case 'room': {

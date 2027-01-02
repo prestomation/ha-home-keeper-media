@@ -152,6 +152,7 @@ a.hkm-row-title:hover { text-decoration: underline; }
 .hkm-summary h1 { font-size: 12px; font-weight: 500; }
 .hkm-row-acts { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
 .hkm-plain { border: none; margin: 0; padding: 0; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.hkm-root > [inert] { display: contents; }
 .hkm-plain[hidden], [data-k="d-same"]:empty { display: none; }
 .hkm-problems { margin: 8px 0 0; padding-left: 20px; font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
 

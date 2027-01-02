@@ -17,6 +17,8 @@ is on the wishlist 1 time.
 
 You can also select **Add to wishlist** on the page of an item.
 
+![The choice between an item with the same title and a new one](../../images/which-item-desktop.png)
+
 **Remove** takes the entry off the wishlist after you confirm. The item stays.
 
 ## Items to buy
@@ -58,3 +60,5 @@ first copy of the item.
 On a phone, **Got it** and **Remove** are below the title.
 
 ![Wishlist on a phone](../../images/wishlist-mobile.png)
+
+![The choice of the item on a phone](../../images/which-item-mobile.png)

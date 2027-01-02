@@ -44,6 +44,10 @@ for (const phone of [false, true]) {
     await openTab(page, '/wishlist');
     await expect(tab.locator('[data-wish]').first()).toBeVisible();
     await docShot(page, phone ? 'wishlist-mobile' : 'wishlist-desktop');
+    await tab.locator('[data-k="wish-add"]').click();
+    await tab.locator('#dlg [name="title"]').fill(MOVIE);
+    await expect(tab.locator('#dlg [name="item_id"]')).toBeVisible();
+    await docShot(page, phone ? 'which-item-mobile' : 'which-item-desktop');
     await openTab(page, '/settings');
     await docShot(page, phone ? 'settings-mobile' : 'settings-desktop');
 

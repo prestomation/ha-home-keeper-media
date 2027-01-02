@@ -106,6 +106,14 @@
     "lookup-mobile.png": {
       "kind": "guide",
       "capture": "screenshots"
+    },
+    "which-item-desktop.png": {
+      "kind": "guide",
+      "capture": "screenshots"
+    },
+    "which-item-mobile.png": {
+      "kind": "guide",
+      "capture": "screenshots"
     }
   }
 }

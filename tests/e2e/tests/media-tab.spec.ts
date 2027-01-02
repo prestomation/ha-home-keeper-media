@@ -82,6 +82,40 @@ test.describe('items', { tag: '@responsive' }, () => {
     await expect(tab.locator('.hkm-star.on')).toHaveCount(0);
   });
 
+  test('keeps the keyboard in the dialog, and the price after a text that is no number', async ({ page }) => {
+    const { id, copies } = await itemByTitle('Winter Bread');
+    const tab = await openTab(page, `/items/${id}`);
+    const opener = tab.locator(`[data-k="ec-${copies[0].id}"]`);
+    await opener.focus();
+    await page.keyboard.press('Enter');
+    const dialog = tab.locator('#dlg .hkm-dialog');
+    await expect(dialog).toBeVisible();
+    const inside = (): Promise<boolean> => tab.evaluate((el) => Boolean(el.shadowRoot!.activeElement?.closest('#dlg .hkm-dialog')));
+    for (const key of ['Tab', 'Shift+Tab']) {
+      for (let i = 0; i < 20; i += 1) {
+        await page.keyboard.press(key);
+        expect(await inside(), `${key} ${i}`).toBe(true);
+      }
+    }
+    await dialog.locator('[name="price"]').fill('1,234.50');
+    await dialog.locator('[data-k="d-submit"]').click();
+    await expect(dialog.locator('[data-field="price"] [role="alert"]')).toBeVisible();
+    await expect(dialog.locator('[name="price"]')).toBeFocused();
+    expect((await itemByTitle('Winter Bread')).copies[0].price).toBe(copies[0].price);
+
+    // The question before the text goes away holds the keyboard too.
+    await page.keyboard.press('Escape');
+    const ask = tab.getByRole('alertdialog');
+    await expect(ask).toBeVisible();
+    for (let i = 0; i < 5; i += 1) {
+      await page.keyboard.press('Tab');
+      expect(await tab.evaluate((el) => Boolean(el.shadowRoot!.activeElement?.closest('[role="alertdialog"]')))).toBe(true);
+    }
+    await ask.locator('[data-k="confirm-ok"]').click();
+    await expect(dialog).toHaveCount(0);
+    await expect(opener).toBeFocused();
+  });
+
   test('shows the open page in the navigation', async ({ page }) => {
     const tab = await openTab(page, '/settings');
     await expect(tab.locator('[data-k="nav-settings"]')).toBeInViewport({ ratio: 0.9 });
