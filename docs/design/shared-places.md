@@ -6,7 +6,7 @@ implements:
   - custom_components/home_keeper_media/library.py
   - custom_components/home_keeper_media/shelf_items.py
 related: [architecture, core]
-source_hash: 27f3954dab38
+source_hash: a72832450238
 ---
 
 # Shared places
@@ -47,8 +47,9 @@ from, or nothing. `places.next_step` gives the next step:
 - **Mirror.** `places.mirror` renews the copy after an event of the library. A shelf that an admin
   deleted in the library is gone here too, and its copies have no shelf then.
 - **A library that lost its data.** Home Assistant starts the library with no data if its file is
-  damaged. `places.is_lost` sees an empty library beside a copy with places. If no event of the
-  library told of a removed place, the step is a merge, which gives the places back with their ids.
+  damaged. `places.is_lost` sees an empty library beside a copy with places. The library also gives
+  the new places before it fires the event of a deletion. So the next read is 10 seconds later. If
+  the library is still empty and no event told of a removed place, a merge gives the places back.
 - **Release.** `places.release` makes the copy the own places.
 - **Import of a file.** While the library owns the places, `transfer.plan_import` changes none of
   them. When the file has a place that is not here, the import adds it and clears `shelf_owner`. The

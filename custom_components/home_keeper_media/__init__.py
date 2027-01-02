@@ -98,7 +98,7 @@ async def async_remove_entry(hass: HomeAssistant, entry: MediaConfigEntry) -> No
     store = MediaStore(hass)
     try:
         await store.async_load(required=CONF_DOCUMENT in entry.data)
-    except (MediaError, HomeAssistantError) as err:
+    except MediaError as err:
         if path := await store.async_keep():
             _LOGGER.warning("The stored data cannot be read. It is now in %s", path)
         else:

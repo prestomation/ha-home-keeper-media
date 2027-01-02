@@ -71,6 +71,37 @@ async def test_a_file_that_is_not_json_is_no_new_start(
 
 
 @pytest.mark.allowed_log(
+    "cannot be read|Error setting up", reason="a damaged file is the case"
+)
+@pytest.mark.parametrize("known", [False, True])
+@pytest.mark.parametrize(
+    "text",
+    [
+        "[]",
+        "null",
+        "5",
+        '{"foo": 1}',
+        '{"version": 1, "minor_version": 1}',
+        '{"version": "x", "data": {}}',
+        '{"version": 99, "data": {}}',
+        '{"version": 1, "data": []}',
+    ],
+)
+async def test_a_file_that_is_no_storage_file(
+    hass, storage, hk_entry, text, known
+) -> None:
+    await hass.async_add_executor_job((storage / DOMAIN).write_text, text)
+    data = {"has_document": True} if known else {}
+    entry = MockConfigEntry(domain=DOMAIN, data=data)
+    entry.add_to_hass(hass)
+    assert not await hass.config_entries.async_setup(entry.entry_id)
+    assert entry.error_reason_translation_key == "document_damaged"
+    await hass.config_entries.async_remove(entry.entry_id)
+    (kept,) = await files(hass, storage)
+    assert await hass.async_add_executor_job((storage / kept).read_text) == text
+
+
+@pytest.mark.allowed_log(
     "cannot be read|Error setting up", reason="a file of a newer version"
 )
 async def test_a_removal_keeps_a_file_that_cannot_be_read(

@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import asyncio
 from functools import partial
+from time import monotonic
 from typing import Any
 
 import voluptuous as vol
@@ -61,6 +62,8 @@ REMOVED_EVENTS = {
 SERVICES = ("list_locations", "import_data")
 # The library has this many seconds for an answer.
 CALL_TIMEOUT = 60.0
+# The library can save a deletion for some seconds before it fires the event.
+LOST_DELAY = 10.0
 # A place that the user adds during a merge needs 1 more round.
 MERGE_ROUNDS = 3
 
@@ -125,6 +128,8 @@ class LibraryLink:
         self._store = store
         #: The library told that a place is gone, and no read came after that.
         self._removed = False
+        #: When a pass first saw that the library lost its places.
+        self._lost_since: float | None = None
         #: The number of books on each shelf. It is never in the document.
         self.books: dict[str, int] = {}
         self._items = ShelfItems(hass, entry, store)
@@ -239,8 +244,11 @@ class LibraryLink:
         for _ in range(MERGE_ROUNDS):
             locations = await self._async_call("list_locations", {})
             library = _places(locations)
+            # An event can come during the read.
+            was_emptied = was_emptied or self._removed
+            if not was_emptied and self._async_is_new_loss(owner, library):
+                return
             missing: dict[str, list[Record]] = {}
-
             await self._store.async_apply(
                 partial(_share, library, owner, missing, was_emptied)
             )
@@ -252,6 +260,20 @@ class LibraryLink:
             if not reply["ok"]:
                 raise LookupError(f"the import has problems: {reply['problems']}")
         raise LookupError("the library still lacks places after the import")
+
+    @callback
+    def _async_is_new_loss(self, owner: str, library: places.Places) -> bool:
+        """Whether the library lost its places just now. A later pass reads again."""
+        state = self._store.state
+        if state["shelf_owner"] != owner or not places.is_lost(state, library):
+            self._lost_since = None
+            return False
+        if self._lost_since is None:
+            self._lost_since = monotonic()
+        if (wait := self._lost_since + LOST_DELAY - monotonic()) <= 0:
+            return False
+        self._runner.async_request(wait)
+        return True
 
     @callback
     def _async_set_books(self, books: dict[str, int]) -> None:

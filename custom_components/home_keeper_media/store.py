@@ -31,6 +31,9 @@ from .core.models import State, empty_state
 from .core.transitions import Change, Context, Event
 from .core.wishlist import Titles
 
+#: What Home Assistant raises for a file that it cannot use as a storage file.
+_BAD_FILE = (HomeAssistantError, LookupError, NotImplementedError, TypeError)
+
 type Step = Callable[[State, Context], Change]
 
 
@@ -80,7 +83,10 @@ class MediaStore:
         raise it if there is no file. Home Assistant moves a file away that is not JSON,
         and an empty document would then replace the data of the user.
         """
-        raw = await self._file.async_load()
+        try:
+            raw = await self._file.async_load()
+        except _BAD_FILE as err:
+            raise MediaError("document_damaged", section="document") from err
         if raw is None and required:
             raise MediaError("document_missing", file=f"{STORAGE_DIR}/{STORAGE_KEY}")
         self.state = await self._hass.async_add_executor_job(document.load, raw)
@@ -125,14 +131,21 @@ class MediaStore:
     async def _async_alone[T](self, job: Callable[[], Coroutine[Any, Any, T]]) -> T:
         """Run *job* after the other changes, and to its end."""
 
-        async def run() -> T:
-            async with self._lock:
-                if self._closed:
-                    raise MediaError("not_loaded")
-                return await job()
+        async def run() -> T | MediaError | HomeAssistantError:
+            try:
+                async with self._lock:
+                    if self._closed:
+                        raise MediaError("not_loaded")
+                    return await job()
+            except (MediaError, HomeAssistantError) as err:
+                # An error that the task raises is in the log if the caller is gone.
+                return err
 
         task = self._hass.async_create_task(run(), f"{DOMAIN} change")
-        return await asyncio.shield(task)
+        result = await asyncio.shield(task)
+        if isinstance(result, MediaError | HomeAssistantError):
+            raise result
+        return result
 
     async def async_import(
         self,
@@ -159,7 +172,7 @@ class MediaStore:
                     "problems": len(plan.problems),
                 }
                 event = Event("data_imported", counts)
-                change = Change(plan.state, {}, (event,), tuple(plan.dropped))
+                change = Change(plan.state, {}, (event,))
                 await self._async_commit(change, context)
             return plan
 

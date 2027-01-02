@@ -39,6 +39,7 @@ from custom_components.home_keeper_media.const import (
     LIBRARY_DOMAIN,
     SIGNAL_BOOKS,
 )
+from custom_components.home_keeper_media.library import LOST_DELAY
 from custom_components.home_keeper_media.runner import RETRY_DELAY
 
 WARNING = "Cannot use the rooms and shelves"
@@ -321,16 +322,46 @@ async def test_a_reload_of_the_library_keeps_the_copy(hass, shared, media, call)
 
 
 async def test_a_library_that_lost_its_data_gets_the_places_back(
-    hass, shared, home, media
+    hass, shared, home, media, monkeypatch
 ) -> None:
     """Home Assistant starts it with no data after damage to its file."""
-    before = media.store.state
+    before, now = media.store.state, 1000.0
+    monkeypatch.setattr(link_module, "monotonic", lambda: now)
     shared.rooms.clear()
     assert await hass.config_entries.async_reload(shared.entry.entry_id)
+    await settle(hass)
+    # It can also be a deletion, and its event comes later.
+    assert (shared.rooms, media.store.state) == ([], before)
+    now += LOST_DELAY
+    await later(hass, LOST_DELAY + 1)
     await settle(hass)
     assert media.library.status == "shared"
     assert media.store.state is before
     assert shared.rooms[0]["bookcases"][0]["shelves"][0]["id"] == home["shelf"]
+
+
+async def test_a_deletion_that_the_library_still_saves(
+    hass, shared, home, media
+) -> None:
+    """The library gives the new places before it fires the event."""
+    shared.rooms.clear()
+    await media.library._runner.async_run()
+    shared.fire("room_removed")
+    await settle(hass)
+    assert media.store.state["rooms"] == {}
+    assert shared.rooms == []
+
+
+async def test_a_deletion_during_the_read(hass, shared, home, media) -> None:
+    shared.called.clear()
+    shared.wait = asyncio.Event()
+    run = hass.async_create_task(media.library._runner.async_run())
+    await shared.called.wait()
+    shared.rooms.clear()
+    shared.fire("room_removed")
+    shared.wait.set()
+    await run
+    assert media.store.state["rooms"] == {}
 
 
 @pytest.mark.allowed_log(WARNING, reason="a library that fails is the case")

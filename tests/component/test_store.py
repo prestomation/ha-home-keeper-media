@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import gc
 from collections.abc import Iterator
 from copy import deepcopy
 from typing import Any
@@ -182,6 +183,25 @@ async def test_a_cancelled_call_gives_a_full_change(
     assert titles(media.store.state) == {"Dawn"}
     assert hass_storage[DOMAIN]["data"] == media.store.state
     assert len(events) == 1
+
+
+async def test_a_refused_change_with_no_caller_is_not_in_the_log(
+    hass, media, home, call
+) -> None:
+    """The log check of each test sees an error of asyncio too."""
+    errors: list[dict] = []
+    hass.loop.set_exception_handler(lambda _, data: errors.append(data))
+    async with media.store._lock:
+        change = hass.async_create_task(
+            call("update_item", item_id="gone", title="Dawn")
+        )
+        await asyncio.sleep(0.01)
+        change.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await change
+    await hass.async_block_till_done()
+    gc.collect()
+    assert errors == []
 
 
 @pytest.mark.parametrize("remove", [False, True])

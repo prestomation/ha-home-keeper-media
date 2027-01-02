@@ -35,6 +35,7 @@ ALLOWED_LOGS = {
     "test_loan_sync.py::test_a_step_that_fails_gets_a_new_try",
     "test_store.py::test_a_failed_save_changes_nothing",
     "test_store.py::test_a_file_that_is_gone_is_no_new_start",
+    "test_store_file.py::test_a_file_that_is_no_storage_file",
     "test_store_file.py::test_a_file_that_is_not_json_is_no_new_start",
     "test_store.py::test_a_first_save_that_fails_gets_a_new_try",
     "test_store_file.py::test_a_removal_keeps_a_file_that_cannot_be_read",
