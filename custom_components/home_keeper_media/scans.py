@@ -11,7 +11,6 @@ from __future__ import annotations
 import asyncio
 import logging
 import uuid
-from collections import deque
 from collections.abc import Callable, Coroutine, Mapping
 from contextlib import suppress
 from dataclasses import replace
@@ -126,8 +125,6 @@ class Scans:
         )
         #: The photos that the AI has now, by request.
         self._sent: dict[str, set[str]] = {}
-        #: The newest scans that became an item. A title has no photo to know it by.
-        self._confirmed: deque[str] = deque(maxlen=200)
         self._item_files = scan.photo_files(media.state)
         self._used = self._used_files()
         self._reader = self.reader()
@@ -336,7 +333,8 @@ class Scans:
     ) -> None:
         """Add a scan: a photo, or only a title that the user typed.
 
-        The same id again is the same scan. If the first save failed, this saves it.
+        The same id again is the same scan, also after the user confirmed or deleted
+        it. If the first save failed, this saves it.
         """
         if shelf_id is not None:
             transitions.get(self._store.state, "shelves", shelf_id)
@@ -347,11 +345,11 @@ class Scans:
             raise MediaError("field_required", field="title")
 
         def add(queue: q.Queue, now: float) -> q.Queue:
-            if any(row.id == scan_id for row in queue.rows):
+            known = {row.id for row in queue.rows}.union(queue.ended)
+            if scan_id in known:
                 # Also if another reader is used now, because nothing new goes out.
                 return queue
-            if scan_id in self._confirmed or file in self._item_files:
-                # A late second try, after the user confirmed the scan.
+            if file in self._item_files:
                 raise MediaError("scan_already_added")
             row = q.Row(
                 id=scan_id,
@@ -390,6 +388,7 @@ class Scans:
         _check_side(side)
         photo = q.Photo(file=file, side=side)
         await self._async_change(
+            # The tidy deletes the old files, because it knows the items too.
             lambda queue, now: q.add_photo(
                 queue,
                 scan_id,
@@ -398,7 +397,7 @@ class Scans:
                 self._reader_for(on_phone, reader_id),
                 now,
                 user_id or "",
-            ),
+            )[0],
             file,
         )
 
@@ -518,7 +517,6 @@ class Scans:
                 )
 
             item = (await self._store.async_apply(step, context=context)).record
-            self._confirmed.append(scan_id)
             # The item is saved. If this fails, the next change saves the queue.
             with suppress(HomeAssistantError, MediaError):
                 await self._runner.put(

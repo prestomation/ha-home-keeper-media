@@ -939,17 +939,32 @@ async def test_a_late_second_try_adds_no_second_scan(call, scan, rows) -> None:
     await scan()
     assert len(await rows()) == 1
     await call("confirm_scan", scan_id=A)
-    with refused("scan_already_added"):
-        await scan()
+    assert await scan() is None
     assert await rows() == []
+    # The photo of an item is not for another scan.
+    with refused("scan_already_added"):
+        await call("add_scan", scan_id=B, file=f"{A}.jpg", side="cover")
     assert len((await call("list_items"))["items"]) == 2
 
 
-async def test_a_late_second_try_of_a_typed_title(call, rows, home) -> None:
+@pytest.mark.parametrize("end", ["confirm_scan", "delete_scan"])
+async def test_a_late_second_try_of_a_typed_title(
+    hass, media_entry, call, rows, home, end
+) -> None:
+    """Also after a restart."""
     await call("add_scan", scan_id=A, title="Heat")
-    await call("confirm_scan", scan_id=A)
-    with refused("scan_already_added"):
-        await call("add_scan", scan_id=A, title="Heat")
+    await call(end, scan_id=A)
+    items = (await call("list_items"))["items"]
+    await hass.config_entries.async_reload(media_entry.entry_id)
+    assert await call("add_scan", scan_id=A, title="Heat") == {"scan": None}
+    assert await rows() == []
+    assert (await call("list_items"))["items"] == items
+
+
+async def test_a_late_second_try_of_a_deleted_scan(hass, call, scan, rows) -> None:
+    await scan(on_phone=True)
+    await call("delete_scan", scan_id=A)
+    assert await scan() is None
     assert await rows() == []
 
 

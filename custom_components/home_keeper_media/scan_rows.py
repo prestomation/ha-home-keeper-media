@@ -169,8 +169,7 @@ def used_files(
     queue: q.Queue, of_items: Collection[str], sent: Iterable[Collection[str]]
 ) -> set[str]:
     """The photos that must stay: of an item, of a scan, or that an AI reads now."""
-    of_scans = {photo.file for row in queue.rows for photo in row.photos}
-    return of_scans.union(of_items, *sent)
+    return q.used_files(queue).union(of_items, *sent)
 
 
 def lost_items(state: State, queue: q.Queue) -> set[str]:

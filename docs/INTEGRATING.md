@@ -99,7 +99,8 @@ is only for an admin.
 4. Call `list_scans`. The `state` of a row is `waiting`, `reading`, `ready` or `failed`.
 5. Call `confirm_scan`. This adds the item with its copy.
 
-The same `add_scan` again changes nothing. After `confirm_scan`, it fails with `scan_already_added`.
+The same `add_scan` again changes nothing, also after `confirm_scan` or `delete_scan`. The reply then
+has `scan: null`. A photo that an item of the library has already fails with `scan_already_added`.
 
 `list_scans` has the `reader` of the next scan. Give its `id` as `reader_id`, and the scan goes
 only to that reader. `on_phone: true` sends nothing to an AI.

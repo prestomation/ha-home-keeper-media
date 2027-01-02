@@ -350,7 +350,7 @@ class PhotosModel(RuleBasedStateMachine):
         row = self.pick(self.open_rows(), number)
         photo = q.Photo(file=f"{self.new('b')}.jpg", side="back")
         self.disk.add(photo.file)
-        self.queue = q.add_photo(self.queue, row.id, photo, "", AI, self.now, "u")
+        self.queue = q.add_photo(self.queue, row.id, photo, "", AI, self.now, "u")[0]
 
     @rule(fields=READING)
     def answer(self, fields: dict[str, Any]) -> None:
