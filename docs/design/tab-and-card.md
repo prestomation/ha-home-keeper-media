@@ -100,10 +100,9 @@ The filters are `q`, `kind`, `status`, `format`, `shelf`, `owned`, `sort` and `v
 path shows the list.
 
 **Render.** A page is a function that gives HTML. `dom.renderKeepFocus` puts it on the page and
-keeps the focus and the typed text. Chrome sends `change` when a render removes a field. So
-`data-of` names the record of a control (`flow.markOf`): the text and the save go only to that one.
-The dialogs are a separate layer, and the layers behind the top one are `inert`. The inputs for a
-file are outside the page, so a render keeps the open file chooser.
+keeps the focus and the typed text. Chrome sends `change` when a render removes a field, so
+`data-of` names the record for its text and its save (`flow.markOf`). The dialogs are a separate
+layer. The layers behind the top one are `inert`. The file inputs are outside the page.
 
 **Forms.** Only the changed fields go out, also in a move and the notes, so 2 users can edit 1
 record. A number that is not clear, such as `1,234`, stops the form with a text. If an item has the
