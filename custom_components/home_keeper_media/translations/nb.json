@@ -19,6 +19,918 @@
     "home_keeper_not_set_up": {
       "title": "Home Keeper er ikke satt opp",
       "description": "Home Keeper Media krever en lastet Home Keeper-integrasjon. Legg til eller aktiver Home Keeper-integrasjonen."
+    },
+    "todo_list_missing": {
+      "title": "En gjøremålsliste mangler",
+      "description": "Home Keeper Media setter ting som skal kjøpes, på denne gjøremålslisten: {lists}. Home Assistant har den ikke nå. Legg til listen igjen, eller velg en annen med handlingen `home_keeper_media.set_person_settings`."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "items": {
+        "name": "Medier"
+      },
+      "loans_out": {
+        "name": "Utlånt"
+      },
+      "loans_overdue": {
+        "name": "Forsinkede utlån"
+      },
+      "finished_this_year": {
+        "name": "{person}: ferdig i år"
+      },
+      "in_progress": {
+        "name": "{person}: i gang"
+      }
+    },
+    "todo": {
+      "up_next": {
+        "name": "{person}: neste"
+      }
+    }
+  },
+  "selector": {
+    "loan_task": {
+      "options": {
+        "out": "Få {title} tilbake fra {party}",
+        "in": "Lever {title} tilbake til {party}",
+        "prompt": "Når oppgaven fullføres, returneres utlånet."
+      }
+    }
+  },
+  "exceptions": {
+    "not_loaded": {
+      "message": "Home Keeper Media er ikke lastet."
+    },
+    "save_failed": {
+      "message": "Endringen ble ikke lagret. Se i loggen til Home Assistant."
+    },
+    "no_person": {
+      "message": "Ingen person er knyttet til denne brukeren. Oppgi en person, eller knytt en person til brukeren."
+    },
+    "person_not_found": {
+      "message": "Ingen person har ID {id}."
+    },
+    "todo_entity_not_found": {
+      "message": "{entity_id} er ikke en gjøremålsliste fra en annen integrasjon."
+    },
+    "todo_not_allowed": {
+      "message": "Bare {person} eller en administrator kan endre denne gjøremålslisten."
+    },
+    "invalid_field": {
+      "message": "Verdien av {field} er ugyldig."
+    },
+    "field_required": {
+      "message": "{field} er påkrevd."
+    },
+    "field_too_long": {
+      "message": "{field} er for lang. Maksimum er {max}."
+    },
+    "out_of_range": {
+      "message": "{field} må være fra {low} til {high}."
+    },
+    "invalid_date": {
+      "message": "{field} må være en dato i formen YYYY-MM-DD."
+    },
+    "invalid_choice": {
+      "message": "{field} må være en av: {options}."
+    },
+    "invalid_barcode": {
+      "message": "Strekkoden er ikke gyldig. Kontroller hvert siffer."
+    },
+    "unknown_field": {
+      "message": "Det finnes ikke noe felt {field}."
+    },
+    "unknown_kind": {
+      "message": "Typen «{kind}» er ukjent. Bruk en av disse: {kinds}."
+    },
+    "room_not_found": {
+      "message": "Ingen rom har ID {id}."
+    },
+    "bookcase_not_found": {
+      "message": "Ingen bokhylle har ID {id}."
+    },
+    "shelf_not_found": {
+      "message": "Ingen hylle har ID {id}."
+    },
+    "item_not_found": {
+      "message": "Ingen medier har ID {id}."
+    },
+    "copy_not_found": {
+      "message": "Ingen eksemplarer har ID {id}."
+    },
+    "loan_not_found": {
+      "message": "Ingen utlån har ID {id}."
+    },
+    "photo_not_found": {
+      "message": "Ingen bilder har ID {id}."
+    },
+    "status_not_found": {
+      "message": "Personen har ingen status for dette mediet."
+    },
+    "library_slow": {
+      "message": "Home Keeper Library svarte ikke i tide. Endringen kan fortsatt komme. Se på rommene og hyllene før du prøver igjen."
+    },
+    "places_shared": {
+      "message": "Home Keeper Library styrer rommene og hyllene. Prøv igjen etter at det har startet."
+    },
+    "room_not_empty": {
+      "message": "Rommet har {count} bokhyller. Bruk force for å slette dem også."
+    },
+    "bookcase_not_empty": {
+      "message": "Bokhyllen har {count} hyller. Bruk force for å slette dem også."
+    },
+    "shelf_not_empty": {
+      "message": "Hyllen har {count} eksemplarer. Bruk force for å flytte dem til ingen hylle."
+    },
+    "digital_no_shelf": {
+      "message": "Bare et fysisk eksemplar kan stå på en hylle. Endre formatet eller fjern hyllen."
+    },
+    "digital_no_loan": {
+      "message": "Bare et fysisk eksemplar kan lånes ut."
+    },
+    "copy_already_lent": {
+      "message": "Eksemplaret er utlånt. Lever først tilbake utlånet."
+    },
+    "due_before_start": {
+      "message": "Forfallsdatoen er før startdatoen."
+    },
+    "returned_before_start": {
+      "message": "Returdatoen er før startdatoen."
+    },
+    "loan_already_returned": {
+      "message": "Utlånet er allerede levert tilbake."
+    },
+    "not_on_wishlist": {
+      "message": "Mediet er ikke på noen ønskeliste."
+    },
+    "document_damaged": {
+      "message": "De lagrede dataene er skadet i {section}. Filen blir som den er. Gjenopprett den fra en sikkerhetskopi, og last deretter Home Keeper Media på nytt."
+    },
+    "document_missing": {
+      "message": "Filen med de lagrede dataene er borte: {file}. Gjenopprett den fra en sikkerhetskopi, og last deretter Home Keeper Media på nytt. Fjern Home Keeper Media og legg den til igjen for å starte tomt."
+    },
+    "document_unknown_kind": {
+      "message": "De lagrede dataene har et medium av typen «{kind}». Denne versjonen kjenner: {kinds}. Oppdater Home Keeper Media."
+    },
+    "document_newer": {
+      "message": "De lagrede dataene har format {format}. Denne versjonen leser format {known} eller lavere. Oppdater Home Keeper Media."
+    },
+    "import_damaged": {
+      "message": "Dokumentet er skadet i {section}."
+    },
+    "import_newer": {
+      "message": "Dokumentet har format {format}. Denne versjonen leser format {known} eller lavere."
+    },
+    "import_double": {
+      "message": "Dokumentet har posten {id} mer enn 1 gang."
+    },
+    "import_no_record": {
+      "message": "{field} {id} er ikke i dokumentet."
+    },
+    "import_share_kept": {
+      "message": "{id} deler ikke statusen sin. Importen beholder den innstillingen."
+    },
+    "import_other_item": {
+      "message": "Posten {id} hører til et annet medium."
+    }
+  },
+  "services": {
+    "add_room": {
+      "name": "Legg til rom",
+      "description": "Legg til et rom.",
+      "fields": {
+        "name": {
+          "name": "Navn",
+          "description": "Visningsnavnet."
+        },
+        "area_id": {
+          "name": "Område",
+          "description": "Området til rommet i Home Assistant."
+        },
+        "order": {
+          "name": "Rekkefølge",
+          "description": "Sorteringsposisjonen. Lavere kommer først."
+        }
+      }
+    },
+    "update_room": {
+      "name": "Endre rom",
+      "description": "Endre et rom.",
+      "fields": {
+        "room_id": {
+          "name": "Rom",
+          "description": "ID-en til rommet."
+        },
+        "name": {
+          "name": "Navn",
+          "description": "Visningsnavnet."
+        },
+        "area_id": {
+          "name": "Område",
+          "description": "Området til rommet i Home Assistant."
+        },
+        "order": {
+          "name": "Rekkefølge",
+          "description": "Sorteringsposisjonen. Lavere kommer først."
+        }
+      }
+    },
+    "delete_room": {
+      "name": "Slett rom",
+      "description": "Slett et rom. Et rom med bokhyller krever force.",
+      "fields": {
+        "room_id": {
+          "name": "Rom",
+          "description": "ID-en til rommet."
+        },
+        "force": {
+          "name": "Tving",
+          "description": "Slett også innholdet. Eksemplarene flyttes til ingen hylle."
+        }
+      }
+    },
+    "add_bookcase": {
+      "name": "Legg til bokhylle",
+      "description": "Legg til en bokhylle i et rom.",
+      "fields": {
+        "room_id": {
+          "name": "Rom",
+          "description": "ID-en til rommet."
+        },
+        "name": {
+          "name": "Navn",
+          "description": "Visningsnavnet."
+        },
+        "note": {
+          "name": "Notat",
+          "description": "Et kort notat."
+        },
+        "order": {
+          "name": "Rekkefølge",
+          "description": "Sorteringsposisjonen. Lavere kommer først."
+        }
+      }
+    },
+    "update_bookcase": {
+      "name": "Endre bokhylle",
+      "description": "Endre en bokhylle eller flytt den til et annet rom.",
+      "fields": {
+        "bookcase_id": {
+          "name": "Bokhylle",
+          "description": "ID-en til bokhyllen."
+        },
+        "room_id": {
+          "name": "Rom",
+          "description": "ID-en til rommet."
+        },
+        "name": {
+          "name": "Navn",
+          "description": "Visningsnavnet."
+        },
+        "note": {
+          "name": "Notat",
+          "description": "Et kort notat."
+        },
+        "order": {
+          "name": "Rekkefølge",
+          "description": "Sorteringsposisjonen. Lavere kommer først."
+        }
+      }
+    },
+    "delete_bookcase": {
+      "name": "Slett bokhylle",
+      "description": "Slett en bokhylle. En bokhylle med hyller krever force.",
+      "fields": {
+        "bookcase_id": {
+          "name": "Bokhylle",
+          "description": "ID-en til bokhyllen."
+        },
+        "force": {
+          "name": "Tving",
+          "description": "Slett også innholdet. Eksemplarene flyttes til ingen hylle."
+        }
+      }
+    },
+    "add_shelf": {
+      "name": "Legg til hylle",
+      "description": "Legg til en hylle i en bokhylle.",
+      "fields": {
+        "bookcase_id": {
+          "name": "Bokhylle",
+          "description": "ID-en til bokhyllen."
+        },
+        "name": {
+          "name": "Navn",
+          "description": "Visningsnavnet."
+        },
+        "order": {
+          "name": "Rekkefølge",
+          "description": "Sorteringsposisjonen. Lavere kommer først."
+        }
+      }
+    },
+    "update_shelf": {
+      "name": "Endre hylle",
+      "description": "Endre en hylle eller flytt den til en annen bokhylle.",
+      "fields": {
+        "shelf_id": {
+          "name": "Hylle",
+          "description": "ID-en til hyllen."
+        },
+        "bookcase_id": {
+          "name": "Bokhylle",
+          "description": "ID-en til bokhyllen."
+        },
+        "name": {
+          "name": "Navn",
+          "description": "Visningsnavnet."
+        },
+        "order": {
+          "name": "Rekkefølge",
+          "description": "Sorteringsposisjonen. Lavere kommer først."
+        }
+      }
+    },
+    "delete_shelf": {
+      "name": "Slett hylle",
+      "description": "Slett en hylle. En hylle med eksemplarer krever force.",
+      "fields": {
+        "shelf_id": {
+          "name": "Hylle",
+          "description": "ID-en til hyllen."
+        },
+        "force": {
+          "name": "Tving",
+          "description": "Slett også innholdet. Eksemplarene flyttes til ingen hylle."
+        }
+      }
+    },
+    "add_item": {
+      "name": "Legg til medium",
+      "description": "Legg til et medium. Det samme kallet kan legge til et eksemplar på en hylle.",
+      "fields": {
+        "title": {
+          "name": "Tittel",
+          "description": "Tittelen på mediet."
+        },
+        "kind": {
+          "name": "Type",
+          "description": "Typen til mediet. Bruk «other» for musikk, spill og alt annet."
+        },
+        "creators": {
+          "name": "Skapere",
+          "description": "Hvem som har laget mediet, for eksempel artistene."
+        },
+        "year": {
+          "name": "År",
+          "description": "Året for den første utgivelsen."
+        },
+        "barcode": {
+          "name": "Strekkode",
+          "description": "EAN- eller UPC-koden."
+        },
+        "description": {
+          "name": "Beskrivelse",
+          "description": "Beskrivelsen av mediet."
+        },
+        "genres": {
+          "name": "Sjangre",
+          "description": "Sjangrene til mediet."
+        },
+        "tags": {
+          "name": "Merkelapper",
+          "description": "Merkelappene til mediet."
+        },
+        "notes": {
+          "name": "Notater",
+          "description": "Notater som hver bruker kan lese."
+        },
+        "refs": {
+          "name": "Katalog-ID-er",
+          "description": "ID-en til mediet i hver katalog."
+        },
+        "movie": {
+          "name": "Filmdetaljer",
+          "description": "Feltene original_title, runtime, directors og cast."
+        },
+        "other": {
+          "name": "Andre detaljer",
+          "description": "Feltet label, for eksempel «Vinyl» eller «Brettspill»."
+        },
+        "copy": {
+          "name": "Nytt eksemplar",
+          "description": "Feltene til et eksemplar som legges til med mediet, for eksempel shelf_id og format."
+        }
+      }
+    },
+    "update_item": {
+      "name": "Endre medium",
+      "description": "Endre detaljene til et medium.",
+      "fields": {
+        "item_id": {
+          "name": "Medium",
+          "description": "ID-en til mediet."
+        },
+        "title": {
+          "name": "Tittel",
+          "description": "Tittelen på mediet."
+        },
+        "kind": {
+          "name": "Type",
+          "description": "Typen til mediet. Bruk «other» for musikk, spill og alt annet."
+        },
+        "creators": {
+          "name": "Skapere",
+          "description": "Hvem som har laget mediet, for eksempel artistene."
+        },
+        "year": {
+          "name": "År",
+          "description": "Året for den første utgivelsen."
+        },
+        "barcode": {
+          "name": "Strekkode",
+          "description": "EAN- eller UPC-koden."
+        },
+        "description": {
+          "name": "Beskrivelse",
+          "description": "Beskrivelsen av mediet."
+        },
+        "genres": {
+          "name": "Sjangre",
+          "description": "Sjangrene til mediet."
+        },
+        "tags": {
+          "name": "Merkelapper",
+          "description": "Merkelappene til mediet."
+        },
+        "notes": {
+          "name": "Notater",
+          "description": "Notater som hver bruker kan lese."
+        },
+        "refs": {
+          "name": "Katalog-ID-er",
+          "description": "ID-en til mediet i hver katalog."
+        },
+        "movie": {
+          "name": "Filmdetaljer",
+          "description": "Feltene original_title, runtime, directors og cast."
+        },
+        "other": {
+          "name": "Andre detaljer",
+          "description": "Feltet label, for eksempel «Vinyl» eller «Brettspill»."
+        }
+      }
+    },
+    "delete_item": {
+      "name": "Slett medium",
+      "description": "Slett et medium med eksemplarer, utlån og statuser.",
+      "fields": {
+        "item_id": {
+          "name": "Medium",
+          "description": "ID-en til mediet."
+        }
+      }
+    },
+    "add_copy": {
+      "name": "Legg til eksemplar",
+      "description": "Legg til et eksemplar av et medium. Det første eksemplaret tar mediet av ønskelisten.",
+      "fields": {
+        "item_id": {
+          "name": "Medium",
+          "description": "ID-en til mediet."
+        },
+        "shelf_id": {
+          "name": "Hylle",
+          "description": "ID-en til hyllen. Tom for ingen hylle."
+        },
+        "format": {
+          "name": "Format",
+          "description": "Formatet til eksemplaret."
+        },
+        "edition": {
+          "name": "Utgave",
+          "description": "Utgaven til eksemplaret."
+        },
+        "condition": {
+          "name": "Tilstand",
+          "description": "Tilstanden til eksemplaret."
+        },
+        "acquired": {
+          "name": "Anskaffet",
+          "description": "Datoen da eksemplaret ble anskaffet."
+        },
+        "acquired_from": {
+          "name": "Anskaffet fra",
+          "description": "Butikken eller personen."
+        },
+        "price": {
+          "name": "Pris",
+          "description": "Prisen som ble betalt."
+        },
+        "value": {
+          "name": "Verdi",
+          "description": "Den nåværende verdien til eksemplaret."
+        },
+        "note": {
+          "name": "Notat",
+          "description": "Et kort notat."
+        }
+      }
+    },
+    "update_copy": {
+      "name": "Endre eksemplar",
+      "description": "Endre et eksemplar.",
+      "fields": {
+        "copy_id": {
+          "name": "Eksemplar",
+          "description": "ID-en til eksemplaret."
+        },
+        "shelf_id": {
+          "name": "Hylle",
+          "description": "ID-en til hyllen. Tom for ingen hylle."
+        },
+        "format": {
+          "name": "Format",
+          "description": "Formatet til eksemplaret."
+        },
+        "edition": {
+          "name": "Utgave",
+          "description": "Utgaven til eksemplaret."
+        },
+        "condition": {
+          "name": "Tilstand",
+          "description": "Tilstanden til eksemplaret."
+        },
+        "acquired": {
+          "name": "Anskaffet",
+          "description": "Datoen da eksemplaret ble anskaffet."
+        },
+        "acquired_from": {
+          "name": "Anskaffet fra",
+          "description": "Butikken eller personen."
+        },
+        "price": {
+          "name": "Pris",
+          "description": "Prisen som ble betalt."
+        },
+        "value": {
+          "name": "Verdi",
+          "description": "Den nåværende verdien til eksemplaret."
+        },
+        "note": {
+          "name": "Notat",
+          "description": "Et kort notat."
+        }
+      }
+    },
+    "move_copy": {
+      "name": "Flytt eksemplar",
+      "description": "Flytt et eksemplar til en hylle.",
+      "fields": {
+        "copy_id": {
+          "name": "Eksemplar",
+          "description": "ID-en til eksemplaret."
+        },
+        "shelf_id": {
+          "name": "Hylle",
+          "description": "ID-en til hyllen. Tom for ingen hylle."
+        }
+      }
+    },
+    "delete_copy": {
+      "name": "Slett eksemplar",
+      "description": "Slett et eksemplar og utlånene dets.",
+      "fields": {
+        "copy_id": {
+          "name": "Eksemplar",
+          "description": "ID-en til eksemplaret."
+        }
+      }
+    },
+    "lend_copy": {
+      "name": "Lån ut eksemplar",
+      "description": "Lån ut et eksemplar til en annen person.",
+      "fields": {
+        "copy_id": {
+          "name": "Eksemplar",
+          "description": "ID-en til eksemplaret."
+        },
+        "party": {
+          "name": "Annen person",
+          "description": "Navnet på den andre personen i utlånet."
+        },
+        "started": {
+          "name": "Påbegynt",
+          "description": "Startdatoen."
+        },
+        "due": {
+          "name": "Forfall",
+          "description": "Forfallsdatoen."
+        },
+        "note": {
+          "name": "Notat",
+          "description": "Et kort notat."
+        },
+        "format": {
+          "name": "Format",
+          "description": "Formatet til eksemplaret."
+        }
+      }
+    },
+    "borrow_item": {
+      "name": "Legg til lånt medium",
+      "description": "Registrer et medium som en person har lånt.",
+      "fields": {
+        "item_id": {
+          "name": "Medium",
+          "description": "ID-en til mediet."
+        },
+        "person_id": {
+          "name": "Person",
+          "description": "ID-en eller entiteten til personen. Standard er personen til brukeren."
+        },
+        "party": {
+          "name": "Annen person",
+          "description": "Navnet på den andre personen i utlånet."
+        },
+        "started": {
+          "name": "Påbegynt",
+          "description": "Startdatoen."
+        },
+        "due": {
+          "name": "Forfall",
+          "description": "Forfallsdatoen."
+        },
+        "note": {
+          "name": "Notat",
+          "description": "Et kort notat."
+        },
+        "format": {
+          "name": "Format",
+          "description": "Formatet til eksemplaret."
+        }
+      }
+    },
+    "return_loan": {
+      "name": "Lever tilbake utlån",
+      "description": "Registrer tilbakeleveringen av et utlån.",
+      "fields": {
+        "loan_id": {
+          "name": "Utlån",
+          "description": "ID-en til utlånet."
+        },
+        "returned": {
+          "name": "Levert tilbake",
+          "description": "Datoen for tilbakelevering. Standard er i dag."
+        }
+      }
+    },
+    "update_loan": {
+      "name": "Endre utlån",
+      "description": "Endre et utlån.",
+      "fields": {
+        "loan_id": {
+          "name": "Utlån",
+          "description": "ID-en til utlånet."
+        },
+        "party": {
+          "name": "Annen person",
+          "description": "Navnet på den andre personen i utlånet."
+        },
+        "started": {
+          "name": "Påbegynt",
+          "description": "Startdatoen."
+        },
+        "due": {
+          "name": "Forfall",
+          "description": "Forfallsdatoen."
+        },
+        "returned": {
+          "name": "Levert tilbake",
+          "description": "Datoen for tilbakelevering. En tom verdi åpner utlånet igjen."
+        },
+        "note": {
+          "name": "Notat",
+          "description": "Et kort notat."
+        },
+        "format": {
+          "name": "Format",
+          "description": "Formatet til eksemplaret."
+        }
+      }
+    },
+    "delete_loan": {
+      "name": "Slett utlån",
+      "description": "Slett et utlån og Home Keeper-oppgaven til det.",
+      "fields": {
+        "loan_id": {
+          "name": "Utlån",
+          "description": "ID-en til utlånet."
+        }
+      }
+    },
+    "add_to_wishlist": {
+      "name": "Legg til på ønskelisten",
+      "description": "Sett et medium på ønskelisten til en person, eller endre oppføringen.",
+      "fields": {
+        "item_id": {
+          "name": "Medium",
+          "description": "ID-en til mediet."
+        },
+        "person_id": {
+          "name": "Person",
+          "description": "ID-en eller entiteten til personen. Standard er personen til brukeren."
+        },
+        "buy": {
+          "name": "Kjøp",
+          "description": "Sett mediet på gjøremålslisten for ønsker til personen."
+        }
+      }
+    },
+    "remove_from_wishlist": {
+      "name": "Fjern fra ønskelisten",
+      "description": "Ta et medium av ønskelisten.",
+      "fields": {
+        "item_id": {
+          "name": "Medium",
+          "description": "ID-en til mediet."
+        }
+      }
+    },
+    "set_status": {
+      "name": "Angi status",
+      "description": "Angi statusen til et medium for en person. En bruker som ikke er administrator, kan bare angi sin egen status.",
+      "fields": {
+        "item_id": {
+          "name": "Medium",
+          "description": "ID-en til mediet."
+        },
+        "person_id": {
+          "name": "Person",
+          "description": "ID-en eller entiteten til personen. Standard er personen til brukeren."
+        },
+        "status": {
+          "name": "Status",
+          "description": "Statusen til mediet for personen."
+        },
+        "rating": {
+          "name": "Vurdering",
+          "description": "En vurdering fra 1 til 5."
+        },
+        "started": {
+          "name": "Påbegynt",
+          "description": "Startdatoen."
+        },
+        "finished": {
+          "name": "Ferdig",
+          "description": "Datoen da personen ble ferdig med mediet."
+        },
+        "times": {
+          "name": "Antall ganger",
+          "description": "Hvor mange ganger personen har blitt ferdig med mediet."
+        },
+        "private_notes": {
+          "name": "Private notater",
+          "description": "Notater som bare personen kan lese."
+        }
+      }
+    },
+    "clear_status": {
+      "name": "Fjern status",
+      "description": "Slett statusen, vurderingen og notatene til en person for et medium. En bruker som ikke er administrator, kan bare fjerne sin egen status.",
+      "fields": {
+        "item_id": {
+          "name": "Medium",
+          "description": "ID-en til mediet."
+        },
+        "person_id": {
+          "name": "Person",
+          "description": "ID-en eller entiteten til personen. Standard er personen til brukeren."
+        }
+      }
+    },
+    "set_person_settings": {
+      "name": "Angi personinnstillinger",
+      "description": "Angi medieinnstillingene til en person. En bruker som ikke er administrator, kan bare angi sin egen deling og sitt eget mål.",
+      "fields": {
+        "person_id": {
+          "name": "Person",
+          "description": "ID-en eller entiteten til personen. Standard er personen til brukeren."
+        },
+        "share_status": {
+          "name": "Del status",
+          "description": "Andre brukere ser statusen. Når den er av, er sensorene og gjøremålslisten til personen utilgjengelige."
+        },
+        "yearly_goal": {
+          "name": "Årsmål",
+          "description": "Antall medier som skal bli ferdige i år."
+        },
+        "wishlist_todo": {
+          "name": "Ønskeliste",
+          "description": "Gjøremålslisten for mediene som skal kjøpes. Bare en administrator kan angi den."
+        }
+      }
+    },
+    "export_data": {
+      "name": "Eksporter data",
+      "description": "Returner alle data. De private notatene til andre personer er utelatt."
+    },
+    "import_data": {
+      "name": "Importer data",
+      "description": "Importer dataene fra en eksport. Poster som passer, oppdateres, og alle andre poster blir.",
+      "fields": {
+        "document": {
+          "name": "Dokument",
+          "description": "Svaret fra eksporttjenesten, eller dataene i det."
+        },
+        "dry_run": {
+          "name": "Prøvekjøring",
+          "description": "Rapporter bare endringene fra importen."
+        }
+      }
+    },
+    "list_items": {
+      "name": "Vis medier",
+      "description": "Returner mediene som passer til filtrene.",
+      "fields": {
+        "query": {
+          "name": "Søk",
+          "description": "Tekst i tittelen, skaperne, sjangrene eller merkelappene."
+        },
+        "kind": {
+          "name": "Type",
+          "description": "Typen til mediet. Bruk «other» for musikk, spill og alt annet."
+        },
+        "barcode": {
+          "name": "Strekkode",
+          "description": "EAN- eller UPC-koden."
+        },
+        "room_id": {
+          "name": "Rom",
+          "description": "ID-en til rommet."
+        },
+        "shelf_id": {
+          "name": "Hylle",
+          "description": "ID-en til hyllen."
+        },
+        "format": {
+          "name": "Format",
+          "description": "Formatet til eksemplaret."
+        },
+        "owned": {
+          "name": "Eid",
+          "description": "Bare medier med et eksemplar, eller bare medier uten eksemplar."
+        },
+        "wishlist": {
+          "name": "Ønskeliste",
+          "description": "Bare medier på en ønskeliste, eller bare medier på ingen ønskeliste."
+        },
+        "status": {
+          "name": "Status",
+          "description": "Statusen til mediet for personen."
+        },
+        "person_id": {
+          "name": "Person",
+          "description": "ID-en eller entiteten til personen. Standard er personen til brukeren."
+        },
+        "limit": {
+          "name": "Grense",
+          "description": "Største antall medier."
+        }
+      }
+    },
+    "get_item": {
+      "name": "Hent medium",
+      "description": "Returner et medium med eksemplarer og utlån.",
+      "fields": {
+        "item_id": {
+          "name": "Medium",
+          "description": "ID-en til mediet."
+        }
+      }
+    },
+    "list_places": {
+      "name": "Vis steder",
+      "description": "Returner rommene, bokhyllene og hyllene."
+    },
+    "list_loans": {
+      "name": "Vis utlån",
+      "description": "Returner utlånene.",
+      "fields": {
+        "open": {
+          "name": "Åpen",
+          "description": "Bare åpne utlån, eller bare utlån som er levert tilbake."
+        },
+        "direction": {
+          "name": "Retning",
+          "description": "«out» for et utlånt medium, «in» for et lånt medium."
+        }
+      }
+    },
+    "list_people": {
+      "name": "Vis personer",
+      "description": "Returner personene og medieinnstillingene deres."
     }
   }
 }

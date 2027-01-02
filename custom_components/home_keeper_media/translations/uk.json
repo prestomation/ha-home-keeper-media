@@ -19,6 +19,918 @@
     "home_keeper_not_set_up": {
       "title": "Home Keeper не налаштовано",
       "description": "Для Home Keeper Media потрібна завантажена інтеграція Home Keeper. Додайте або ввімкніть інтеграцію Home Keeper."
+    },
+    "todo_list_missing": {
+      "title": "Немає списку справ",
+      "description": "Home Keeper Media додає покупки до цього списку справ: {lists}. Зараз його немає в Home Assistant. Додайте список знову або виберіть інший за допомогою дії `home_keeper_media.set_person_settings`."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "items": {
+        "name": "Елементи"
+      },
+      "loans_out": {
+        "name": "Позичено іншим"
+      },
+      "loans_overdue": {
+        "name": "Прострочені позики"
+      },
+      "finished_this_year": {
+        "name": "{person}: завершено цього року"
+      },
+      "in_progress": {
+        "name": "{person}: у процесі"
+      }
+    },
+    "todo": {
+      "up_next": {
+        "name": "{person}: на черзі"
+      }
+    }
+  },
+  "selector": {
+    "loan_task": {
+      "options": {
+        "out": "Забрати {title} у {party}",
+        "in": "Повернути {title}: {party}",
+        "prompt": "Завершення повертає позику."
+      }
+    }
+  },
+  "exceptions": {
+    "not_loaded": {
+      "message": "Home Keeper Media не завантажено."
+    },
+    "save_failed": {
+      "message": "Зміну не збережено. Перегляньте журнал Home Assistant."
+    },
+    "no_person": {
+      "message": "Із цим користувачем не пов'язано жодної особи. Укажіть особу або пов'яжіть особу з користувачем."
+    },
+    "person_not_found": {
+      "message": "Немає особи з ID {id}."
+    },
+    "todo_entity_not_found": {
+      "message": "{entity_id} не є списком справ іншої інтеграції."
+    },
+    "todo_not_allowed": {
+      "message": "Лише {person} або адміністратор може змінити цей список справ."
+    },
+    "invalid_field": {
+      "message": "Значення {field} недійсне."
+    },
+    "field_required": {
+      "message": "{field} є обов'язковим."
+    },
+    "field_too_long": {
+      "message": "{field} задовге. Максимум: {max}."
+    },
+    "out_of_range": {
+      "message": "{field} має бути від {low} до {high}."
+    },
+    "invalid_date": {
+      "message": "{field} має бути датою у форматі YYYY-MM-DD."
+    },
+    "invalid_choice": {
+      "message": "{field} має бути одним із: {options}."
+    },
+    "invalid_barcode": {
+      "message": "Штрихкод недійсний. Перевірте кожну цифру."
+    },
+    "unknown_field": {
+      "message": "Поля {field} немає."
+    },
+    "unknown_kind": {
+      "message": "Вид «{kind}» невідомий. Використайте один із: {kinds}."
+    },
+    "room_not_found": {
+      "message": "Немає кімнати з ID {id}."
+    },
+    "bookcase_not_found": {
+      "message": "Немає шафи з ID {id}."
+    },
+    "shelf_not_found": {
+      "message": "Немає полиці з ID {id}."
+    },
+    "item_not_found": {
+      "message": "Немає елемента з ID {id}."
+    },
+    "copy_not_found": {
+      "message": "Немає примірника з ID {id}."
+    },
+    "loan_not_found": {
+      "message": "Немає позики з ID {id}."
+    },
+    "photo_not_found": {
+      "message": "Немає фото з ID {id}."
+    },
+    "status_not_found": {
+      "message": "Особа не має статусу для цього елемента."
+    },
+    "library_slow": {
+      "message": "Home Keeper Library не відповіла вчасно. Зміна ще може надійти. Перегляньте кімнати й полиці, перш ніж спробувати ще раз."
+    },
+    "places_shared": {
+      "message": "Кімнатами й полицями керує Home Keeper Library. Спробуйте ще раз після його запуску."
+    },
+    "room_not_empty": {
+      "message": "У кімнаті є шафи: {count}. Використайте force, щоб видалити і їх."
+    },
+    "bookcase_not_empty": {
+      "message": "У шафі є полиці: {count}. Використайте force, щоб видалити і їх."
+    },
+    "shelf_not_empty": {
+      "message": "На полиці є примірники: {count}. Використайте force, щоб залишити їх без полиці."
+    },
+    "digital_no_shelf": {
+      "message": "На полиці може бути лише фізичний примірник. Змініть формат або приберіть полицю."
+    },
+    "digital_no_loan": {
+      "message": "Позичити можна лише фізичний примірник."
+    },
+    "copy_already_lent": {
+      "message": "Примірник позичено. Спочатку поверніть позику."
+    },
+    "due_before_start": {
+      "message": "Термін повернення раніший за дату початку."
+    },
+    "returned_before_start": {
+      "message": "Дата повернення раніша за дату початку."
+    },
+    "loan_already_returned": {
+      "message": "Позику вже повернено."
+    },
+    "not_on_wishlist": {
+      "message": "Елемента немає в жодному списку бажань."
+    },
+    "document_damaged": {
+      "message": "Збережені дані пошкоджено в {section}. Файл залишається без змін. Відновіть його з резервної копії, а потім перезавантажте Home Keeper Media."
+    },
+    "document_missing": {
+      "message": "Файл зі збереженими даними відсутній: {file}. Відновіть його з резервної копії, а потім перезавантажте Home Keeper Media. Щоб почати з нуля, видаліть Home Keeper Media і додайте знову."
+    },
+    "document_unknown_kind": {
+      "message": "Збережені дані мають елемент виду «{kind}». Ця версія знає: {kinds}. Оновіть Home Keeper Media."
+    },
+    "document_newer": {
+      "message": "Збережені дані мають формат {format}. Ця версія читає формат {known} або нижчий. Оновіть Home Keeper Media."
+    },
+    "import_damaged": {
+      "message": "Документ пошкоджено в {section}."
+    },
+    "import_newer": {
+      "message": "Документ має формат {format}. Ця версія читає формат {known} або нижчий."
+    },
+    "import_double": {
+      "message": "Документ має запис {id} більше ніж 1 раз."
+    },
+    "import_no_record": {
+      "message": "{field} {id} немає в документі."
+    },
+    "import_share_kept": {
+      "message": "{id} не показує свій статус. Імпорт зберігає це налаштування."
+    },
+    "import_other_item": {
+      "message": "Запис {id} належить іншому елементу."
+    }
+  },
+  "services": {
+    "add_room": {
+      "name": "Додати кімнату",
+      "description": "Додати кімнату.",
+      "fields": {
+        "name": {
+          "name": "Назва",
+          "description": "Назва для показу."
+        },
+        "area_id": {
+          "name": "Зона",
+          "description": "Зона Home Assistant для кімнати."
+        },
+        "order": {
+          "name": "Порядок",
+          "description": "Позиція сортування. Менше число йде першим."
+        }
+      }
+    },
+    "update_room": {
+      "name": "Оновити кімнату",
+      "description": "Змінити кімнату.",
+      "fields": {
+        "room_id": {
+          "name": "Кімната",
+          "description": "ID кімнати."
+        },
+        "name": {
+          "name": "Назва",
+          "description": "Назва для показу."
+        },
+        "area_id": {
+          "name": "Зона",
+          "description": "Зона Home Assistant для кімнати."
+        },
+        "order": {
+          "name": "Порядок",
+          "description": "Позиція сортування. Менше число йде першим."
+        }
+      }
+    },
+    "delete_room": {
+      "name": "Видалити кімнату",
+      "description": "Видалити кімнату. Кімната з шафами потребує force.",
+      "fields": {
+        "room_id": {
+          "name": "Кімната",
+          "description": "ID кімнати."
+        },
+        "force": {
+          "name": "Примусово",
+          "description": "Видалити також вміст. Примірники залишаться без полиці."
+        }
+      }
+    },
+    "add_bookcase": {
+      "name": "Додати шафу",
+      "description": "Додати шафу до кімнати.",
+      "fields": {
+        "room_id": {
+          "name": "Кімната",
+          "description": "ID кімнати."
+        },
+        "name": {
+          "name": "Назва",
+          "description": "Назва для показу."
+        },
+        "note": {
+          "name": "Нотатка",
+          "description": "Коротка нотатка."
+        },
+        "order": {
+          "name": "Порядок",
+          "description": "Позиція сортування. Менше число йде першим."
+        }
+      }
+    },
+    "update_bookcase": {
+      "name": "Оновити шафу",
+      "description": "Змінити шафу або перемістити її до іншої кімнати.",
+      "fields": {
+        "bookcase_id": {
+          "name": "Шафа",
+          "description": "ID шафи."
+        },
+        "room_id": {
+          "name": "Кімната",
+          "description": "ID кімнати."
+        },
+        "name": {
+          "name": "Назва",
+          "description": "Назва для показу."
+        },
+        "note": {
+          "name": "Нотатка",
+          "description": "Коротка нотатка."
+        },
+        "order": {
+          "name": "Порядок",
+          "description": "Позиція сортування. Менше число йде першим."
+        }
+      }
+    },
+    "delete_bookcase": {
+      "name": "Видалити шафу",
+      "description": "Видалити шафу. Шафа з полицями потребує force.",
+      "fields": {
+        "bookcase_id": {
+          "name": "Шафа",
+          "description": "ID шафи."
+        },
+        "force": {
+          "name": "Примусово",
+          "description": "Видалити також вміст. Примірники залишаться без полиці."
+        }
+      }
+    },
+    "add_shelf": {
+      "name": "Додати полицю",
+      "description": "Додати полицю до шафи.",
+      "fields": {
+        "bookcase_id": {
+          "name": "Шафа",
+          "description": "ID шафи."
+        },
+        "name": {
+          "name": "Назва",
+          "description": "Назва для показу."
+        },
+        "order": {
+          "name": "Порядок",
+          "description": "Позиція сортування. Менше число йде першим."
+        }
+      }
+    },
+    "update_shelf": {
+      "name": "Оновити полицю",
+      "description": "Змінити полицю або перемістити її до іншої шафи.",
+      "fields": {
+        "shelf_id": {
+          "name": "Полиця",
+          "description": "ID полиці."
+        },
+        "bookcase_id": {
+          "name": "Шафа",
+          "description": "ID шафи."
+        },
+        "name": {
+          "name": "Назва",
+          "description": "Назва для показу."
+        },
+        "order": {
+          "name": "Порядок",
+          "description": "Позиція сортування. Менше число йде першим."
+        }
+      }
+    },
+    "delete_shelf": {
+      "name": "Видалити полицю",
+      "description": "Видалити полицю. Полиця з примірниками потребує force.",
+      "fields": {
+        "shelf_id": {
+          "name": "Полиця",
+          "description": "ID полиці."
+        },
+        "force": {
+          "name": "Примусово",
+          "description": "Видалити також вміст. Примірники залишаться без полиці."
+        }
+      }
+    },
+    "add_item": {
+      "name": "Додати елемент",
+      "description": "Додати елемент. Той самий виклик може додати примірник на полицю.",
+      "fields": {
+        "title": {
+          "name": "Назва",
+          "description": "Назва елемента."
+        },
+        "kind": {
+          "name": "Вид",
+          "description": "Вид елемента. Використовуйте «other» для музики, ігор і всього іншого."
+        },
+        "creators": {
+          "name": "Автори",
+          "description": "Хто створив елемент, наприклад виконавці."
+        },
+        "year": {
+          "name": "Рік",
+          "description": "Рік першого випуску."
+        },
+        "barcode": {
+          "name": "Штрихкод",
+          "description": "Код EAN або UPC."
+        },
+        "description": {
+          "name": "Опис",
+          "description": "Опис елемента."
+        },
+        "genres": {
+          "name": "Жанри",
+          "description": "Жанри елемента."
+        },
+        "tags": {
+          "name": "Теги",
+          "description": "Теги елемента."
+        },
+        "notes": {
+          "name": "Нотатки",
+          "description": "Нотатки, які може читати кожен користувач."
+        },
+        "refs": {
+          "name": "ID у каталогах",
+          "description": "ID елемента в кожному каталозі."
+        },
+        "movie": {
+          "name": "Відомості про фільм",
+          "description": "Поля original_title, runtime, directors і cast."
+        },
+        "other": {
+          "name": "Інші відомості",
+          "description": "Поле label, наприклад «Вініл» або «Настільна гра»."
+        },
+        "copy": {
+          "name": "Новий примірник",
+          "description": "Поля примірника, який додається разом з елементом, наприклад shelf_id і format."
+        }
+      }
+    },
+    "update_item": {
+      "name": "Оновити елемент",
+      "description": "Змінити відомості про елемент.",
+      "fields": {
+        "item_id": {
+          "name": "Елемент",
+          "description": "ID елемента."
+        },
+        "title": {
+          "name": "Назва",
+          "description": "Назва елемента."
+        },
+        "kind": {
+          "name": "Вид",
+          "description": "Вид елемента. Використовуйте «other» для музики, ігор і всього іншого."
+        },
+        "creators": {
+          "name": "Автори",
+          "description": "Хто створив елемент, наприклад виконавці."
+        },
+        "year": {
+          "name": "Рік",
+          "description": "Рік першого випуску."
+        },
+        "barcode": {
+          "name": "Штрихкод",
+          "description": "Код EAN або UPC."
+        },
+        "description": {
+          "name": "Опис",
+          "description": "Опис елемента."
+        },
+        "genres": {
+          "name": "Жанри",
+          "description": "Жанри елемента."
+        },
+        "tags": {
+          "name": "Теги",
+          "description": "Теги елемента."
+        },
+        "notes": {
+          "name": "Нотатки",
+          "description": "Нотатки, які може читати кожен користувач."
+        },
+        "refs": {
+          "name": "ID у каталогах",
+          "description": "ID елемента в кожному каталозі."
+        },
+        "movie": {
+          "name": "Відомості про фільм",
+          "description": "Поля original_title, runtime, directors і cast."
+        },
+        "other": {
+          "name": "Інші відомості",
+          "description": "Поле label, наприклад «Вініл» або «Настільна гра»."
+        }
+      }
+    },
+    "delete_item": {
+      "name": "Видалити елемент",
+      "description": "Видалити елемент із його примірниками, позиками та статусами.",
+      "fields": {
+        "item_id": {
+          "name": "Елемент",
+          "description": "ID елемента."
+        }
+      }
+    },
+    "add_copy": {
+      "name": "Додати примірник",
+      "description": "Додати примірник елемента. Перший примірник прибирає елемент зі списку бажань.",
+      "fields": {
+        "item_id": {
+          "name": "Елемент",
+          "description": "ID елемента."
+        },
+        "shelf_id": {
+          "name": "Полиця",
+          "description": "ID полиці. Порожньо, якщо полиці немає."
+        },
+        "format": {
+          "name": "Формат",
+          "description": "Формат примірника."
+        },
+        "edition": {
+          "name": "Видання",
+          "description": "Видання примірника."
+        },
+        "condition": {
+          "name": "Стан",
+          "description": "Стан примірника."
+        },
+        "acquired": {
+          "name": "Придбано",
+          "description": "Дата придбання примірника."
+        },
+        "acquired_from": {
+          "name": "Придбано в",
+          "description": "Магазин або особа."
+        },
+        "price": {
+          "name": "Ціна",
+          "description": "Сплачена ціна."
+        },
+        "value": {
+          "name": "Вартість",
+          "description": "Теперішня вартість примірника."
+        },
+        "note": {
+          "name": "Нотатка",
+          "description": "Коротка нотатка."
+        }
+      }
+    },
+    "update_copy": {
+      "name": "Оновити примірник",
+      "description": "Змінити примірник.",
+      "fields": {
+        "copy_id": {
+          "name": "Примірник",
+          "description": "ID примірника."
+        },
+        "shelf_id": {
+          "name": "Полиця",
+          "description": "ID полиці. Порожньо, якщо полиці немає."
+        },
+        "format": {
+          "name": "Формат",
+          "description": "Формат примірника."
+        },
+        "edition": {
+          "name": "Видання",
+          "description": "Видання примірника."
+        },
+        "condition": {
+          "name": "Стан",
+          "description": "Стан примірника."
+        },
+        "acquired": {
+          "name": "Придбано",
+          "description": "Дата придбання примірника."
+        },
+        "acquired_from": {
+          "name": "Придбано в",
+          "description": "Магазин або особа."
+        },
+        "price": {
+          "name": "Ціна",
+          "description": "Сплачена ціна."
+        },
+        "value": {
+          "name": "Вартість",
+          "description": "Теперішня вартість примірника."
+        },
+        "note": {
+          "name": "Нотатка",
+          "description": "Коротка нотатка."
+        }
+      }
+    },
+    "move_copy": {
+      "name": "Перемістити примірник",
+      "description": "Перемістити примірник на полицю.",
+      "fields": {
+        "copy_id": {
+          "name": "Примірник",
+          "description": "ID примірника."
+        },
+        "shelf_id": {
+          "name": "Полиця",
+          "description": "ID полиці. Порожньо, якщо полиці немає."
+        }
+      }
+    },
+    "delete_copy": {
+      "name": "Видалити примірник",
+      "description": "Видалити примірник і його позики.",
+      "fields": {
+        "copy_id": {
+          "name": "Примірник",
+          "description": "ID примірника."
+        }
+      }
+    },
+    "lend_copy": {
+      "name": "Позичити примірник",
+      "description": "Позичити примірник іншій особі.",
+      "fields": {
+        "copy_id": {
+          "name": "Примірник",
+          "description": "ID примірника."
+        },
+        "party": {
+          "name": "Інша особа",
+          "description": "Ім'я іншої особи позики."
+        },
+        "started": {
+          "name": "Початок",
+          "description": "Дата початку."
+        },
+        "due": {
+          "name": "Термін",
+          "description": "Термін повернення."
+        },
+        "note": {
+          "name": "Нотатка",
+          "description": "Коротка нотатка."
+        },
+        "format": {
+          "name": "Формат",
+          "description": "Формат примірника."
+        }
+      }
+    },
+    "borrow_item": {
+      "name": "Додати позичений елемент",
+      "description": "Записати елемент, який особа позичила.",
+      "fields": {
+        "item_id": {
+          "name": "Елемент",
+          "description": "ID елемента."
+        },
+        "person_id": {
+          "name": "Особа",
+          "description": "ID або сутність особи. Типово це особа користувача."
+        },
+        "party": {
+          "name": "Інша особа",
+          "description": "Ім'я іншої особи позики."
+        },
+        "started": {
+          "name": "Початок",
+          "description": "Дата початку."
+        },
+        "due": {
+          "name": "Термін",
+          "description": "Термін повернення."
+        },
+        "note": {
+          "name": "Нотатка",
+          "description": "Коротка нотатка."
+        },
+        "format": {
+          "name": "Формат",
+          "description": "Формат примірника."
+        }
+      }
+    },
+    "return_loan": {
+      "name": "Повернути позику",
+      "description": "Записати повернення позики.",
+      "fields": {
+        "loan_id": {
+          "name": "Позика",
+          "description": "ID позики."
+        },
+        "returned": {
+          "name": "Повернено",
+          "description": "Дата повернення. Типово це сьогодні."
+        }
+      }
+    },
+    "update_loan": {
+      "name": "Оновити позику",
+      "description": "Змінити позику.",
+      "fields": {
+        "loan_id": {
+          "name": "Позика",
+          "description": "ID позики."
+        },
+        "party": {
+          "name": "Інша особа",
+          "description": "Ім'я іншої особи позики."
+        },
+        "started": {
+          "name": "Початок",
+          "description": "Дата початку."
+        },
+        "due": {
+          "name": "Термін",
+          "description": "Термін повернення."
+        },
+        "returned": {
+          "name": "Повернено",
+          "description": "Дата повернення. Порожнє значення знову відкриває позику."
+        },
+        "note": {
+          "name": "Нотатка",
+          "description": "Коротка нотатка."
+        },
+        "format": {
+          "name": "Формат",
+          "description": "Формат примірника."
+        }
+      }
+    },
+    "delete_loan": {
+      "name": "Видалити позику",
+      "description": "Видалити позику та її завдання в Home Keeper.",
+      "fields": {
+        "loan_id": {
+          "name": "Позика",
+          "description": "ID позики."
+        }
+      }
+    },
+    "add_to_wishlist": {
+      "name": "Додати до списку бажань",
+      "description": "Додати елемент до списку бажань особи або змінити його запис.",
+      "fields": {
+        "item_id": {
+          "name": "Елемент",
+          "description": "ID елемента."
+        },
+        "person_id": {
+          "name": "Особа",
+          "description": "ID або сутність особи. Типово це особа користувача."
+        },
+        "buy": {
+          "name": "Купити",
+          "description": "Додати елемент до списку справ із бажаннями особи."
+        }
+      }
+    },
+    "remove_from_wishlist": {
+      "name": "Прибрати зі списку бажань",
+      "description": "Прибрати елемент зі списку бажань.",
+      "fields": {
+        "item_id": {
+          "name": "Елемент",
+          "description": "ID елемента."
+        }
+      }
+    },
+    "set_status": {
+      "name": "Встановити статус",
+      "description": "Встановити статус елемента для особи. Користувач без прав адміністратора може встановити лише власний статус.",
+      "fields": {
+        "item_id": {
+          "name": "Елемент",
+          "description": "ID елемента."
+        },
+        "person_id": {
+          "name": "Особа",
+          "description": "ID або сутність особи. Типово це особа користувача."
+        },
+        "status": {
+          "name": "Статус",
+          "description": "Статус елемента для особи."
+        },
+        "rating": {
+          "name": "Оцінка",
+          "description": "Оцінка від 1 до 5."
+        },
+        "started": {
+          "name": "Початок",
+          "description": "Дата початку."
+        },
+        "finished": {
+          "name": "Завершено",
+          "description": "Дата, коли особа завершила елемент."
+        },
+        "times": {
+          "name": "Кількість разів",
+          "description": "Скільки разів особа завершила елемент."
+        },
+        "private_notes": {
+          "name": "Приватні нотатки",
+          "description": "Нотатки, які може читати лише ця особа."
+        }
+      }
+    },
+    "clear_status": {
+      "name": "Очистити статус",
+      "description": "Видалити статус, оцінку та нотатки особи для елемента. Користувач без прав адміністратора може очистити лише власний статус.",
+      "fields": {
+        "item_id": {
+          "name": "Елемент",
+          "description": "ID елемента."
+        },
+        "person_id": {
+          "name": "Особа",
+          "description": "ID або сутність особи. Типово це особа користувача."
+        }
+      }
+    },
+    "set_person_settings": {
+      "name": "Встановити налаштування особи",
+      "description": "Встановити налаштування медіа для особи. Користувач без прав адміністратора може встановити лише власний показ статусу та власну ціль.",
+      "fields": {
+        "person_id": {
+          "name": "Особа",
+          "description": "ID або сутність особи. Типово це особа користувача."
+        },
+        "share_status": {
+          "name": "Показувати статус",
+          "description": "Інші користувачі можуть бачити статус. Коли вимкнено, датчики та список справ особи недоступні."
+        },
+        "yearly_goal": {
+          "name": "Річна ціль",
+          "description": "Кількість елементів, які треба завершити цього року."
+        },
+        "wishlist_todo": {
+          "name": "Список для покупок",
+          "description": "Список справ для елементів, які треба купити. Встановити його може лише адміністратор."
+        }
+      }
+    },
+    "export_data": {
+      "name": "Експортувати дані",
+      "description": "Повернути всі дані. Приватні нотатки інших осіб пропущено."
+    },
+    "import_data": {
+      "name": "Імпортувати дані",
+      "description": "Імпортувати дані експорту. Відповідні записи оновлюються, а всі інші залишаються.",
+      "fields": {
+        "document": {
+          "name": "Документ",
+          "description": "Відповідь служби експорту або її дані."
+        },
+        "dry_run": {
+          "name": "Пробний запуск",
+          "description": "Лише повідомити про зміни імпорту."
+        }
+      }
+    },
+    "list_items": {
+      "name": "Список елементів",
+      "description": "Повернути елементи, які відповідають фільтрам.",
+      "fields": {
+        "query": {
+          "name": "Пошук",
+          "description": "Текст у назві, авторах, жанрах або тегах."
+        },
+        "kind": {
+          "name": "Вид",
+          "description": "Вид елемента. Використовуйте «other» для музики, ігор і всього іншого."
+        },
+        "barcode": {
+          "name": "Штрихкод",
+          "description": "Код EAN або UPC."
+        },
+        "room_id": {
+          "name": "Кімната",
+          "description": "ID кімнати."
+        },
+        "shelf_id": {
+          "name": "Полиця",
+          "description": "ID полиці."
+        },
+        "format": {
+          "name": "Формат",
+          "description": "Формат примірника."
+        },
+        "owned": {
+          "name": "Наявні",
+          "description": "Лише елементи з примірником або лише елементи без примірника."
+        },
+        "wishlist": {
+          "name": "Список бажань",
+          "description": "Лише елементи зі списку бажань або лише елементи поза списками бажань."
+        },
+        "status": {
+          "name": "Статус",
+          "description": "Статус елемента для особи."
+        },
+        "person_id": {
+          "name": "Особа",
+          "description": "ID або сутність особи. Типово це особа користувача."
+        },
+        "limit": {
+          "name": "Обмеження",
+          "description": "Найбільша кількість елементів."
+        }
+      }
+    },
+    "get_item": {
+      "name": "Отримати елемент",
+      "description": "Повернути елемент із його примірниками та позиками.",
+      "fields": {
+        "item_id": {
+          "name": "Елемент",
+          "description": "ID елемента."
+        }
+      }
+    },
+    "list_places": {
+      "name": "Список місць",
+      "description": "Повернути кімнати, шафи та полиці."
+    },
+    "list_loans": {
+      "name": "Список позик",
+      "description": "Повернути позики.",
+      "fields": {
+        "open": {
+          "name": "Відкриті",
+          "description": "Лише відкриті позики або лише повернені позики."
+        },
+        "direction": {
+          "name": "Напрямок",
+          "description": "«out» для позиченого комусь елемента, «in» для взятого в позику елемента."
+        }
+      }
+    },
+    "list_people": {
+      "name": "Список осіб",
+      "description": "Повернути осіб та їхні налаштування медіа."
     }
   }
 }

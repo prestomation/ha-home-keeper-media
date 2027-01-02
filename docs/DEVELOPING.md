@@ -49,7 +49,7 @@ Each check catches a failure that leaves no trace on its own.
 | **CHANGELOG release gap** | `ci/check-changelog-release-gap.py` | An entry in a section with a tag, and a `manifest.json` and `PANEL_VERSION` that differ. |
 | **Docs lines** | `ci/release-issues.py` | A `Fixes #N` bullet that does not name its guide pages. |
 | **Unit tier** | `test.yml` | A wrong rule in the core, on the oldest and the newest Python. |
-| **Component tier** | `test.yml` | A wrong setup, config flow, repair issue or diagnostics file. |
+| **Component tier** | `test.yml` | A wrong store, service, reply, entity or link to another integration. |
 | **Oldest Home Assistant** | `test.yml`, `integration.yml` | A change that breaks the version in `ci/oldest-ha.env`. |
 | **Docker tier** | `integration.yml` | A problem that only a full Home Assistant with the real Home Keeper shows. |
 | **Upgrade** | `tests/upgrade` | An entry that does not load after an update of Home Assistant. |
@@ -61,9 +61,12 @@ Each check catches a failure that leaves no trace on its own.
 | **Clock in the core** | `tests/unit/test_architecture.py` | A function of the core that reads the time. |
 | **Reload on a data change** | `tests/unit/test_architecture.py` | A new place that reloads the config entry. |
 | **API surface** | `tests/unit/test_api_surface.py`, `tests/integration` | A service, command or event that `api_surface.py` does not declare. |
-| **Admin gates** | `tests/unit/test_admin_gates.py` | An admin-only operation that a command or a service leaves open. |
+| **Reference docs** | `tests/unit/test_reference_docs.py` | An event, a service or an access that the docs show in another way. |
+| **Service fields** | `tests/component/test_services.py` | A field that `services.yaml` lacks, or a choice that the core does not know. |
+| **Admin gates** | `tests/unit/test_admin_gates.py`, `tests/component/test_privilege.py` | An admin-only operation that a command or a service leaves open. |
+| **Reads of a list** | `tests/unit/core/test_core_projections.py` | A list that reads all copies or loans again for each item. |
 | **Translations** | `tests/unit/test_translations_parity.py` | A missing key, a different placeholder, or English text in another locale. |
-| **Localized exceptions** | `tests/unit/test_exception_translations.py` | An error that a user can see with no `translation_key`. |
+| **Localized exceptions** | `tests/unit/test_exception_translations.py` | An error that a user can see with no `translation_key`, and an error key with no text or other placeholders. |
 | **Blocking calls** | `tests/component/conftest.py` | Code that blocks the event loop, such as a file read. |
 | **Loop-step budget** | `tests/component/conftest.py` | 1 step of the event loop that takes too long. |
 | **Log gate** | `ci/check_ha_log.py`, `tests/component/conftest.py` | A warning, an error, a deprecation or a coroutine that nobody awaited. |
@@ -77,7 +80,9 @@ Each check catches a failure that leaves no trace on its own.
 | **Release gate** | `release.yml` | A release from another branch or from a dry run, and versions that differ. |
 
 **Each night:** `ha-beta.yml` runs the Docker tiers and mypy against the beta of Home Assistant, and
-opens or closes 1 issue. `library.yml` runs with the newest library.
+opens or closes 1 issue. Its job `models` runs `ci/test-models.sh`: the model and property tests
+with random inputs, 20 times as many as on a PR. A failure prints the sequence and the seed.
+`library.yml` runs with the newest library.
 
 **Each week:** `integration.yml` runs with the newest `main` of Home Keeper.
 

@@ -30,7 +30,7 @@ import os
 import re
 import sys
 import time
-from collections.abc import AsyncIterator, Iterator
+from collections.abc import AsyncIterator, Awaitable, Callable, Iterator
 from datetime import timedelta
 from pathlib import Path
 from typing import Any
@@ -51,11 +51,14 @@ for _path in _PATHS:
 # starts, with the test config directory of the harness first on ``sys.path``, and that
 # directory has a regular ``custom_components`` package that would hide the others.
 from ha_harness import MockConfigEntry, async_fire_time_changed  # noqa: E402
+from homeassistant.core import Context  # noqa: E402
+from homeassistant.helpers import entity_registry as er  # noqa: E402
 from homeassistant.util import dt as dt_util  # noqa: E402
 
 import custom_components  # noqa: E402, F401
 from custom_components.home_keeper_media.const import DOMAIN  # noqa: E402
 from custom_components.home_keeper_media.home_keeper import RECHECK_DELAY  # noqa: E402
+from custom_components.home_keeper_media.runner import DELAY  # noqa: E402
 
 collect_ignore = [] if LIBRARY_SRC else ["with_library"]
 
@@ -230,3 +233,82 @@ async def recheck(hass) -> None:
         hass, dt_util.utcnow() + timedelta(seconds=RECHECK_DELAY + 1)
     )
     await hass.async_block_till_done(wait_background_tasks=True)
+
+
+async def settle(hass, runs: int = 4) -> None:
+    """Let each link do its runs. 1 run can cause the next one."""
+    for _ in range(runs):
+        async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=DELAY + 1))
+        await hass.async_block_till_done(wait_background_tasks=True)
+
+
+@pytest.fixture
+async def media(hass, hk_entry, media_entry) -> Any:
+    """The data of the loaded entry, with Home Keeper, after the first runs."""
+    await settle(hass)
+    return media_entry.runtime_data
+
+
+def add_person(hass, person_id: str, user_id: str | None = None) -> None:
+    """Add a person. ``alex`` has the entity ``person.alex`` and the name ``Alex``."""
+    hass.states.async_set(
+        f"person.{person_id}",
+        "home",
+        {"id": person_id, "user_id": user_id, "friendly_name": person_id.title()},
+    )
+
+
+@pytest.fixture
+def library_list(hass) -> str:
+    """A to-do list of Home Keeper Library, such as the books that a person wants."""
+    registry = er.async_get(hass)
+    key = ("todo", "home_keeper_library", "alex_want")
+    entity_id = registry.async_get_or_create(*key).entity_id
+    hass.states.async_set(entity_id, "0")
+    return str(entity_id)
+
+
+@pytest.fixture
+def alex(hass, hass_admin_user: Any) -> Any:
+    """Alex is an admin."""
+    add_person(hass, "alex", hass_admin_user.id)
+    return hass_admin_user
+
+
+@pytest.fixture
+def sam(hass, hass_read_only_user: Any) -> Any:
+    """Sam is not an admin."""
+    # As each user of Home Assistant who is not an admin, Sam can control entities.
+    hass_read_only_user.mock_policy({"entities": True})
+    add_person(hass, "sam", hass_read_only_user.id)
+    return hass_read_only_user
+
+
+Call = Callable[..., Awaitable[dict[str, Any]]]
+
+
+@pytest.fixture
+def call(hass) -> Call:
+    """Call a service and get its reply. ``user`` is who calls it."""
+
+    async def run(service: str, user: Any = None, **data: Any) -> dict[str, Any]:
+        context = Context(user_id=user.id) if user else Context()
+        return await hass.services.async_call(
+            DOMAIN, service, data, blocking=True, return_response=True, context=context
+        )
+
+    return run
+
+
+@pytest.fixture
+async def home(hass, media, call) -> dict[str, str]:
+    """1 room with 1 bookcase and 2 shelves, and 1 movie on the first shelf: the ids."""
+    ids = {"room": (await call("add_room", name="Den"))["room"]["id"]}
+    case = await call("add_bookcase", room_id=ids["room"], name="Case")
+    ids["bookcase"] = case["bookcase"]["id"]
+    for key, name in (("shelf", "Top"), ("low", "Low")):
+        row = await call("add_shelf", bookcase_id=ids["bookcase"], name=name)
+        ids[key] = row["shelf"]["id"]
+    item = await call("add_item", title="Night Ferry", copy={"shelf_id": ids["shelf"]})
+    ids |= {"item": item["item"]["id"], "copy": item["item"]["copies"][0]["id"]}
+    return ids

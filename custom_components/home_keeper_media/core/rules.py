@@ -59,6 +59,16 @@ def can_be_same(item: Record, other: Record) -> bool:
     return not mine or not theirs or bool(mine & theirs)
 
 
+def copies_by_item(state: State) -> dict[str, list[Record]]:
+    """The copies of each item that has one, the oldest first. For a list of items."""
+    out: dict[str, list[Record]] = {}
+    for copy in sorted(
+        state["copies"].values(), key=lambda c: (c["created_at"], c["id"])
+    ):
+        out.setdefault(copy["item_id"], []).append(copy)
+    return out
+
+
 def copies_of(state: State, item_id: str) -> list[Record]:
     """The copies of an item, the oldest first."""
     rows = [c for c in state["copies"].values() if c["item_id"] == item_id]
@@ -73,6 +83,16 @@ def is_open(loan: Record) -> bool:
     return loan["returned"] is None
 
 
+def is_refused(link: Record | None) -> bool:
+    """Whether a link of ``loan_tasks.py`` says that the user deleted the task."""
+    return link is not None and link.get("task_id", "") is None
+
+
+def wants_task(loan: Record) -> bool:
+    """Whether the loan has a task in Home Keeper now."""
+    return is_open(loan) and loan["due"] is not None
+
+
 def is_overdue(loan: Record, today: str) -> bool:
     """Whether the loan is open and its due date is before *today*."""
     return is_open(loan) and loan["due"] is not None and loan["due"] < today
@@ -84,6 +104,15 @@ def open_loan(state: State, copy_id: str) -> Record | None:
         if loan["copy_id"] == copy_id and is_open(loan):
             return dict(loan)
     return None
+
+
+def open_loans(state: State) -> dict[str, Record]:
+    """The open loan of each copy that is out, by copy id. For a list of copies."""
+    return {
+        loan["copy_id"]: loan
+        for loan in state["loans"].values()
+        if loan["copy_id"] is not None and is_open(loan)
+    }
 
 
 # ── Places ───────────────────────────────────────────────────────────────────
@@ -104,6 +133,14 @@ def shelf_counts(state: State) -> dict[str, int]:
     )
 
 
+def items_on_shelves(state: State) -> dict[str, int]:
+    """The number of different items on each shelf that has one."""
+    pairs = {
+        (c["shelf_id"], c["item_id"]) for c in state["copies"].values() if c["shelf_id"]
+    }
+    return dict(Counter(shelf_id for shelf_id, _ in pairs))
+
+
 def place_path(state: State, shelf_id: str | None) -> tuple[str, ...]:
     """The names of the room, the bookcase and the shelf, or an empty tuple."""
     shelf = state["shelves"].get(shelf_id)
@@ -113,12 +150,17 @@ def place_path(state: State, shelf_id: str | None) -> tuple[str, ...]:
     return state["rooms"][bookcase["room_id"]]["name"], bookcase["name"], shelf["name"]
 
 
-def where_is(state: State, copy: Record) -> tuple[str, Any]:
+def where_is(
+    state: State, copy: Record, loans: dict[str, Record] | None = None
+) -> tuple[str, Any]:
     """Where a copy is now: ``loan``, ``shelf``, ``digital`` or ``none``, and the id.
 
-    ``shelf_id`` stays on a copy that is on loan, so a return needs no memory.
+    ``shelf_id`` stays on a copy that is on loan, so a return needs no memory. For many
+    copies, the caller gives the result of :func:`open_loans`, which reads the loans 1
+    time.
     """
-    if loan := open_loan(state, copy["id"]):
+    loan = open_loan(state, copy["id"]) if loans is None else loans.get(copy["id"])
+    if loan:
         return "loan", loan["id"]
     if copy["format"] == FORMAT_DIGITAL:
         return "digital", None
@@ -141,6 +183,32 @@ def settings_of(state: State, person_id: str) -> Record:
     """The settings of a person, with the default for each missing one."""
     stored: Record = state["people"].get(person_id, {})
     return blank_person() | stored
+
+
+def with_status(state: State, person_id: str, status: str) -> list[Record]:
+    """The items that have this status for a person, the oldest change first."""
+    rows = state["statuses"].get(person_id, {})
+    found = sorted(
+        (row["updated_at"], key) for key, row in rows.items() if row["status"] == status
+    )
+    return [state["items"][key] for _, key in found]
+
+
+def done_in_year(state: State, person_id: str, year: int) -> int:
+    """The number of items that a person finished in a year."""
+    rows = state["statuses"].get(person_id, {}).values()
+    return sum(
+        row["status"] == "done" and (row["finished"] or "").startswith(f"{year:04d}-")
+        for row in rows
+    )
+
+
+def new_names(shown: dict[str, str], now: dict[str, str]) -> dict[str, str]:
+    """The people of *now* who need new entities: *shown* has another name, or none.
+
+    Both are ``{person id: name}``.
+    """
+    return {key: name for key, name in now.items() if shown.get(key) != name}
 
 
 # ── The rules of the document ────────────────────────────────────────────────

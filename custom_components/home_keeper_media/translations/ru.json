@@ -19,6 +19,918 @@
     "home_keeper_not_set_up": {
       "title": "Home Keeper не настроен",
       "description": "Для Home Keeper Media нужна загруженная интеграция Home Keeper. Добавьте или включите интеграцию Home Keeper."
+    },
+    "todo_list_missing": {
+      "title": "Нет списка дел",
+      "description": "Home Keeper Media добавляет покупки в этот список дел: {lists}. Сейчас его нет в Home Assistant. Добавьте список снова или выберите другой с помощью действия `home_keeper_media.set_person_settings`."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "items": {
+        "name": "Объекты"
+      },
+      "loans_out": {
+        "name": "Выдано"
+      },
+      "loans_overdue": {
+        "name": "Просроченные выдачи"
+      },
+      "finished_this_year": {
+        "name": "{person}: завершено в этом году"
+      },
+      "in_progress": {
+        "name": "{person}: в процессе"
+      }
+    },
+    "todo": {
+      "up_next": {
+        "name": "{person}: на очереди"
+      }
+    }
+  },
+  "selector": {
+    "loan_task": {
+      "options": {
+        "out": "Забрать «{title}» у {party}",
+        "in": "Вернуть «{title}»: {party}",
+        "prompt": "Выполнение задачи завершает выдачу."
+      }
+    }
+  },
+  "exceptions": {
+    "not_loaded": {
+      "message": "Home Keeper Media не загружен."
+    },
+    "save_failed": {
+      "message": "Изменение не сохранено. Посмотрите журнал Home Assistant."
+    },
+    "no_person": {
+      "message": "С этим пользователем не связан человек. Укажите человека или свяжите человека с пользователем."
+    },
+    "person_not_found": {
+      "message": "Нет человека с ID {id}."
+    },
+    "todo_entity_not_found": {
+      "message": "{entity_id} не является списком дел другой интеграции."
+    },
+    "todo_not_allowed": {
+      "message": "Изменить этот список дел может только {person} или администратор."
+    },
+    "invalid_field": {
+      "message": "Значение {field} недопустимо."
+    },
+    "field_required": {
+      "message": "{field} обязательно."
+    },
+    "field_too_long": {
+      "message": "{field} слишком длинное. Максимум: {max}."
+    },
+    "out_of_range": {
+      "message": "{field} должно быть от {low} до {high}."
+    },
+    "invalid_date": {
+      "message": "{field} должно быть датой в виде YYYY-MM-DD."
+    },
+    "invalid_choice": {
+      "message": "{field} должно быть одним из значений: {options}."
+    },
+    "invalid_barcode": {
+      "message": "Штрихкод неверен. Проверьте каждую цифру."
+    },
+    "unknown_field": {
+      "message": "Поля {field} нет."
+    },
+    "unknown_kind": {
+      "message": "Вид «{kind}» неизвестен. Используйте один из: {kinds}."
+    },
+    "room_not_found": {
+      "message": "Нет комнаты с ID {id}."
+    },
+    "bookcase_not_found": {
+      "message": "Нет книжного шкафа с ID {id}."
+    },
+    "shelf_not_found": {
+      "message": "Нет полки с ID {id}."
+    },
+    "item_not_found": {
+      "message": "Нет объекта с ID {id}."
+    },
+    "copy_not_found": {
+      "message": "Нет экземпляра с ID {id}."
+    },
+    "loan_not_found": {
+      "message": "Нет выдачи с ID {id}."
+    },
+    "photo_not_found": {
+      "message": "Нет фотографии с ID {id}."
+    },
+    "status_not_found": {
+      "message": "У человека нет статуса для этого объекта."
+    },
+    "library_slow": {
+      "message": "Home Keeper Library не ответил вовремя. Изменение ещё может прийти. Посмотрите комнаты и полки, прежде чем повторить попытку."
+    },
+    "places_shared": {
+      "message": "Комнатами и полками управляет Home Keeper Library. Повторите попытку после его запуска."
+    },
+    "room_not_empty": {
+      "message": "В комнате есть книжные шкафы: {count}. Используйте force, чтобы удалить и их."
+    },
+    "bookcase_not_empty": {
+      "message": "В книжном шкафу есть полки: {count}. Используйте force, чтобы удалить и их."
+    },
+    "shelf_not_empty": {
+      "message": "На полке есть экземпляры: {count}. Используйте force, чтобы оставить их без полки."
+    },
+    "digital_no_shelf": {
+      "message": "На полке может быть только физический экземпляр. Измените формат или уберите полку."
+    },
+    "digital_no_loan": {
+      "message": "Выдать можно только физический экземпляр."
+    },
+    "copy_already_lent": {
+      "message": "Экземпляр выдан. Сначала верните выдачу."
+    },
+    "due_before_start": {
+      "message": "Срок возврата раньше даты начала."
+    },
+    "returned_before_start": {
+      "message": "Дата возврата раньше даты начала."
+    },
+    "loan_already_returned": {
+      "message": "Выдача уже возвращена."
+    },
+    "not_on_wishlist": {
+      "message": "Объекта нет ни в одном списке желаний."
+    },
+    "document_damaged": {
+      "message": "Сохранённые данные повреждены в {section}. Файл остаётся без изменений. Восстановите его из резервной копии и перезагрузите Home Keeper Media."
+    },
+    "document_missing": {
+      "message": "Файл с сохранёнными данными отсутствует: {file}. Восстановите его из резервной копии и перезагрузите Home Keeper Media. Чтобы начать с нуля, удалите Home Keeper Media и добавьте снова."
+    },
+    "document_unknown_kind": {
+      "message": "В сохранённых данных есть объект вида «{kind}». Эта версия знает: {kinds}. Обновите Home Keeper Media."
+    },
+    "document_newer": {
+      "message": "Сохранённые данные имеют формат {format}. Эта версия читает формат {known} или ниже. Обновите Home Keeper Media."
+    },
+    "import_damaged": {
+      "message": "Документ повреждён в {section}."
+    },
+    "import_newer": {
+      "message": "Документ имеет формат {format}. Эта версия читает формат {known} или ниже."
+    },
+    "import_double": {
+      "message": "В документе есть запись {id} больше 1 раза."
+    },
+    "import_no_record": {
+      "message": "{field} {id} нет в документе."
+    },
+    "import_share_kept": {
+      "message": "{id} не показывает свой статус. Импорт сохраняет эту настройку."
+    },
+    "import_other_item": {
+      "message": "Запись {id} относится к другому объекту."
+    }
+  },
+  "services": {
+    "add_room": {
+      "name": "Добавить комнату",
+      "description": "Добавить комнату.",
+      "fields": {
+        "name": {
+          "name": "Название",
+          "description": "Отображаемое название."
+        },
+        "area_id": {
+          "name": "Пространство",
+          "description": "Пространство Home Assistant для комнаты."
+        },
+        "order": {
+          "name": "Порядок",
+          "description": "Позиция сортировки. Меньшее значение идёт первым."
+        }
+      }
+    },
+    "update_room": {
+      "name": "Изменить комнату",
+      "description": "Изменить комнату.",
+      "fields": {
+        "room_id": {
+          "name": "Комната",
+          "description": "ID комнаты."
+        },
+        "name": {
+          "name": "Название",
+          "description": "Отображаемое название."
+        },
+        "area_id": {
+          "name": "Пространство",
+          "description": "Пространство Home Assistant для комнаты."
+        },
+        "order": {
+          "name": "Порядок",
+          "description": "Позиция сортировки. Меньшее значение идёт первым."
+        }
+      }
+    },
+    "delete_room": {
+      "name": "Удалить комнату",
+      "description": "Удалить комнату. Для комнаты с книжными шкафами нужен force.",
+      "fields": {
+        "room_id": {
+          "name": "Комната",
+          "description": "ID комнаты."
+        },
+        "force": {
+          "name": "Принудительно",
+          "description": "Удалить и содержимое. Экземпляры останутся без полки."
+        }
+      }
+    },
+    "add_bookcase": {
+      "name": "Добавить книжный шкаф",
+      "description": "Добавить книжный шкаф в комнату.",
+      "fields": {
+        "room_id": {
+          "name": "Комната",
+          "description": "ID комнаты."
+        },
+        "name": {
+          "name": "Название",
+          "description": "Отображаемое название."
+        },
+        "note": {
+          "name": "Заметка",
+          "description": "Короткая заметка."
+        },
+        "order": {
+          "name": "Порядок",
+          "description": "Позиция сортировки. Меньшее значение идёт первым."
+        }
+      }
+    },
+    "update_bookcase": {
+      "name": "Изменить книжный шкаф",
+      "description": "Изменить книжный шкаф или переместить его в другую комнату.",
+      "fields": {
+        "bookcase_id": {
+          "name": "Книжный шкаф",
+          "description": "ID книжного шкафа."
+        },
+        "room_id": {
+          "name": "Комната",
+          "description": "ID комнаты."
+        },
+        "name": {
+          "name": "Название",
+          "description": "Отображаемое название."
+        },
+        "note": {
+          "name": "Заметка",
+          "description": "Короткая заметка."
+        },
+        "order": {
+          "name": "Порядок",
+          "description": "Позиция сортировки. Меньшее значение идёт первым."
+        }
+      }
+    },
+    "delete_bookcase": {
+      "name": "Удалить книжный шкаф",
+      "description": "Удалить книжный шкаф. Для шкафа с полками нужен force.",
+      "fields": {
+        "bookcase_id": {
+          "name": "Книжный шкаф",
+          "description": "ID книжного шкафа."
+        },
+        "force": {
+          "name": "Принудительно",
+          "description": "Удалить и содержимое. Экземпляры останутся без полки."
+        }
+      }
+    },
+    "add_shelf": {
+      "name": "Добавить полку",
+      "description": "Добавить полку в книжный шкаф.",
+      "fields": {
+        "bookcase_id": {
+          "name": "Книжный шкаф",
+          "description": "ID книжного шкафа."
+        },
+        "name": {
+          "name": "Название",
+          "description": "Отображаемое название."
+        },
+        "order": {
+          "name": "Порядок",
+          "description": "Позиция сортировки. Меньшее значение идёт первым."
+        }
+      }
+    },
+    "update_shelf": {
+      "name": "Изменить полку",
+      "description": "Изменить полку или переместить её в другой книжный шкаф.",
+      "fields": {
+        "shelf_id": {
+          "name": "Полка",
+          "description": "ID полки."
+        },
+        "bookcase_id": {
+          "name": "Книжный шкаф",
+          "description": "ID книжного шкафа."
+        },
+        "name": {
+          "name": "Название",
+          "description": "Отображаемое название."
+        },
+        "order": {
+          "name": "Порядок",
+          "description": "Позиция сортировки. Меньшее значение идёт первым."
+        }
+      }
+    },
+    "delete_shelf": {
+      "name": "Удалить полку",
+      "description": "Удалить полку. Для полки с экземплярами нужен force.",
+      "fields": {
+        "shelf_id": {
+          "name": "Полка",
+          "description": "ID полки."
+        },
+        "force": {
+          "name": "Принудительно",
+          "description": "Удалить и содержимое. Экземпляры останутся без полки."
+        }
+      }
+    },
+    "add_item": {
+      "name": "Добавить объект",
+      "description": "Добавить объект. Тот же вызов может добавить экземпляр на полку.",
+      "fields": {
+        "title": {
+          "name": "Название",
+          "description": "Название объекта."
+        },
+        "kind": {
+          "name": "Вид",
+          "description": "Вид объекта. Используйте «other» для музыки, игр и всего остального."
+        },
+        "creators": {
+          "name": "Авторы",
+          "description": "Кто создал объект, например исполнители."
+        },
+        "year": {
+          "name": "Год",
+          "description": "Год первого выпуска."
+        },
+        "barcode": {
+          "name": "Штрихкод",
+          "description": "Код EAN или UPC."
+        },
+        "description": {
+          "name": "Описание",
+          "description": "Описание объекта."
+        },
+        "genres": {
+          "name": "Жанры",
+          "description": "Жанры объекта."
+        },
+        "tags": {
+          "name": "Метки",
+          "description": "Метки объекта."
+        },
+        "notes": {
+          "name": "Заметки",
+          "description": "Заметки, которые может читать каждый пользователь."
+        },
+        "refs": {
+          "name": "ID в каталогах",
+          "description": "ID объекта в каждом каталоге."
+        },
+        "movie": {
+          "name": "Сведения о фильме",
+          "description": "Поля original_title, runtime, directors и cast."
+        },
+        "other": {
+          "name": "Другие сведения",
+          "description": "Поле label, например «Винил» или «Настольная игра»."
+        },
+        "copy": {
+          "name": "Новый экземпляр",
+          "description": "Поля экземпляра, который добавляется вместе с объектом, например shelf_id и format."
+        }
+      }
+    },
+    "update_item": {
+      "name": "Изменить объект",
+      "description": "Изменить сведения об объекте.",
+      "fields": {
+        "item_id": {
+          "name": "Объект",
+          "description": "ID объекта."
+        },
+        "title": {
+          "name": "Название",
+          "description": "Название объекта."
+        },
+        "kind": {
+          "name": "Вид",
+          "description": "Вид объекта. Используйте «other» для музыки, игр и всего остального."
+        },
+        "creators": {
+          "name": "Авторы",
+          "description": "Кто создал объект, например исполнители."
+        },
+        "year": {
+          "name": "Год",
+          "description": "Год первого выпуска."
+        },
+        "barcode": {
+          "name": "Штрихкод",
+          "description": "Код EAN или UPC."
+        },
+        "description": {
+          "name": "Описание",
+          "description": "Описание объекта."
+        },
+        "genres": {
+          "name": "Жанры",
+          "description": "Жанры объекта."
+        },
+        "tags": {
+          "name": "Метки",
+          "description": "Метки объекта."
+        },
+        "notes": {
+          "name": "Заметки",
+          "description": "Заметки, которые может читать каждый пользователь."
+        },
+        "refs": {
+          "name": "ID в каталогах",
+          "description": "ID объекта в каждом каталоге."
+        },
+        "movie": {
+          "name": "Сведения о фильме",
+          "description": "Поля original_title, runtime, directors и cast."
+        },
+        "other": {
+          "name": "Другие сведения",
+          "description": "Поле label, например «Винил» или «Настольная игра»."
+        }
+      }
+    },
+    "delete_item": {
+      "name": "Удалить объект",
+      "description": "Удалить объект с его экземплярами, выдачами и статусами.",
+      "fields": {
+        "item_id": {
+          "name": "Объект",
+          "description": "ID объекта."
+        }
+      }
+    },
+    "add_copy": {
+      "name": "Добавить экземпляр",
+      "description": "Добавить экземпляр объекта. Первый экземпляр убирает объект из списка желаний.",
+      "fields": {
+        "item_id": {
+          "name": "Объект",
+          "description": "ID объекта."
+        },
+        "shelf_id": {
+          "name": "Полка",
+          "description": "ID полки. Пусто, если полки нет."
+        },
+        "format": {
+          "name": "Формат",
+          "description": "Формат экземпляра."
+        },
+        "edition": {
+          "name": "Издание",
+          "description": "Издание экземпляра."
+        },
+        "condition": {
+          "name": "Состояние",
+          "description": "Состояние экземпляра."
+        },
+        "acquired": {
+          "name": "Приобретено",
+          "description": "Дата приобретения экземпляра."
+        },
+        "acquired_from": {
+          "name": "Источник",
+          "description": "Магазин или человек."
+        },
+        "price": {
+          "name": "Цена",
+          "description": "Уплаченная цена."
+        },
+        "value": {
+          "name": "Стоимость",
+          "description": "Текущая стоимость экземпляра."
+        },
+        "note": {
+          "name": "Заметка",
+          "description": "Короткая заметка."
+        }
+      }
+    },
+    "update_copy": {
+      "name": "Изменить экземпляр",
+      "description": "Изменить экземпляр.",
+      "fields": {
+        "copy_id": {
+          "name": "Экземпляр",
+          "description": "ID экземпляра."
+        },
+        "shelf_id": {
+          "name": "Полка",
+          "description": "ID полки. Пусто, если полки нет."
+        },
+        "format": {
+          "name": "Формат",
+          "description": "Формат экземпляра."
+        },
+        "edition": {
+          "name": "Издание",
+          "description": "Издание экземпляра."
+        },
+        "condition": {
+          "name": "Состояние",
+          "description": "Состояние экземпляра."
+        },
+        "acquired": {
+          "name": "Приобретено",
+          "description": "Дата приобретения экземпляра."
+        },
+        "acquired_from": {
+          "name": "Источник",
+          "description": "Магазин или человек."
+        },
+        "price": {
+          "name": "Цена",
+          "description": "Уплаченная цена."
+        },
+        "value": {
+          "name": "Стоимость",
+          "description": "Текущая стоимость экземпляра."
+        },
+        "note": {
+          "name": "Заметка",
+          "description": "Короткая заметка."
+        }
+      }
+    },
+    "move_copy": {
+      "name": "Переместить экземпляр",
+      "description": "Переместить экземпляр на полку.",
+      "fields": {
+        "copy_id": {
+          "name": "Экземпляр",
+          "description": "ID экземпляра."
+        },
+        "shelf_id": {
+          "name": "Полка",
+          "description": "ID полки. Пусто, если полки нет."
+        }
+      }
+    },
+    "delete_copy": {
+      "name": "Удалить экземпляр",
+      "description": "Удалить экземпляр и его выдачи.",
+      "fields": {
+        "copy_id": {
+          "name": "Экземпляр",
+          "description": "ID экземпляра."
+        }
+      }
+    },
+    "lend_copy": {
+      "name": "Выдать экземпляр",
+      "description": "Выдать экземпляр другому человеку.",
+      "fields": {
+        "copy_id": {
+          "name": "Экземпляр",
+          "description": "ID экземпляра."
+        },
+        "party": {
+          "name": "Другой человек",
+          "description": "Имя другого человека в выдаче."
+        },
+        "started": {
+          "name": "Начато",
+          "description": "Дата начала."
+        },
+        "due": {
+          "name": "Срок",
+          "description": "Срок возврата."
+        },
+        "note": {
+          "name": "Заметка",
+          "description": "Короткая заметка."
+        },
+        "format": {
+          "name": "Формат",
+          "description": "Формат экземпляра."
+        }
+      }
+    },
+    "borrow_item": {
+      "name": "Добавить взятый объект",
+      "description": "Записать объект, который человек взял на время.",
+      "fields": {
+        "item_id": {
+          "name": "Объект",
+          "description": "ID объекта."
+        },
+        "person_id": {
+          "name": "Человек",
+          "description": "ID или объект Home Assistant человека. По умолчанию это человек пользователя."
+        },
+        "party": {
+          "name": "Другой человек",
+          "description": "Имя другого человека в выдаче."
+        },
+        "started": {
+          "name": "Начато",
+          "description": "Дата начала."
+        },
+        "due": {
+          "name": "Срок",
+          "description": "Срок возврата."
+        },
+        "note": {
+          "name": "Заметка",
+          "description": "Короткая заметка."
+        },
+        "format": {
+          "name": "Формат",
+          "description": "Формат экземпляра."
+        }
+      }
+    },
+    "return_loan": {
+      "name": "Вернуть выдачу",
+      "description": "Записать возврат выдачи.",
+      "fields": {
+        "loan_id": {
+          "name": "Выдача",
+          "description": "ID выдачи."
+        },
+        "returned": {
+          "name": "Возвращено",
+          "description": "Дата возврата. По умолчанию сегодня."
+        }
+      }
+    },
+    "update_loan": {
+      "name": "Изменить выдачу",
+      "description": "Изменить выдачу.",
+      "fields": {
+        "loan_id": {
+          "name": "Выдача",
+          "description": "ID выдачи."
+        },
+        "party": {
+          "name": "Другой человек",
+          "description": "Имя другого человека в выдаче."
+        },
+        "started": {
+          "name": "Начато",
+          "description": "Дата начала."
+        },
+        "due": {
+          "name": "Срок",
+          "description": "Срок возврата."
+        },
+        "returned": {
+          "name": "Возвращено",
+          "description": "Дата возврата. Пустое значение снова открывает выдачу."
+        },
+        "note": {
+          "name": "Заметка",
+          "description": "Короткая заметка."
+        },
+        "format": {
+          "name": "Формат",
+          "description": "Формат экземпляра."
+        }
+      }
+    },
+    "delete_loan": {
+      "name": "Удалить выдачу",
+      "description": "Удалить выдачу и её задачу Home Keeper.",
+      "fields": {
+        "loan_id": {
+          "name": "Выдача",
+          "description": "ID выдачи."
+        }
+      }
+    },
+    "add_to_wishlist": {
+      "name": "Добавить в желания",
+      "description": "Поместить объект в список желаний человека или изменить его запись.",
+      "fields": {
+        "item_id": {
+          "name": "Объект",
+          "description": "ID объекта."
+        },
+        "person_id": {
+          "name": "Человек",
+          "description": "ID или объект Home Assistant человека. По умолчанию это человек пользователя."
+        },
+        "buy": {
+          "name": "Купить",
+          "description": "Поместить объект в список дел с желаниями человека."
+        }
+      }
+    },
+    "remove_from_wishlist": {
+      "name": "Убрать из желаний",
+      "description": "Убрать объект из списка желаний.",
+      "fields": {
+        "item_id": {
+          "name": "Объект",
+          "description": "ID объекта."
+        }
+      }
+    },
+    "set_status": {
+      "name": "Задать статус",
+      "description": "Задать статус объекта для человека. Пользователь без прав администратора может задать только свой статус.",
+      "fields": {
+        "item_id": {
+          "name": "Объект",
+          "description": "ID объекта."
+        },
+        "person_id": {
+          "name": "Человек",
+          "description": "ID или объект Home Assistant человека. По умолчанию это человек пользователя."
+        },
+        "status": {
+          "name": "Статус",
+          "description": "Статус объекта для человека."
+        },
+        "rating": {
+          "name": "Оценка",
+          "description": "Оценка от 1 до 5."
+        },
+        "started": {
+          "name": "Начато",
+          "description": "Дата начала."
+        },
+        "finished": {
+          "name": "Завершено",
+          "description": "Дата, когда человек завершил объект."
+        },
+        "times": {
+          "name": "Количество раз",
+          "description": "Сколько раз человек завершил объект."
+        },
+        "private_notes": {
+          "name": "Личные заметки",
+          "description": "Заметки, которые может читать только этот человек."
+        }
+      }
+    },
+    "clear_status": {
+      "name": "Очистить статус",
+      "description": "Удалить статус, оценку и заметки человека для объекта. Пользователь без прав администратора может очистить только свой статус.",
+      "fields": {
+        "item_id": {
+          "name": "Объект",
+          "description": "ID объекта."
+        },
+        "person_id": {
+          "name": "Человек",
+          "description": "ID или объект Home Assistant человека. По умолчанию это человек пользователя."
+        }
+      }
+    },
+    "set_person_settings": {
+      "name": "Задать настройки человека",
+      "description": "Задать настройки медиа для человека. Пользователь без прав администратора может задать только свой показ статуса и свою цель.",
+      "fields": {
+        "person_id": {
+          "name": "Человек",
+          "description": "ID или объект Home Assistant человека. По умолчанию это человек пользователя."
+        },
+        "share_status": {
+          "name": "Показывать статус",
+          "description": "Другие пользователи видят статус. Если выключено, датчики и список дел человека недоступны."
+        },
+        "yearly_goal": {
+          "name": "Цель на год",
+          "description": "Число объектов, которые нужно завершить в этом году."
+        },
+        "wishlist_todo": {
+          "name": "Список желаний",
+          "description": "Список дел для объектов, которые нужно купить. Задать его может только администратор."
+        }
+      }
+    },
+    "export_data": {
+      "name": "Экспорт данных",
+      "description": "Вернуть все данные. Личные заметки других людей пропускаются."
+    },
+    "import_data": {
+      "name": "Импорт данных",
+      "description": "Импортировать данные экспорта. Совпадающие записи обновляются, а все остальные остаются.",
+      "fields": {
+        "document": {
+          "name": "Документ",
+          "description": "Ответ службы экспорта или его данные."
+        },
+        "dry_run": {
+          "name": "Пробный запуск",
+          "description": "Только показать изменения импорта."
+        }
+      }
+    },
+    "list_items": {
+      "name": "Список объектов",
+      "description": "Вернуть объекты, которые подходят под фильтры.",
+      "fields": {
+        "query": {
+          "name": "Поиск",
+          "description": "Текст в названии, авторах, жанрах или метках."
+        },
+        "kind": {
+          "name": "Вид",
+          "description": "Вид объекта. Используйте «other» для музыки, игр и всего остального."
+        },
+        "barcode": {
+          "name": "Штрихкод",
+          "description": "Код EAN или UPC."
+        },
+        "room_id": {
+          "name": "Комната",
+          "description": "ID комнаты."
+        },
+        "shelf_id": {
+          "name": "Полка",
+          "description": "ID полки."
+        },
+        "format": {
+          "name": "Формат",
+          "description": "Формат экземпляра."
+        },
+        "owned": {
+          "name": "В наличии",
+          "description": "Только объекты с экземпляром или только объекты без экземпляра."
+        },
+        "wishlist": {
+          "name": "Список желаний",
+          "description": "Только объекты из списка желаний или только объекты вне списков желаний."
+        },
+        "status": {
+          "name": "Статус",
+          "description": "Статус объекта для человека."
+        },
+        "person_id": {
+          "name": "Человек",
+          "description": "ID или объект Home Assistant человека. По умолчанию это человек пользователя."
+        },
+        "limit": {
+          "name": "Лимит",
+          "description": "Наибольшее число объектов."
+        }
+      }
+    },
+    "get_item": {
+      "name": "Получить объект",
+      "description": "Вернуть объект с его экземплярами и выдачами.",
+      "fields": {
+        "item_id": {
+          "name": "Объект",
+          "description": "ID объекта."
+        }
+      }
+    },
+    "list_places": {
+      "name": "Список мест",
+      "description": "Вернуть комнаты, книжные шкафы и полки."
+    },
+    "list_loans": {
+      "name": "Список выдач",
+      "description": "Вернуть выдачи.",
+      "fields": {
+        "open": {
+          "name": "Открытые",
+          "description": "Только открытые выдачи или только возвращённые выдачи."
+        },
+        "direction": {
+          "name": "Направление",
+          "description": "«out» для выданного объекта, «in» для взятого объекта."
+        }
+      }
+    },
+    "list_people": {
+      "name": "Список людей",
+      "description": "Вернуть людей и их настройки медиа."
     }
   }
 }

@@ -47,7 +47,9 @@ Run the cheapest tier first.
 ## Property tests
 
 - Write a property test when the claim is about a whole domain. Write an ordinary test for 1 case.
-- `HKM_HYPOTHESIS_PROFILE` selects `dev` (default), `ci` (the same inputs in each run) or `mutmut`.
+- `HKM_HYPOTHESIS_PROFILE` selects `dev` (default), `ci` (the same inputs in each run),
+  `nightly` or `mutmut`. Run `bash ci/test-models.sh` after a change of a model: `ci` cannot find a
+  new sequence. Pin each sequence that it finds as a test of its own.
   The scripts set it.
 - If a property fails for an input that cannot occur, limit its generator. Never weaken the
   assertion.

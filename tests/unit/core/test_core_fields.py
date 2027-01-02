@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+import json
 from datetime import date
+from pathlib import Path
 
 import pytest
+from core_support import examples
 from hypothesis import example, given, settings
 from hypothesis import strategies as st
 
@@ -120,6 +123,15 @@ def test_barcode_form():
         assert key_of(f.barcode, bad, "x")[0] == "invalid_barcode"
 
 
+FOLD_CASES = json.loads(Path(__file__).with_name("fold_cases.json").read_text("utf-8"))
+
+
+@pytest.mark.parametrize("case", FOLD_CASES, ids=lambda case: case["case"])
+def test_fold_gives_the_key_of_each_title(case):
+    """With other keys, the links of an old document find nothing."""
+    assert f.fold(case["title"]) == case["key"]
+
+
 def test_fold():
     assert f.fold("  Amélie: The   Movie!") == "amelie the movie"
     assert f.fold("STRASSE") == f.fold("Straße")
@@ -128,7 +140,7 @@ def test_fold():
     assert f.fold(None) == ""
 
 
-@settings(max_examples=1000)
+@settings(max_examples=examples(1000))
 @example("\u03d3")
 @example("\u1fbe\u0345")
 @given(st.text())

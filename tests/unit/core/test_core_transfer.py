@@ -7,7 +7,7 @@ import json
 import re
 
 import pytest
-from core_support import NOW, TODAY, context, hex_context, small
+from core_support import NOW, TODAY, context, examples, hex_context, small, todo_link
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
@@ -511,15 +511,71 @@ def test_names_with_only_signs_are_different_names(state):
 
 
 def test_a_to_do_item_goes_with_its_wish(state):
-    state |= {"local": {"todo": {"n5": "t"}}}
+    state |= {"local": {"todo": {"n5": todo_link()}}}
+    leaves = {"todo.alex u1": {"entity_id": "todo.alex", "uid": "u1"}}
     wish = {"person_id": "alex", "added_at": NOW}
-    for new, gone in (
-        (wish, []),
-        (None, [tr.Dropped("todo", "n5", "t")]),
-        (wish | {"person_id": "sam"}, [tr.Dropped("todo", "n5", "t")]),
+    for new, local in (
+        (wish, state["local"]),
+        (None, {"todo": {}, "todo_remove": leaves}),
+        (wish | {"person_id": "sam"}, {"todo": {}, "todo_remove": leaves}),
     ):
         result = plan(state, {"format": 1, "items": [{"id": "n5", "wishlist": new}]})
-        assert result.dropped == gone
+        assert result.state["local"] == local
+
+
+def test_a_loan_that_an_import_opens_again_keeps_its_task(state):
+    state = tr.remember(state, "tasks", "n7", {"task_id": "t"}).state
+    data = transfer.build_export(state)
+    assert plan(state, data).state["local"] == state["local"]
+    ended = tr.update_loan(state, "n7", {"returned": "2027-01-01"}).state
+    result = plan(ended, data)
+    assert result.state["loans"]["n7"]["returned"] is None
+    link = {"task_id": "t", "due": None}
+    assert result.state["local"]["tasks"] == {"n7": link}
+    both_ended = transfer.build_export(ended)
+    assert plan(ended, both_ended).state["local"] == ended["local"]
+
+
+def kept(result):
+    return [
+        (p.section, p.index, p.error.key, p.error.placeholders) for p in result.kept
+    ]
+
+
+def test_an_import_does_not_share_the_status_of_a_person(state):
+    row = {"person_id": "sam", "share_status": True, "yearly_goal": 7}
+    data = {"format": 1, "people": [{"person_id": "alex"}, row]}
+    new = plan(state, data)
+    assert (new.state["people"]["sam"]["share_status"], kept(new)) == (True, [])
+    state = tr.set_person(state, "sam", {"share_status": False}).state
+    result = plan(state, data)
+    assert result.state["people"]["sam"]["share_status"] is False
+    assert result.state["people"]["sam"]["yearly_goal"] == 7
+    assert kept(result) == [("people", 1, "import_share_kept", {"id": "sam"})]
+    assert result.problems == []
+    # An import can stop it, and says nothing when it changes nothing.
+    off = {"format": 1, "people": [{"person_id": "alex", "share_status": False}]}
+    assert plan(state, off).state["people"]["alex"]["share_status"] is False
+    assert kept(plan(state, {"format": 1, "people": [{"person_id": "sam"}]})) == []
+
+
+def test_an_import_checks_the_to_do_list(state):
+    def run(todo, lists):
+        row = {"person_id": "alex", "wishlist_todo": todo, "yearly_goal": 8}
+        data = {"format": 1, "people": [{"person_id": "sam"}, row]}
+        result = transfer.plan_import(state, data, context("z"), lists)
+        assert result.state["people"]["alex"]["yearly_goal"] == 8
+        return result.state["people"]["alex"]["wishlist_todo"], kept(result)
+
+    bad = ("people", 1, "todo_entity_not_found", {"entity_id": "todo.x"})
+    assert run("todo.x", ["todo.shop"]) == (None, [bad])
+    assert run("todo.shop", ["todo.shop"]) == ("todo.shop", [])
+    assert run(None, []) == (None, [])
+    assert run("todo.x", None) == ("todo.x", [])
+    # The list of now stays, also while Home Assistant does not have it.
+    state = tr.set_person(state, "alex", {"wishlist_todo": "todo.old"}).state
+    assert run("todo.old", []) == ("todo.old", [])
+    assert run("todo.x", []) == ("todo.old", [bad])
 
 
 def test_new_records_of_an_import_have_the_time_of_the_import():
@@ -779,7 +835,7 @@ _files = st.fixed_dictionaries(
 )
 
 
-@settings(max_examples=300)
+@settings(max_examples=examples(300))
 @given(st.lists(_files, min_size=2, max_size=3))
 def test_an_import_mixes_no_records_and_is_the_same_2_times(files):
     """Each good row has its own record, whatever ids and titles a file has."""
@@ -823,3 +879,51 @@ def test_a_person_has_a_status_for_each_item(state):
     assert result.problems == []
     saved = result.state["statuses"]["sam"]
     assert {item: row["rating"] for item, row in saved.items()} == {"n5": 2, "n8": 4}
+
+
+def test_the_first_copy_of_a_file_takes_the_item_off_the_wishlist():
+    """As the service does it. The file can also say that the item stays there."""
+    state = tr.add_item(small(context()), {"title": "Dawn"}, context("a")).state
+    key = next(k for k, item in state["items"].items() if item["title"] == "Dawn")
+    state = tr.wish(state, key, "alex", context("w"), buy=True).state
+    state = tr.remember(state, "todo", key, todo_link()).state
+    copies = [{"id": name, "item_id": key, "format": "dvd"} for name in ("p", "q")]
+    data = {"format": 1, "copies": copies}
+
+    def wish_of(state):
+        return state["items"][key]["wishlist"]
+
+    result = plan(state, data)
+    assert result.problems == []
+    assert wish_of(result.state) is None
+    assert result.state["local"]["todo"] == {}
+    assert len(result.state["local"]["todo_remove"]) == 1
+    assert (result.created, result.updated) == ({"copies": 2}, {"items": 1})
+    row = {"id": key, "title": "Dusk"}
+    result = plan(state, data | {"items": [row]})
+    assert wish_of(result.state) is None
+    assert result.updated == {"items": 1}
+    row["wishlist"] = tr.wish(state, key, "alex", context("t")).record["wishlist"]
+    result = plan(state, data | {"items": [row]})
+    assert wish_of(result.state)["person_id"] == "alex"
+    # A change of a copy and a second copy say nothing about the wish.
+    state = plan(state, data | {"copies": copies[:1]}).state
+    state = tr.wish(state, key, "alex", context("v")).state
+    for copy_row in copies:
+        result = plan(state, data | {"copies": [copy_row | {"note": "x"}]})
+        assert wish_of(result.state) is not None
+
+
+def test_a_row_can_name_a_record_that_is_not_in_the_file(state):
+    (item_id, *_), (shelf_id, *_) = state["items"], state["shelves"]
+    data = {
+        "format": 1,
+        "copies": [
+            {"id": "p", "item_id": item_id, "format": "dvd", "shelf_id": shelf_id}
+        ],
+        "statuses": [{"person_id": "kim", "item_id": item_id, "status": "want"}],
+    }
+    result = plan(state, data)
+    assert result.problems == []
+    assert result.state["copies"]["p"]["shelf_id"] == shelf_id
+    assert result.state["statuses"]["kim"][item_id]["status"] == "want"

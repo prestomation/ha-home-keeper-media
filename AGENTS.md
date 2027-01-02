@@ -34,7 +34,9 @@ gates. Read the rules file for your topic before you change code or push.
 - Home Keeper and Home Keeper Library are `after_dependencies`. Without Home Keeper, a repair
   issue shows and the entry stays loaded.
 - The general word for a movie, a game or a record is "item".
-- The store, the services and the frontend come in later PRs.
+- Storage: 1 JSON document, `.storage/home_keeper_media`, changed only through `MediaStore`.
+- The links to Home Keeper, to Home Keeper Library and to the to-do lists run in the background.
+- The frontend comes in a later PR.
   [DEVELOPING.md](docs/DEVELOPING.md) lists each automated check, and the ones that come with the
   frontend.
 
@@ -95,7 +97,7 @@ gates. Read the rules file for your topic before you change code or push.
 - **A data change never reloads the entry.** The same test lists the only places that may reload.
 - **Every data action is a `home_keeper_media.*` service.** A websocket command never replaces it
   ([services-and-events.md](.amazonq/rules/services-and-events.md)).
-- **Gate an admin-only operation in the command and in the service**
+- **Only `services.async_run` runs a service or its websocket twin.** The admin gate is there
   ([architecture.md](.amazonq/rules/architecture.md#privilege-model)).
 - **Every state change fires a `home_keeper_media_<noun>_<verb>` event.**
 - **Every surface is declared in `api_surface.py`.**

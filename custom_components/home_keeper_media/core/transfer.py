@@ -28,7 +28,7 @@ import json
 import re
 import uuid
 from collections import Counter
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -46,7 +46,6 @@ from .models import (
     COPY_FIELDS,
     DIRECTIONS,
     FORMAT,
-    FORMAT_DIGITAL,
     ITEM_FIELDS,
     KIND_OTHER,
     KINDS,
@@ -69,7 +68,14 @@ from .models import (
     check_item,
     check_wishlist,
 )
-from .transitions import Context, Draft, Dropped, check_loan
+from .transitions import (
+    Context,
+    Draft,
+    check_copy,
+    check_free,
+    check_loan,
+    clear_wishlist,
+)
 
 #: An id from a file goes into paths and addresses, so it has only safe characters.
 _ID = re.compile(r"[A-Za-z0-9_-]{1,64}")
@@ -102,7 +108,7 @@ def build_export(state: State) -> Record:
 
 @dataclass(frozen=True)
 class Problem:
-    """A record that the import left out."""
+    """A record, or a setting of a person, that the import left out."""
 
     section: str
     index: int
@@ -117,7 +123,8 @@ class ImportPlan:
     created: dict[str, int] = field(default_factory=dict)
     updated: dict[str, int] = field(default_factory=dict)
     problems: list[Problem] = field(default_factory=list)
-    dropped: list[Dropped] = field(default_factory=list)
+    #: The settings of the file that the import did not take. The rest of the row is in.
+    kept: list[Problem] = field(default_factory=list)
 
 
 @dataclass
@@ -144,15 +151,21 @@ def _fill(record: Record, values: Record) -> Record:
 
 
 class _Import:
-    def __init__(self, state: State, data: Record, ctx: Context) -> None:
+    def __init__(
+        self, state: State, data: Record, ctx: Context, lists: Collection[str] | None
+    ) -> None:
+        self.lists = lists
         self.draft = Draft(state)
         self.ctx = ctx
-        self.plan = ImportPlan(self.draft.state, dropped=self.draft.dropped)
+        self.plan = ImportPlan(self.draft.state)
         self.shared = state["shelf_owner"] is not None
         #: ``{section: {id in the file: id here}}``.
         self.ids: dict[str, dict[str, str]] = {name: {} for name in RECORD_SECTIONS}
         #: The items that a row found by the title.
         self.found: set[str] = set()
+        #: The items that the file puts on the wishlist, and the ones that it changes.
+        self.wishes: set[str] = set()
+        self.changed: set[str] = set()
         self.seen: set[tuple[str, ...]] = set()
         self.rows_without_id: Counter[str] = Counter()
         self.data: dict[str, list[Any]] = {}
@@ -267,9 +280,11 @@ class _Import:
     def ref(self, section: str, row: Record, name: str) -> str:
         """The id here of the record that *row* names."""
         raw = text(row.get(name), name, MAX_SHORT, required=True)
-        if raw not in self.ids[section]:
+        if raw in self.ids[section]:
+            return self.ids[section][raw]
+        if raw not in self.draft.state[section]:
             raise MediaError("import_no_record", field=name, id=raw)
-        return self.ids[section][raw]
+        return raw
 
     def remember(self, row: _Row) -> None:
         """Let a later row name this record by the id of the file."""
@@ -354,13 +369,17 @@ class _Import:
     def item(self, row: _Row) -> None:
         new = row.result
         old = self.draft.state["items"].get(row.key)
+        if row.values.get("wishlist"):
+            self.wishes.add(row.key)
+        if new != old:
+            self.changed.add(row.key)
         if old:
             given = "updated_at" in row.values and row.key not in self.found
             if new != old and not given:
                 new["updated_at"] = self.ctx.now
             person = (new["wishlist"] or {}).get("person_id")
             if old["wishlist"] and old["wishlist"]["person_id"] != person:
-                self.draft.drop_local("todo", row.key)
+                self.draft.leave_list(row.key)
         self.store(row, new)
 
     # ── Copies and loans ─────────────────────────────────────────────────────
@@ -391,14 +410,22 @@ class _Import:
             new["created_at"] = timestamp(data["created_at"], "created_at")
         if data.get("shelf_id"):
             new["shelf_id"] = self.ref("shelves", data, "shelf_id")
-        if new["format"] == FORMAT_DIGITAL:
-            if new["shelf_id"]:
-                raise MediaError("digital_no_shelf")
-            if old and rules.open_loan(self.draft.state, old["id"]):
-                raise MediaError("digital_no_loan")
+        check_copy(self.draft.state, new | {"id": row.key})
         if old and old["item_id"] != new["item_id"]:
             raise MediaError("import_other_item", id=old["id"])
+        if old is None:
+            self.first_copy(new["item_id"])
         self.store(row, new)
+
+    def first_copy(self, item_id: str) -> None:
+        """Take an item off the wishlist, if the file does not put it there."""
+        state = self.draft.state
+        item = state["items"][item_id]
+        is_wish = item["wishlist"] and item_id not in self.wishes
+        if is_wish and not rules.copies_of(state, item_id):
+            clear_wishlist(self.draft, item)
+            if item_id not in self.changed:
+                self.count("items", item, None)
 
     def loan(self, row: _Row) -> None:
         data = row.data
@@ -418,6 +445,8 @@ class _Import:
             new |= {"copy_id": None, "person_id": person}
         else:
             self.lent_copy(data, new, old)
+        if old:
+            self.draft.follow_task(old, new)
         self.store(row, new)
 
     def lent_copy(self, row: Record, new: Record, old: Record | None) -> None:
@@ -426,13 +455,9 @@ class _Import:
         copy = self.draft.state["copies"][new["copy_id"]]
         if copy["item_id"] != new["item_id"]:
             raise MediaError("import_other_item", id=copy["id"])
-        if not rules.is_open(new):
-            return
-        if copy["format"] == FORMAT_DIGITAL:
-            raise MediaError("digital_no_loan")
-        other = rules.open_loan(self.draft.state, copy["id"])
-        if other and (old is None or other["id"] != old["id"]):
-            raise MediaError("copy_already_lent")
+        here = rules.open_loan(self.draft.state, copy["id"])
+        if rules.is_open(new) and not (here and old and here["id"] == old["id"]):
+            check_free(self.draft.state, copy)
 
     # ── People ───────────────────────────────────────────────────────────────
 
@@ -458,17 +483,36 @@ class _Import:
         person = text(data.get("person_id"), "person_id", MAX_SHORT, required=True)
         self.only_once("people", person)
         old = self.draft.state["people"].get(person)
-        new = rules.settings_of(self.draft.state, person)
-        new |= self.pick(PERSON_FIELDS, data)
+        here = rules.settings_of(self.draft.state, person)
+        new = here | self.pick(PERSON_FIELDS, data)
+        todo = new["wishlist_todo"]
+        if old and new["share_status"] and not here["share_status"]:
+            # Only the person starts to share.
+            new["share_status"] = False
+            self.keep(row, MediaError("import_share_kept", id=person))
+        known = (None, here["wishlist_todo"], *(self.lists or ()))
+        if self.lists is not None and todo not in known:
+            # The integration writes to this list, so the check is as in the service.
+            new["wishlist_todo"] = here["wishlist_todo"]
+            self.keep(row, MediaError("todo_entity_not_found", entity_id=todo))
         if self.count("people", old, new):
             self.draft.section("people")[person] = new
 
+    def keep(self, row: _Row, why: MediaError) -> None:
+        """Report a setting of the file that the import does not take."""
+        self.plan.kept.append(Problem(row.section, row.index, why))
 
-def plan_import(state: State, data: Any, ctx: Context) -> ImportPlan:
-    """Plan the import of *data* into *state*. Neither argument changes."""
+
+def plan_import(
+    state: State, data: Any, ctx: Context, lists: Collection[str] | None = None
+) -> ImportPlan:
+    """Plan the import of *data* into *state*. Neither argument changes.
+
+    *lists* has the to-do lists that can be the list of a person. None permits each one.
+    """
     version = data.get("format") if isinstance(data, dict) else None
     if type(version) is not int or version < 1:
         raise MediaError("import_damaged", section="format")
     if version > FORMAT:
         raise MediaError("import_newer", format=version, known=FORMAT)
-    return _Import(state, data, ctx).run()
+    return _Import(state, data, ctx, lists).run()

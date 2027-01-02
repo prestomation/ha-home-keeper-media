@@ -8,13 +8,14 @@ Mutation testing needs the real name, because mutmut finds a mutant by it.
 The stubs would hide the real integration from the component tier, so the 2 tiers never
 run in the same pytest call.
 
-``HKM_HYPOTHESIS_PROFILE`` selects 1 of 3 profiles:
+``HKM_HYPOTHESIS_PROFILE`` selects 1 of 4 profiles:
 
 * ``dev`` (default): shrinks a failure and keeps the example database.
 * ``ci``: the same inputs in each run, so a red run is a defect and not chance.
+* ``nightly``: other inputs in each run, and 20 times as many. ``ci/test-models.sh``.
 * ``mutmut``: no shrinking, because a mutant only has to make the test fail.
 
-The database is off in ``ci`` and ``mutmut``. mutmut runs its mutants at the same time
+The database is off in all but ``dev``. mutmut runs its mutants at the same time
 in 1 directory, so an input that breaks 1 mutant would fail the next clean run.
 """
 
@@ -49,6 +50,9 @@ settings.register_profile(
     derandomize=True,
     database=None,
     print_blob=True,
+)
+settings.register_profile(
+    "nightly", max_examples=2000, deadline=None, database=None, print_blob=True
 )
 settings.register_profile(
     "mutmut",

@@ -8,8 +8,10 @@ implements:
   - custom_components/home_keeper_media/const.py
   - custom_components/home_keeper_media/diagnostics.py
   - custom_components/home_keeper_media/home_keeper.py
-related: [core, shared-places]
-source_hash: 6006f90fd56b
+  - custom_components/home_keeper_media/runner.py
+  - custom_components/home_keeper_media/core/schedule.py
+related: [core, shared-places, store-and-services]
+source_hash: 08961904d820
 ---
 
 # Architecture
@@ -41,7 +43,13 @@ Home Keeper gives it a place in the panel.
 | `home_keeper.py` | The check of Home Keeper and the repair issue | Yes |
 | `config_flow.py` | The 1 step that adds the integration | Yes |
 | `diagnostics.py` | The file that a user adds to a bug report | Yes |
-| `__init__.py` | Setup and unload of the config entry | Yes |
+| `store.py` | The document, its file and its events ([store and services](store-and-services.md)) | Yes |
+| `services.py`, `websocket_api.py` | The ways in | Yes |
+| `library.py`, `shelf_items.py` | The link to Home Keeper Library ([shared places](shared-places.md)) | Yes |
+| `loan_sync.py`, `wishlist_sync.py` | The links to the tasks and to the to-do lists | Yes |
+| `runner.py` | 1 run of a link for many changes, a new try after a failure, and the time limit of each call | Yes |
+| `sensor.py`, `todo.py` | The [entities](entities.md) | Yes |
+| `__init__.py` | Setup, unload and removal of the config entry | Yes |
 
 **Home Keeper.** `manifest.json` names `home_keeper` and `home_keeper_library` in
 `after_dependencies`. Home Assistant then loads them first if they are installed, and loads this
@@ -54,15 +62,21 @@ reload shows no repair issue. The handler writes only the repair issue, so it ne
 Each check has a number, and only the newest one shows its result. An unload also makes a check old.
 
 **Config entry.** `manifest.json` has `single_config_entry`, so a home has 1 library. The entry
-holds no data and no options.
+holds no data and no options. Its `runtime_data` has the store and the links.
 
-**Diagnostics.** The file has the version of the entry and the state of Home Keeper. It has no
-title, name or other data of the home.
+**Links.** Each link has a plan in the core and a module that does the steps. The plan compares both
+sides, so a lost event costs nothing. `runner.Runner` starts a pass 1 second after a change, and 1
+pass sees all changes of that second. A change during a pass gives 1 more pass. No link delays the
+setup.
+
+**Diagnostics.** The file has the version of the entry, the state of Home Keeper and of the library,
+and the number of records in each section. It has no title, name or other data of the home.
 
 ## Trade-offs
 
 - The repair issue shows 5 seconds after the user turns Home Keeper off. In return, each reload of
   Home Keeper is quiet.
+- A link is up to 1 second late. In return, an import of 1000 rows gives 1 pass.
 - `after_dependencies` lets the integration load with no Home Keeper. In return, each part that
   uses Home Keeper must ask for it first.
 
@@ -76,4 +90,8 @@ title, name or other data of the home.
 | Doc | Topic |
 |---|---|
 | [core](core.md) | The records, the rules and the changes as pure functions |
+| [store-and-services](store-and-services.md) | The storage, the services, who can call them, and the replies |
+| [entities](entities.md) | The sensors and the to-do list of each person |
+| [loan-tasks](loan-tasks.md) | The loans as tasks in Home Keeper |
+| [wishlist](wishlist.md) | The things to buy on a to-do list |
 | [shared-places](shared-places.md) | The rooms and shelves that 2 integrations share |

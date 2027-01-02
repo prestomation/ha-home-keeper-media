@@ -10,6 +10,7 @@ each place stays when the library goes away.
 ``shelf_owner`` in the document is the config entry of the library that the copy comes
 from. When another entry owns the library, such as after a new install, the document
 does not take the empty places of that library: :func:`next_step` asks for a merge.
+:func:`is_lost` finds the same case with an equal entry.
 """
 
 from __future__ import annotations
@@ -41,6 +42,16 @@ def next_step(state: State, library: Library) -> Step:
     if owner is None:
         return "own"
     return "wait" if library.status == "loading" else "release"
+
+
+def is_lost(state: State, library: Places, owner: str, was_emptied: bool) -> bool:
+    """Whether the library *owner* of the copy here lost its places.
+
+    Home Assistant starts an integration with no data after damage to its file. With
+    *was_emptied*, the library told that a place is gone, so an empty one is right.
+    """
+    is_empty = bool(state["rooms"]) and not library["rooms"]
+    return state["shelf_owner"] == owner and is_empty and not was_emptied
 
 
 def places_of(state: State) -> Places:
@@ -138,12 +149,15 @@ def _replace(state: State, library: Places, owner: str | None) -> Draft:
     for section in PLACE_SECTIONS:
         for key, row in new[section].items():
             old = state[section].get(key)
-            # A field of a newer version stays.
-            row = (old or {}) | row
-            if row != old:
+            if old is None:
                 draft.put(section, row)
-                verb = "updated" if old else "added"
-                draft.fire(f"{NOUNS[section]}_{verb}", id=key)
+                draft.fire(f"{NOUNS[section]}_added", id=key)
+                continue
+            changed = [name for name in row if old.get(name) != row[name]]
+            if changed:
+                # A field of a newer version stays.
+                draft.put(section, old | row)
+                draft.fire(f"{NOUNS[section]}_updated", id=key, changed=changed)
     for section in reversed(PLACE_SECTIONS):
         for key in state[section]:
             if key not in new[section]:
@@ -182,6 +196,22 @@ def adopt(state: State, library: Places, owner: str, plan: MergePlan) -> Change:
 def mirror(state: State, library: Places) -> Change:
     """Renew the copy. A copy on a shelf that the library deleted has no shelf then."""
     return _replace(state, library, state["shelf_owner"]).done({})
+
+
+def share(
+    library: Places, owner: str, was_emptied: bool, state: State, _ctx: Any = None
+) -> Change:
+    """Use the places of the library *owner*, or give what it lacks as the record.
+
+    The caller sends these places to the library and then asks again.
+    """
+    lost = is_lost(state, library, owner, was_emptied)
+    if state["shelf_owner"] == owner and not lost:
+        return mirror(state, library)
+    plan = plan_merge(state, library)
+    if plan.complete:
+        return adopt(state, library, owner, plan)
+    return Change(state, plan.missing, ())
 
 
 def release(state: State) -> Change:

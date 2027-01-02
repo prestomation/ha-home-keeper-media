@@ -19,6 +19,918 @@
     "home_keeper_not_set_up": {
       "title": "Home Keeper no està configurat",
       "description": "Home Keeper Media necessita una integració Home Keeper carregada. Afegeix o activa la integració Home Keeper."
+    },
+    "todo_list_missing": {
+      "title": "Falta una llista de tasques",
+      "description": "Home Keeper Media posa les coses per comprar en aquesta llista de tasques: {lists}. Ara Home Assistant no la té. Torna a afegir la llista o tria'n una altra amb l'acció `home_keeper_media.set_person_settings`."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "items": {
+        "name": "Elements"
+      },
+      "loans_out": {
+        "name": "Préstecs fora"
+      },
+      "loans_overdue": {
+        "name": "Préstecs vençuts"
+      },
+      "finished_this_year": {
+        "name": "{person}: acabats aquest any"
+      },
+      "in_progress": {
+        "name": "{person}: en curs"
+      }
+    },
+    "todo": {
+      "up_next": {
+        "name": "{person}: a continuació"
+      }
+    }
+  },
+  "selector": {
+    "loan_task": {
+      "options": {
+        "out": "Recupera {title} de {party}",
+        "in": "Retorna {title} a {party}",
+        "prompt": "Completar la tasca retorna el préstec."
+      }
+    }
+  },
+  "exceptions": {
+    "not_loaded": {
+      "message": "Home Keeper Media no està carregat."
+    },
+    "save_failed": {
+      "message": "El canvi no s'ha desat. Mira el registre de Home Assistant."
+    },
+    "no_person": {
+      "message": "Aquest usuari no té cap persona vinculada. Indica una persona o vincula una persona a l'usuari."
+    },
+    "person_not_found": {
+      "message": "Cap persona té l'ID {id}."
+    },
+    "todo_entity_not_found": {
+      "message": "{entity_id} no és una llista de tasques d'una altra integració."
+    },
+    "todo_not_allowed": {
+      "message": "Només {person} o un usuari administrador pot canviar aquesta llista de tasques."
+    },
+    "invalid_field": {
+      "message": "El valor de {field} no és vàlid."
+    },
+    "field_required": {
+      "message": "{field} és obligatori."
+    },
+    "field_too_long": {
+      "message": "{field} és massa llarg. El màxim és {max}."
+    },
+    "out_of_range": {
+      "message": "{field} ha d'estar entre {low} i {high}."
+    },
+    "invalid_date": {
+      "message": "{field} ha de ser una data amb el format YYYY-MM-DD."
+    },
+    "invalid_choice": {
+      "message": "{field} ha de ser un d'aquests valors: {options}."
+    },
+    "invalid_barcode": {
+      "message": "El codi de barres no és vàlid. Comprova cada xifra."
+    },
+    "unknown_field": {
+      "message": "No hi ha cap camp {field}."
+    },
+    "unknown_kind": {
+      "message": "El tipus «{kind}» és desconegut. Fes servir un d'aquests: {kinds}."
+    },
+    "room_not_found": {
+      "message": "Cap habitació té l'ID {id}."
+    },
+    "bookcase_not_found": {
+      "message": "Cap llibreria té l'ID {id}."
+    },
+    "shelf_not_found": {
+      "message": "Cap prestatge té l'ID {id}."
+    },
+    "item_not_found": {
+      "message": "Cap element té l'ID {id}."
+    },
+    "copy_not_found": {
+      "message": "Cap exemplar té l'ID {id}."
+    },
+    "loan_not_found": {
+      "message": "Cap préstec té l'ID {id}."
+    },
+    "photo_not_found": {
+      "message": "Cap foto té l'ID {id}."
+    },
+    "status_not_found": {
+      "message": "La persona no té cap estat per a aquest element."
+    },
+    "library_slow": {
+      "message": "Home Keeper Library no ha respost a temps. El canvi encara pot arribar. Mira les habitacions i els prestatges abans de tornar-ho a provar."
+    },
+    "places_shared": {
+      "message": "Home Keeper Library gestiona les habitacions i els prestatges. Torna-ho a provar quan s'hagi iniciat."
+    },
+    "room_not_empty": {
+      "message": "L'habitació té {count} llibreries. Fes servir force per esborrar-les també."
+    },
+    "bookcase_not_empty": {
+      "message": "La llibreria té {count} prestatges. Fes servir force per esborrar-los també."
+    },
+    "shelf_not_empty": {
+      "message": "El prestatge té {count} exemplars. Fes servir force per deixar-los sense prestatge."
+    },
+    "digital_no_shelf": {
+      "message": "Només un exemplar físic pot ser en un prestatge. Canvia el format o treu el prestatge."
+    },
+    "digital_no_loan": {
+      "message": "Només es pot prestar un exemplar físic."
+    },
+    "copy_already_lent": {
+      "message": "L'exemplar està prestat. Retorna primer el préstec."
+    },
+    "due_before_start": {
+      "message": "La data de venciment és anterior a la data d'inici."
+    },
+    "returned_before_start": {
+      "message": "La data de retorn és anterior a la data d'inici."
+    },
+    "loan_already_returned": {
+      "message": "El préstec ja està retornat."
+    },
+    "not_on_wishlist": {
+      "message": "L'element no és a cap llista de desitjos."
+    },
+    "document_damaged": {
+      "message": "Les dades desades estan malmeses a {section}. El fitxer es queda com està. Restaura'l des d'una còpia de seguretat i torna a carregar Home Keeper Media."
+    },
+    "document_missing": {
+      "message": "El fitxer amb les dades desades no hi és: {file}. Restaura'l des d'una còpia de seguretat i torna a carregar Home Keeper Media. Per començar de zero, elimina Home Keeper Media i torna'l a afegir."
+    },
+    "document_unknown_kind": {
+      "message": "Les dades desades tenen un element del tipus «{kind}». Aquesta versió coneix: {kinds}. Actualitza Home Keeper Media."
+    },
+    "document_newer": {
+      "message": "Les dades desades tenen el format {format}. Aquesta versió llegeix el format {known} o inferior. Actualitza Home Keeper Media."
+    },
+    "import_damaged": {
+      "message": "El document està malmès a {section}."
+    },
+    "import_newer": {
+      "message": "El document té el format {format}. Aquesta versió llegeix el format {known} o inferior."
+    },
+    "import_double": {
+      "message": "El document té el registre {id} més d'1 vegada."
+    },
+    "import_no_record": {
+      "message": "{field} {id} no és al document."
+    },
+    "import_share_kept": {
+      "message": "{id} no comparteix el seu estat. La importació manté aquesta opció."
+    },
+    "import_other_item": {
+      "message": "El registre {id} pertany a un altre element."
+    }
+  },
+  "services": {
+    "add_room": {
+      "name": "Afegeix una habitació",
+      "description": "Afegeix una habitació.",
+      "fields": {
+        "name": {
+          "name": "Nom",
+          "description": "El nom visible."
+        },
+        "area_id": {
+          "name": "Àrea",
+          "description": "L'àrea de Home Assistant de l'habitació."
+        },
+        "order": {
+          "name": "Ordre",
+          "description": "La posició d'ordenació. El menor va primer."
+        }
+      }
+    },
+    "update_room": {
+      "name": "Canvia una habitació",
+      "description": "Canvia una habitació.",
+      "fields": {
+        "room_id": {
+          "name": "Habitació",
+          "description": "L'ID de l'habitació."
+        },
+        "name": {
+          "name": "Nom",
+          "description": "El nom visible."
+        },
+        "area_id": {
+          "name": "Àrea",
+          "description": "L'àrea de Home Assistant de l'habitació."
+        },
+        "order": {
+          "name": "Ordre",
+          "description": "La posició d'ordenació. El menor va primer."
+        }
+      }
+    },
+    "delete_room": {
+      "name": "Esborra una habitació",
+      "description": "Esborra una habitació. Una habitació amb llibreries necessita force.",
+      "fields": {
+        "room_id": {
+          "name": "Habitació",
+          "description": "L'ID de l'habitació."
+        },
+        "force": {
+          "name": "Força",
+          "description": "Esborra també el contingut. Els exemplars queden sense prestatge."
+        }
+      }
+    },
+    "add_bookcase": {
+      "name": "Afegeix una llibreria",
+      "description": "Afegeix una llibreria a una habitació.",
+      "fields": {
+        "room_id": {
+          "name": "Habitació",
+          "description": "L'ID de l'habitació."
+        },
+        "name": {
+          "name": "Nom",
+          "description": "El nom visible."
+        },
+        "note": {
+          "name": "Nota",
+          "description": "Una nota curta."
+        },
+        "order": {
+          "name": "Ordre",
+          "description": "La posició d'ordenació. El menor va primer."
+        }
+      }
+    },
+    "update_bookcase": {
+      "name": "Canvia una llibreria",
+      "description": "Canvia una llibreria o mou-la a una altra habitació.",
+      "fields": {
+        "bookcase_id": {
+          "name": "Llibreria",
+          "description": "L'ID de la llibreria."
+        },
+        "room_id": {
+          "name": "Habitació",
+          "description": "L'ID de l'habitació."
+        },
+        "name": {
+          "name": "Nom",
+          "description": "El nom visible."
+        },
+        "note": {
+          "name": "Nota",
+          "description": "Una nota curta."
+        },
+        "order": {
+          "name": "Ordre",
+          "description": "La posició d'ordenació. El menor va primer."
+        }
+      }
+    },
+    "delete_bookcase": {
+      "name": "Esborra una llibreria",
+      "description": "Esborra una llibreria. Una llibreria amb prestatges necessita force.",
+      "fields": {
+        "bookcase_id": {
+          "name": "Llibreria",
+          "description": "L'ID de la llibreria."
+        },
+        "force": {
+          "name": "Força",
+          "description": "Esborra també el contingut. Els exemplars queden sense prestatge."
+        }
+      }
+    },
+    "add_shelf": {
+      "name": "Afegeix un prestatge",
+      "description": "Afegeix un prestatge a una llibreria.",
+      "fields": {
+        "bookcase_id": {
+          "name": "Llibreria",
+          "description": "L'ID de la llibreria."
+        },
+        "name": {
+          "name": "Nom",
+          "description": "El nom visible."
+        },
+        "order": {
+          "name": "Ordre",
+          "description": "La posició d'ordenació. El menor va primer."
+        }
+      }
+    },
+    "update_shelf": {
+      "name": "Canvia un prestatge",
+      "description": "Canvia un prestatge o mou-lo a una altra llibreria.",
+      "fields": {
+        "shelf_id": {
+          "name": "Prestatge",
+          "description": "L'ID del prestatge."
+        },
+        "bookcase_id": {
+          "name": "Llibreria",
+          "description": "L'ID de la llibreria."
+        },
+        "name": {
+          "name": "Nom",
+          "description": "El nom visible."
+        },
+        "order": {
+          "name": "Ordre",
+          "description": "La posició d'ordenació. El menor va primer."
+        }
+      }
+    },
+    "delete_shelf": {
+      "name": "Esborra un prestatge",
+      "description": "Esborra un prestatge. Un prestatge amb exemplars necessita force.",
+      "fields": {
+        "shelf_id": {
+          "name": "Prestatge",
+          "description": "L'ID del prestatge."
+        },
+        "force": {
+          "name": "Força",
+          "description": "Esborra també el contingut. Els exemplars queden sense prestatge."
+        }
+      }
+    },
+    "add_item": {
+      "name": "Afegeix un element",
+      "description": "Afegeix un element. La mateixa crida pot afegir un exemplar en un prestatge.",
+      "fields": {
+        "title": {
+          "name": "Títol",
+          "description": "El títol de l'element."
+        },
+        "kind": {
+          "name": "Tipus",
+          "description": "El tipus de l'element. Fes servir «other» per a música, jocs i tota la resta."
+        },
+        "creators": {
+          "name": "Creadors",
+          "description": "Qui va fer l'element, per exemple els artistes."
+        },
+        "year": {
+          "name": "Any",
+          "description": "L'any de la primera publicació."
+        },
+        "barcode": {
+          "name": "Codi de barres",
+          "description": "El codi EAN o UPC."
+        },
+        "description": {
+          "name": "Descripció",
+          "description": "La descripció de l'element."
+        },
+        "genres": {
+          "name": "Gèneres",
+          "description": "Els gèneres de l'element."
+        },
+        "tags": {
+          "name": "Etiquetes",
+          "description": "Les etiquetes de l'element."
+        },
+        "notes": {
+          "name": "Notes",
+          "description": "Notes que cada usuari pot llegir."
+        },
+        "refs": {
+          "name": "ID de catàleg",
+          "description": "L'ID de l'element a cada catàleg."
+        },
+        "movie": {
+          "name": "Detalls de la pel·lícula",
+          "description": "Els camps original_title, runtime, directors i cast."
+        },
+        "other": {
+          "name": "Altres detalls",
+          "description": "El camp label, per exemple «Vinil» o «Joc de taula»."
+        },
+        "copy": {
+          "name": "Exemplar nou",
+          "description": "Els camps d'un exemplar que s'afegeix amb l'element, per exemple shelf_id i format."
+        }
+      }
+    },
+    "update_item": {
+      "name": "Canvia un element",
+      "description": "Canvia els detalls d'un element.",
+      "fields": {
+        "item_id": {
+          "name": "Element",
+          "description": "L'ID de l'element."
+        },
+        "title": {
+          "name": "Títol",
+          "description": "El títol de l'element."
+        },
+        "kind": {
+          "name": "Tipus",
+          "description": "El tipus de l'element. Fes servir «other» per a música, jocs i tota la resta."
+        },
+        "creators": {
+          "name": "Creadors",
+          "description": "Qui va fer l'element, per exemple els artistes."
+        },
+        "year": {
+          "name": "Any",
+          "description": "L'any de la primera publicació."
+        },
+        "barcode": {
+          "name": "Codi de barres",
+          "description": "El codi EAN o UPC."
+        },
+        "description": {
+          "name": "Descripció",
+          "description": "La descripció de l'element."
+        },
+        "genres": {
+          "name": "Gèneres",
+          "description": "Els gèneres de l'element."
+        },
+        "tags": {
+          "name": "Etiquetes",
+          "description": "Les etiquetes de l'element."
+        },
+        "notes": {
+          "name": "Notes",
+          "description": "Notes que cada usuari pot llegir."
+        },
+        "refs": {
+          "name": "ID de catàleg",
+          "description": "L'ID de l'element a cada catàleg."
+        },
+        "movie": {
+          "name": "Detalls de la pel·lícula",
+          "description": "Els camps original_title, runtime, directors i cast."
+        },
+        "other": {
+          "name": "Altres detalls",
+          "description": "El camp label, per exemple «Vinil» o «Joc de taula»."
+        }
+      }
+    },
+    "delete_item": {
+      "name": "Esborra un element",
+      "description": "Esborra un element amb els seus exemplars, préstecs i estats.",
+      "fields": {
+        "item_id": {
+          "name": "Element",
+          "description": "L'ID de l'element."
+        }
+      }
+    },
+    "add_copy": {
+      "name": "Afegeix un exemplar",
+      "description": "Afegeix un exemplar d'un element. El primer exemplar treu l'element de la llista de desitjos.",
+      "fields": {
+        "item_id": {
+          "name": "Element",
+          "description": "L'ID de l'element."
+        },
+        "shelf_id": {
+          "name": "Prestatge",
+          "description": "L'ID del prestatge. Buit per a cap prestatge."
+        },
+        "format": {
+          "name": "Format",
+          "description": "El format de l'exemplar."
+        },
+        "edition": {
+          "name": "Edició",
+          "description": "L'edició de l'exemplar."
+        },
+        "condition": {
+          "name": "Estat",
+          "description": "L'estat de l'exemplar."
+        },
+        "acquired": {
+          "name": "Adquirit",
+          "description": "La data en què es va adquirir l'exemplar."
+        },
+        "acquired_from": {
+          "name": "Adquirit a",
+          "description": "La botiga o la persona."
+        },
+        "price": {
+          "name": "Preu",
+          "description": "El preu pagat."
+        },
+        "value": {
+          "name": "Valor",
+          "description": "El valor actual de l'exemplar."
+        },
+        "note": {
+          "name": "Nota",
+          "description": "Una nota curta."
+        }
+      }
+    },
+    "update_copy": {
+      "name": "Canvia un exemplar",
+      "description": "Canvia un exemplar.",
+      "fields": {
+        "copy_id": {
+          "name": "Exemplar",
+          "description": "L'ID de l'exemplar."
+        },
+        "shelf_id": {
+          "name": "Prestatge",
+          "description": "L'ID del prestatge. Buit per a cap prestatge."
+        },
+        "format": {
+          "name": "Format",
+          "description": "El format de l'exemplar."
+        },
+        "edition": {
+          "name": "Edició",
+          "description": "L'edició de l'exemplar."
+        },
+        "condition": {
+          "name": "Estat",
+          "description": "L'estat de l'exemplar."
+        },
+        "acquired": {
+          "name": "Adquirit",
+          "description": "La data en què es va adquirir l'exemplar."
+        },
+        "acquired_from": {
+          "name": "Adquirit a",
+          "description": "La botiga o la persona."
+        },
+        "price": {
+          "name": "Preu",
+          "description": "El preu pagat."
+        },
+        "value": {
+          "name": "Valor",
+          "description": "El valor actual de l'exemplar."
+        },
+        "note": {
+          "name": "Nota",
+          "description": "Una nota curta."
+        }
+      }
+    },
+    "move_copy": {
+      "name": "Mou un exemplar",
+      "description": "Mou un exemplar a un prestatge.",
+      "fields": {
+        "copy_id": {
+          "name": "Exemplar",
+          "description": "L'ID de l'exemplar."
+        },
+        "shelf_id": {
+          "name": "Prestatge",
+          "description": "L'ID del prestatge. Buit per a cap prestatge."
+        }
+      }
+    },
+    "delete_copy": {
+      "name": "Esborra un exemplar",
+      "description": "Esborra un exemplar i els seus préstecs.",
+      "fields": {
+        "copy_id": {
+          "name": "Exemplar",
+          "description": "L'ID de l'exemplar."
+        }
+      }
+    },
+    "lend_copy": {
+      "name": "Presta un exemplar",
+      "description": "Presta un exemplar a una altra persona.",
+      "fields": {
+        "copy_id": {
+          "name": "Exemplar",
+          "description": "L'ID de l'exemplar."
+        },
+        "party": {
+          "name": "Altra persona",
+          "description": "El nom de l'altra persona del préstec."
+        },
+        "started": {
+          "name": "Començat",
+          "description": "La data d'inici."
+        },
+        "due": {
+          "name": "Venciment",
+          "description": "La data de venciment."
+        },
+        "note": {
+          "name": "Nota",
+          "description": "Una nota curta."
+        },
+        "format": {
+          "name": "Format",
+          "description": "El format de l'exemplar."
+        }
+      }
+    },
+    "borrow_item": {
+      "name": "Afegeix un element manllevat",
+      "description": "Registra un element que una persona ha manllevat.",
+      "fields": {
+        "item_id": {
+          "name": "Element",
+          "description": "L'ID de l'element."
+        },
+        "person_id": {
+          "name": "Persona",
+          "description": "L'ID o l'entitat de la persona. Per defecte és la persona de l'usuari."
+        },
+        "party": {
+          "name": "Altra persona",
+          "description": "El nom de l'altra persona del préstec."
+        },
+        "started": {
+          "name": "Començat",
+          "description": "La data d'inici."
+        },
+        "due": {
+          "name": "Venciment",
+          "description": "La data de venciment."
+        },
+        "note": {
+          "name": "Nota",
+          "description": "Una nota curta."
+        },
+        "format": {
+          "name": "Format",
+          "description": "El format de l'exemplar."
+        }
+      }
+    },
+    "return_loan": {
+      "name": "Retorna un préstec",
+      "description": "Registra el retorn d'un préstec.",
+      "fields": {
+        "loan_id": {
+          "name": "Préstec",
+          "description": "L'ID del préstec."
+        },
+        "returned": {
+          "name": "Retornat",
+          "description": "La data de retorn. Per defecte, avui."
+        }
+      }
+    },
+    "update_loan": {
+      "name": "Canvia un préstec",
+      "description": "Canvia un préstec.",
+      "fields": {
+        "loan_id": {
+          "name": "Préstec",
+          "description": "L'ID del préstec."
+        },
+        "party": {
+          "name": "Altra persona",
+          "description": "El nom de l'altra persona del préstec."
+        },
+        "started": {
+          "name": "Començat",
+          "description": "La data d'inici."
+        },
+        "due": {
+          "name": "Venciment",
+          "description": "La data de venciment."
+        },
+        "returned": {
+          "name": "Retornat",
+          "description": "La data de retorn. Un valor buit torna a obrir el préstec."
+        },
+        "note": {
+          "name": "Nota",
+          "description": "Una nota curta."
+        },
+        "format": {
+          "name": "Format",
+          "description": "El format de l'exemplar."
+        }
+      }
+    },
+    "delete_loan": {
+      "name": "Esborra un préstec",
+      "description": "Esborra un préstec i la seva tasca de Home Keeper.",
+      "fields": {
+        "loan_id": {
+          "name": "Préstec",
+          "description": "L'ID del préstec."
+        }
+      }
+    },
+    "add_to_wishlist": {
+      "name": "Afegeix als desitjos",
+      "description": "Posa un element a la llista de desitjos d'una persona o canvia'n l'entrada.",
+      "fields": {
+        "item_id": {
+          "name": "Element",
+          "description": "L'ID de l'element."
+        },
+        "person_id": {
+          "name": "Persona",
+          "description": "L'ID o l'entitat de la persona. Per defecte és la persona de l'usuari."
+        },
+        "buy": {
+          "name": "Compra",
+          "description": "Posa l'element a la llista de tasques de desitjos de la persona."
+        }
+      }
+    },
+    "remove_from_wishlist": {
+      "name": "Treu dels desitjos",
+      "description": "Treu un element de la llista de desitjos.",
+      "fields": {
+        "item_id": {
+          "name": "Element",
+          "description": "L'ID de l'element."
+        }
+      }
+    },
+    "set_status": {
+      "name": "Defineix l'estat",
+      "description": "Defineix l'estat d'un element per a una persona. Un usuari no administrador només pot definir el seu propi estat.",
+      "fields": {
+        "item_id": {
+          "name": "Element",
+          "description": "L'ID de l'element."
+        },
+        "person_id": {
+          "name": "Persona",
+          "description": "L'ID o l'entitat de la persona. Per defecte és la persona de l'usuari."
+        },
+        "status": {
+          "name": "Estat",
+          "description": "L'estat de l'element per a la persona."
+        },
+        "rating": {
+          "name": "Puntuació",
+          "description": "Una puntuació de 1 a 5."
+        },
+        "started": {
+          "name": "Començat",
+          "description": "La data d'inici."
+        },
+        "finished": {
+          "name": "Acabat",
+          "description": "La data en què la persona va acabar l'element."
+        },
+        "times": {
+          "name": "Vegades",
+          "description": "Quantes vegades ha acabat la persona l'element."
+        },
+        "private_notes": {
+          "name": "Notes privades",
+          "description": "Notes que només la persona pot llegir."
+        }
+      }
+    },
+    "clear_status": {
+      "name": "Esborra l'estat",
+      "description": "Esborra l'estat, la puntuació i les notes d'una persona per a un element. Un usuari no administrador només pot esborrar el seu propi estat.",
+      "fields": {
+        "item_id": {
+          "name": "Element",
+          "description": "L'ID de l'element."
+        },
+        "person_id": {
+          "name": "Persona",
+          "description": "L'ID o l'entitat de la persona. Per defecte és la persona de l'usuari."
+        }
+      }
+    },
+    "set_person_settings": {
+      "name": "Defineix la configuració d'una persona",
+      "description": "Defineix la configuració de mitjans d'una persona. Un usuari no administrador només pot definir si comparteix i el seu propi objectiu.",
+      "fields": {
+        "person_id": {
+          "name": "Persona",
+          "description": "L'ID o l'entitat de la persona. Per defecte és la persona de l'usuari."
+        },
+        "share_status": {
+          "name": "Comparteix l'estat",
+          "description": "Els altres usuaris veuen l'estat. Si està desactivat, els sensors i la llista de tasques de la persona no estan disponibles."
+        },
+        "yearly_goal": {
+          "name": "Objectiu anual",
+          "description": "El nombre d'elements per acabar aquest any."
+        },
+        "wishlist_todo": {
+          "name": "Llista de desitjos",
+          "description": "La llista de tasques per als elements que cal comprar. Només un usuari administrador la pot definir."
+        }
+      }
+    },
+    "export_data": {
+      "name": "Exporta les dades",
+      "description": "Retorna totes les dades. Les notes privades d'altres persones no s'hi inclouen."
+    },
+    "import_data": {
+      "name": "Importa les dades",
+      "description": "Importa les dades d'una exportació. Els registres que coincideixen s'actualitzen i tots els altres es queden.",
+      "fields": {
+        "document": {
+          "name": "Document",
+          "description": "La resposta del servei d'exportació, o les seves dades."
+        },
+        "dry_run": {
+          "name": "Prova",
+          "description": "Només informa dels canvis de la importació."
+        }
+      }
+    },
+    "list_items": {
+      "name": "Llista els elements",
+      "description": "Retorna els elements que compleixen els filtres.",
+      "fields": {
+        "query": {
+          "name": "Cerca de text",
+          "description": "Text al títol, els creadors, els gèneres o les etiquetes."
+        },
+        "kind": {
+          "name": "Tipus",
+          "description": "El tipus de l'element. Fes servir «other» per a música, jocs i tota la resta."
+        },
+        "barcode": {
+          "name": "Codi de barres",
+          "description": "El codi EAN o UPC."
+        },
+        "room_id": {
+          "name": "Habitació",
+          "description": "L'ID de l'habitació."
+        },
+        "shelf_id": {
+          "name": "Prestatge",
+          "description": "L'ID del prestatge."
+        },
+        "format": {
+          "name": "Format",
+          "description": "El format de l'exemplar."
+        },
+        "owned": {
+          "name": "En propietat",
+          "description": "Només elements amb un exemplar, o només elements sense exemplar."
+        },
+        "wishlist": {
+          "name": "Llista de desitjos",
+          "description": "Només elements en una llista de desitjos, o només elements que no són a cap."
+        },
+        "status": {
+          "name": "Estat",
+          "description": "L'estat de l'element per a la persona."
+        },
+        "person_id": {
+          "name": "Persona",
+          "description": "L'ID o l'entitat de la persona. Per defecte és la persona de l'usuari."
+        },
+        "limit": {
+          "name": "Límit",
+          "description": "El nombre màxim d'elements."
+        }
+      }
+    },
+    "get_item": {
+      "name": "Obtén un element",
+      "description": "Retorna un element amb els seus exemplars i préstecs.",
+      "fields": {
+        "item_id": {
+          "name": "Element",
+          "description": "L'ID de l'element."
+        }
+      }
+    },
+    "list_places": {
+      "name": "Llista els llocs",
+      "description": "Retorna les habitacions, les llibreries i els prestatges."
+    },
+    "list_loans": {
+      "name": "Llista els préstecs",
+      "description": "Retorna els préstecs.",
+      "fields": {
+        "open": {
+          "name": "Obert",
+          "description": "Només préstecs oberts, o només préstecs retornats."
+        },
+        "direction": {
+          "name": "Direcció",
+          "description": "«out» per a un element prestat a algú, «in» per a un element manllevat."
+        }
+      }
+    },
+    "list_people": {
+      "name": "Llista les persones",
+      "description": "Retorna les persones i la seva configuració de mitjans."
     }
   }
 }

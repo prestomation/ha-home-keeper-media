@@ -1,8 +1,10 @@
 """The ``admin_only`` flag of each surface is the gate that the code has.
 
-A service is admin-only when ``async_register_admin_service`` registers it. A websocket
-command is admin-only when its handler has ``@websocket_api.require_admin``. A command
-and a service with the same name do the same work, so their gates must match.
+``services.async_run`` reads the flag of a service and of its websocket twin, and
+``tests/component/test_privilege.py`` calls each one as a user who is not an admin.
+Another websocket command is admin-only when its handler has
+``@websocket_api.require_admin``. The list of the open services is here too, so a
+change of 1 flag fails a test.
 """
 
 from __future__ import annotations
@@ -30,12 +32,35 @@ def _mismatched_twins(
     ]
 
 
-def test_each_service_has_the_gate_that_it_declares() -> None:
-    assert _merged(scan.services) == _flags(api_surface.SERVICES)
+def test_the_open_services() -> None:
+    services = _flags(api_surface.SERVICES)
+    assert {name for name, admin_only in services.items() if not admin_only} == {
+        # A user who is not an admin changes only their own status and settings.
+        "set_status",
+        "clear_status",
+        "set_person_settings",
+        # Each reply goes through the projections.
+        "list_items",
+        "get_item",
+        "list_places",
+        "list_loans",
+        "list_people",
+    }
 
 
-def test_each_websocket_command_has_the_gate_that_it_declares() -> None:
-    assert _merged(scan.websocket_commands) == _flags(api_surface.WEBSOCKET_COMMANDS)
+def test_the_handlers_have_1_caller() -> None:
+    """So no call goes around the gate."""
+    uses = [
+        source.count("HANDLERS[") - source.count('HANDLERS[f"')
+        for source in scan.sources()
+    ]
+    assert sum(uses) == 1
+
+
+def test_each_other_command_has_the_gate_that_it_declares() -> None:
+    found = _merged(scan.websocket_commands)
+    flags = _flags(api_surface.WEBSOCKET_COMMANDS)
+    assert found == {name: flags[name] for name in found}
 
 
 def test_a_service_and_its_websocket_twin_have_the_same_gate() -> None:

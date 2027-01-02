@@ -37,7 +37,11 @@ def test_the_entry_reloads(ha: Client) -> None:
 def test_the_user_can_download_the_diagnostics(ha: Client) -> None:
     reply = ha.get(f"/api/diagnostics/config_entry/{MEDIA_ENTRY}")
     assert reply.status_code == 200
-    assert reply.json()["data"] == {
+    data = reply.json()["data"]
+    assert data.pop("counts").keys() >= {"items", "copies", "loans"}
+    assert data == {
         "entry": {"version": 1, "minor_version": 1},
         "home_keeper": "ready",
+        "library": "own",
+        "format": 1,
     }

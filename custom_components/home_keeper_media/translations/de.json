@@ -19,6 +19,918 @@
     "home_keeper_not_set_up": {
       "title": "Home Keeper ist nicht eingerichtet",
       "description": "Home Keeper Media braucht eine geladene Home-Keeper-Integration. Füge die Home-Keeper-Integration hinzu oder aktiviere sie."
+    },
+    "todo_list_missing": {
+      "title": "Eine To-do-Liste fehlt",
+      "description": "Home Keeper Media setzt Dinge zum Kaufen auf diese To-do-Liste: {lists}. In Home Assistant ist sie derzeit nicht vorhanden. Füge die Liste wieder hinzu oder wähle mit der Aktion `home_keeper_media.set_person_settings` eine andere."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "items": {
+        "name": "Medien"
+      },
+      "loans_out": {
+        "name": "Verliehen"
+      },
+      "loans_overdue": {
+        "name": "Überfällige Ausleihen"
+      },
+      "finished_this_year": {
+        "name": "{person}: dieses Jahr fertig"
+      },
+      "in_progress": {
+        "name": "{person}: gerade dabei"
+      }
+    },
+    "todo": {
+      "up_next": {
+        "name": "{person}: als Nächstes"
+      }
+    }
+  },
+  "selector": {
+    "loan_task": {
+      "options": {
+        "out": "{title} von {party} zurückholen",
+        "in": "{title} an {party} zurückgeben",
+        "prompt": "Das Erledigen der Aufgabe gibt die Ausleihe zurück."
+      }
+    }
+  },
+  "exceptions": {
+    "not_loaded": {
+      "message": "Home Keeper Media ist nicht geladen."
+    },
+    "save_failed": {
+      "message": "Die Änderung wurde nicht gespeichert. Sieh im Protokoll von Home Assistant nach."
+    },
+    "no_person": {
+      "message": "Mit diesem Benutzer ist keine Person verknüpft. Gib eine Person an oder verknüpfe eine Person mit dem Benutzer."
+    },
+    "person_not_found": {
+      "message": "Keine Person hat die ID {id}."
+    },
+    "todo_entity_not_found": {
+      "message": "{entity_id} ist keine To-do-Liste einer anderen Integration."
+    },
+    "todo_not_allowed": {
+      "message": "Nur {person} oder ein Admin-Benutzer kann diese To-do-Liste ändern."
+    },
+    "invalid_field": {
+      "message": "Der Wert von {field} ist ungültig."
+    },
+    "field_required": {
+      "message": "{field} ist erforderlich."
+    },
+    "field_too_long": {
+      "message": "{field} ist zu lang. Das Maximum ist {max}."
+    },
+    "out_of_range": {
+      "message": "{field} muss zwischen {low} und {high} liegen."
+    },
+    "invalid_date": {
+      "message": "{field} muss ein Datum im Format YYYY-MM-DD sein."
+    },
+    "invalid_choice": {
+      "message": "{field} muss einer dieser Werte sein: {options}."
+    },
+    "invalid_barcode": {
+      "message": "Der Barcode ist nicht gültig. Prüfe jede Ziffer."
+    },
+    "unknown_field": {
+      "message": "Es gibt kein Feld {field}."
+    },
+    "unknown_kind": {
+      "message": "Die Art „{kind}“ ist unbekannt. Verwende eine davon: {kinds}."
+    },
+    "room_not_found": {
+      "message": "Kein Raum hat die ID {id}."
+    },
+    "bookcase_not_found": {
+      "message": "Kein Bücherregal hat die ID {id}."
+    },
+    "shelf_not_found": {
+      "message": "Kein Regalboden hat die ID {id}."
+    },
+    "item_not_found": {
+      "message": "Kein Medium hat die ID {id}."
+    },
+    "copy_not_found": {
+      "message": "Kein Exemplar hat die ID {id}."
+    },
+    "loan_not_found": {
+      "message": "Keine Ausleihe hat die ID {id}."
+    },
+    "photo_not_found": {
+      "message": "Kein Foto hat die ID {id}."
+    },
+    "status_not_found": {
+      "message": "Die Person hat keinen Status für dieses Medium."
+    },
+    "library_slow": {
+      "message": "Home Keeper Library hat nicht rechtzeitig geantwortet. Die Änderung kann noch ankommen. Sieh dir die Räume und Regalböden an, bevor du es noch einmal versuchst."
+    },
+    "places_shared": {
+      "message": "Home Keeper Library verwaltet die Räume und Regalböden. Versuche es noch einmal, sobald Home Keeper Library gestartet ist."
+    },
+    "room_not_empty": {
+      "message": "Der Raum hat {count} Bücherregale. Verwende force, um sie auch zu löschen."
+    },
+    "bookcase_not_empty": {
+      "message": "Das Bücherregal hat {count} Regalböden. Verwende force, um sie auch zu löschen."
+    },
+    "shelf_not_empty": {
+      "message": "Der Regalboden hat {count} Exemplare. Verwende force, um sie auf keinen Regalboden zu verschieben."
+    },
+    "digital_no_shelf": {
+      "message": "Nur ein physisches Exemplar kann auf einem Regalboden stehen. Ändere das Format oder entferne den Regalboden."
+    },
+    "digital_no_loan": {
+      "message": "Nur ein physisches Exemplar kann verliehen werden."
+    },
+    "copy_already_lent": {
+      "message": "Das Exemplar ist verliehen. Erfasse zuerst die Rückgabe."
+    },
+    "due_before_start": {
+      "message": "Das Fälligkeitsdatum liegt vor dem Startdatum."
+    },
+    "returned_before_start": {
+      "message": "Das Rückgabedatum liegt vor dem Startdatum."
+    },
+    "loan_already_returned": {
+      "message": "Die Ausleihe ist bereits zurückgegeben."
+    },
+    "not_on_wishlist": {
+      "message": "Das Medium steht auf keiner Wunschliste."
+    },
+    "document_damaged": {
+      "message": "Die gespeicherten Daten sind in {section} beschädigt. Die Datei bleibt, wie sie ist. Stelle sie aus einem Backup wieder her und lade dann Home Keeper Media neu."
+    },
+    "document_missing": {
+      "message": "Die Datei mit den gespeicherten Daten fehlt: {file}. Stelle sie aus einem Backup wieder her und lade dann Home Keeper Media neu. Um leer zu beginnen, entferne Home Keeper Media und füge es wieder hinzu."
+    },
+    "document_unknown_kind": {
+      "message": "Die gespeicherten Daten enthalten ein Medium der Art „{kind}“. Diese Version kennt: {kinds}. Aktualisiere Home Keeper Media."
+    },
+    "document_newer": {
+      "message": "Die gespeicherten Daten haben das Format {format}. Diese Version liest Format {known} oder niedriger. Aktualisiere Home Keeper Media."
+    },
+    "import_damaged": {
+      "message": "Das Dokument ist in {section} beschädigt."
+    },
+    "import_newer": {
+      "message": "Das Dokument hat das Format {format}. Diese Version liest Format {known} oder niedriger."
+    },
+    "import_double": {
+      "message": "Das Dokument enthält den Datensatz {id} mehr als 1 Mal."
+    },
+    "import_no_record": {
+      "message": "{field} {id} ist nicht im Dokument vorhanden."
+    },
+    "import_share_kept": {
+      "message": "{id} teilt den eigenen Status nicht. Der Import behält diese Einstellung bei."
+    },
+    "import_other_item": {
+      "message": "Der Datensatz {id} gehört zu einem anderen Medium."
+    }
+  },
+  "services": {
+    "add_room": {
+      "name": "Raum hinzufügen",
+      "description": "Einen Raum hinzufügen.",
+      "fields": {
+        "name": {
+          "name": "Name",
+          "description": "Der Anzeigename."
+        },
+        "area_id": {
+          "name": "Bereich",
+          "description": "Der Home-Assistant-Bereich des Raums."
+        },
+        "order": {
+          "name": "Reihenfolge",
+          "description": "Die Sortierposition. Kleinere Werte kommen zuerst."
+        }
+      }
+    },
+    "update_room": {
+      "name": "Raum ändern",
+      "description": "Einen Raum ändern.",
+      "fields": {
+        "room_id": {
+          "name": "Raum",
+          "description": "Die ID des Raums."
+        },
+        "name": {
+          "name": "Name",
+          "description": "Der Anzeigename."
+        },
+        "area_id": {
+          "name": "Bereich",
+          "description": "Der Home-Assistant-Bereich des Raums."
+        },
+        "order": {
+          "name": "Reihenfolge",
+          "description": "Die Sortierposition. Kleinere Werte kommen zuerst."
+        }
+      }
+    },
+    "delete_room": {
+      "name": "Raum löschen",
+      "description": "Einen Raum löschen. Ein Raum mit Bücherregalen braucht force.",
+      "fields": {
+        "room_id": {
+          "name": "Raum",
+          "description": "Die ID des Raums."
+        },
+        "force": {
+          "name": "Erzwingen",
+          "description": "Auch den Inhalt löschen. Die Exemplare kommen auf keinen Regalboden."
+        }
+      }
+    },
+    "add_bookcase": {
+      "name": "Bücherregal hinzufügen",
+      "description": "Ein Bücherregal zu einem Raum hinzufügen.",
+      "fields": {
+        "room_id": {
+          "name": "Raum",
+          "description": "Die ID des Raums."
+        },
+        "name": {
+          "name": "Name",
+          "description": "Der Anzeigename."
+        },
+        "note": {
+          "name": "Notiz",
+          "description": "Eine kurze Notiz."
+        },
+        "order": {
+          "name": "Reihenfolge",
+          "description": "Die Sortierposition. Kleinere Werte kommen zuerst."
+        }
+      }
+    },
+    "update_bookcase": {
+      "name": "Bücherregal ändern",
+      "description": "Ein Bücherregal ändern oder in einen anderen Raum verschieben.",
+      "fields": {
+        "bookcase_id": {
+          "name": "Bücherregal",
+          "description": "Die ID des Bücherregals."
+        },
+        "room_id": {
+          "name": "Raum",
+          "description": "Die ID des Raums."
+        },
+        "name": {
+          "name": "Name",
+          "description": "Der Anzeigename."
+        },
+        "note": {
+          "name": "Notiz",
+          "description": "Eine kurze Notiz."
+        },
+        "order": {
+          "name": "Reihenfolge",
+          "description": "Die Sortierposition. Kleinere Werte kommen zuerst."
+        }
+      }
+    },
+    "delete_bookcase": {
+      "name": "Bücherregal löschen",
+      "description": "Ein Bücherregal löschen. Ein Bücherregal mit Regalböden braucht force.",
+      "fields": {
+        "bookcase_id": {
+          "name": "Bücherregal",
+          "description": "Die ID des Bücherregals."
+        },
+        "force": {
+          "name": "Erzwingen",
+          "description": "Auch den Inhalt löschen. Die Exemplare kommen auf keinen Regalboden."
+        }
+      }
+    },
+    "add_shelf": {
+      "name": "Regalboden hinzufügen",
+      "description": "Einen Regalboden zu einem Bücherregal hinzufügen.",
+      "fields": {
+        "bookcase_id": {
+          "name": "Bücherregal",
+          "description": "Die ID des Bücherregals."
+        },
+        "name": {
+          "name": "Name",
+          "description": "Der Anzeigename."
+        },
+        "order": {
+          "name": "Reihenfolge",
+          "description": "Die Sortierposition. Kleinere Werte kommen zuerst."
+        }
+      }
+    },
+    "update_shelf": {
+      "name": "Regalboden ändern",
+      "description": "Einen Regalboden ändern oder in ein anderes Bücherregal verschieben.",
+      "fields": {
+        "shelf_id": {
+          "name": "Regalboden",
+          "description": "Die ID des Regalbodens."
+        },
+        "bookcase_id": {
+          "name": "Bücherregal",
+          "description": "Die ID des Bücherregals."
+        },
+        "name": {
+          "name": "Name",
+          "description": "Der Anzeigename."
+        },
+        "order": {
+          "name": "Reihenfolge",
+          "description": "Die Sortierposition. Kleinere Werte kommen zuerst."
+        }
+      }
+    },
+    "delete_shelf": {
+      "name": "Regalboden löschen",
+      "description": "Einen Regalboden löschen. Ein Regalboden mit Exemplaren braucht force.",
+      "fields": {
+        "shelf_id": {
+          "name": "Regalboden",
+          "description": "Die ID des Regalbodens."
+        },
+        "force": {
+          "name": "Erzwingen",
+          "description": "Auch den Inhalt löschen. Die Exemplare kommen auf keinen Regalboden."
+        }
+      }
+    },
+    "add_item": {
+      "name": "Medium hinzufügen",
+      "description": "Ein Medium hinzufügen. Im selben Aufruf kann auch ein Exemplar auf einem Regalboden hinzukommen.",
+      "fields": {
+        "title": {
+          "name": "Titel",
+          "description": "Der Titel des Mediums."
+        },
+        "kind": {
+          "name": "Art",
+          "description": "Die Art des Mediums. Verwende „other“ für Musik, Spiele und alles andere."
+        },
+        "creators": {
+          "name": "Urheber",
+          "description": "Wer das Medium gemacht hat, zum Beispiel die Künstler."
+        },
+        "year": {
+          "name": "Jahr",
+          "description": "Das Jahr der Erstveröffentlichung."
+        },
+        "barcode": {
+          "name": "Barcode",
+          "description": "Der EAN- oder UPC-Code."
+        },
+        "description": {
+          "name": "Beschreibung",
+          "description": "Die Beschreibung des Mediums."
+        },
+        "genres": {
+          "name": "Genres",
+          "description": "Die Genres des Mediums."
+        },
+        "tags": {
+          "name": "Schlagwörter",
+          "description": "Die Schlagwörter des Mediums."
+        },
+        "notes": {
+          "name": "Notizen",
+          "description": "Notizen, die jeder Benutzer lesen kann."
+        },
+        "refs": {
+          "name": "Katalog-IDs",
+          "description": "Die ID des Mediums in jedem Katalog."
+        },
+        "movie": {
+          "name": "Filmdetails",
+          "description": "Die Felder original_title, runtime, directors und cast."
+        },
+        "other": {
+          "name": "Andere Details",
+          "description": "Das Feld label, zum Beispiel „Vinyl“ oder „Brettspiel“."
+        },
+        "copy": {
+          "name": "Neues Exemplar",
+          "description": "Die Felder eines Exemplars, das mit dem Medium hinzukommt, zum Beispiel shelf_id und format."
+        }
+      }
+    },
+    "update_item": {
+      "name": "Medium ändern",
+      "description": "Die Details eines Mediums ändern.",
+      "fields": {
+        "item_id": {
+          "name": "Medium",
+          "description": "Die ID des Mediums."
+        },
+        "title": {
+          "name": "Titel",
+          "description": "Der Titel des Mediums."
+        },
+        "kind": {
+          "name": "Art",
+          "description": "Die Art des Mediums. Verwende „other“ für Musik, Spiele und alles andere."
+        },
+        "creators": {
+          "name": "Urheber",
+          "description": "Wer das Medium gemacht hat, zum Beispiel die Künstler."
+        },
+        "year": {
+          "name": "Jahr",
+          "description": "Das Jahr der Erstveröffentlichung."
+        },
+        "barcode": {
+          "name": "Barcode",
+          "description": "Der EAN- oder UPC-Code."
+        },
+        "description": {
+          "name": "Beschreibung",
+          "description": "Die Beschreibung des Mediums."
+        },
+        "genres": {
+          "name": "Genres",
+          "description": "Die Genres des Mediums."
+        },
+        "tags": {
+          "name": "Schlagwörter",
+          "description": "Die Schlagwörter des Mediums."
+        },
+        "notes": {
+          "name": "Notizen",
+          "description": "Notizen, die jeder Benutzer lesen kann."
+        },
+        "refs": {
+          "name": "Katalog-IDs",
+          "description": "Die ID des Mediums in jedem Katalog."
+        },
+        "movie": {
+          "name": "Filmdetails",
+          "description": "Die Felder original_title, runtime, directors und cast."
+        },
+        "other": {
+          "name": "Andere Details",
+          "description": "Das Feld label, zum Beispiel „Vinyl“ oder „Brettspiel“."
+        }
+      }
+    },
+    "delete_item": {
+      "name": "Medium löschen",
+      "description": "Ein Medium mit seinen Exemplaren, Ausleihen und Status löschen.",
+      "fields": {
+        "item_id": {
+          "name": "Medium",
+          "description": "Die ID des Mediums."
+        }
+      }
+    },
+    "add_copy": {
+      "name": "Exemplar hinzufügen",
+      "description": "Ein Exemplar eines Mediums hinzufügen. Das erste Exemplar nimmt das Medium von der Wunschliste.",
+      "fields": {
+        "item_id": {
+          "name": "Medium",
+          "description": "Die ID des Mediums."
+        },
+        "shelf_id": {
+          "name": "Regalboden",
+          "description": "Die ID des Regalbodens. Leer für keinen Regalboden."
+        },
+        "format": {
+          "name": "Format",
+          "description": "Das Format des Exemplars."
+        },
+        "edition": {
+          "name": "Ausgabe",
+          "description": "Die Ausgabe des Exemplars."
+        },
+        "condition": {
+          "name": "Zustand",
+          "description": "Der Zustand des Exemplars."
+        },
+        "acquired": {
+          "name": "Erworben",
+          "description": "Das Datum, an dem das Exemplar erworben wurde."
+        },
+        "acquired_from": {
+          "name": "Erworben bei",
+          "description": "Der Laden oder die Person."
+        },
+        "price": {
+          "name": "Preis",
+          "description": "Der bezahlte Preis."
+        },
+        "value": {
+          "name": "Wert",
+          "description": "Der aktuelle Wert des Exemplars."
+        },
+        "note": {
+          "name": "Notiz",
+          "description": "Eine kurze Notiz."
+        }
+      }
+    },
+    "update_copy": {
+      "name": "Exemplar ändern",
+      "description": "Ein Exemplar ändern.",
+      "fields": {
+        "copy_id": {
+          "name": "Exemplar",
+          "description": "Die ID des Exemplars."
+        },
+        "shelf_id": {
+          "name": "Regalboden",
+          "description": "Die ID des Regalbodens. Leer für keinen Regalboden."
+        },
+        "format": {
+          "name": "Format",
+          "description": "Das Format des Exemplars."
+        },
+        "edition": {
+          "name": "Ausgabe",
+          "description": "Die Ausgabe des Exemplars."
+        },
+        "condition": {
+          "name": "Zustand",
+          "description": "Der Zustand des Exemplars."
+        },
+        "acquired": {
+          "name": "Erworben",
+          "description": "Das Datum, an dem das Exemplar erworben wurde."
+        },
+        "acquired_from": {
+          "name": "Erworben bei",
+          "description": "Der Laden oder die Person."
+        },
+        "price": {
+          "name": "Preis",
+          "description": "Der bezahlte Preis."
+        },
+        "value": {
+          "name": "Wert",
+          "description": "Der aktuelle Wert des Exemplars."
+        },
+        "note": {
+          "name": "Notiz",
+          "description": "Eine kurze Notiz."
+        }
+      }
+    },
+    "move_copy": {
+      "name": "Exemplar verschieben",
+      "description": "Ein Exemplar auf einen Regalboden verschieben.",
+      "fields": {
+        "copy_id": {
+          "name": "Exemplar",
+          "description": "Die ID des Exemplars."
+        },
+        "shelf_id": {
+          "name": "Regalboden",
+          "description": "Die ID des Regalbodens. Leer für keinen Regalboden."
+        }
+      }
+    },
+    "delete_copy": {
+      "name": "Exemplar löschen",
+      "description": "Ein Exemplar und seine Ausleihen löschen.",
+      "fields": {
+        "copy_id": {
+          "name": "Exemplar",
+          "description": "Die ID des Exemplars."
+        }
+      }
+    },
+    "lend_copy": {
+      "name": "Exemplar verleihen",
+      "description": "Ein Exemplar an eine andere Person verleihen.",
+      "fields": {
+        "copy_id": {
+          "name": "Exemplar",
+          "description": "Die ID des Exemplars."
+        },
+        "party": {
+          "name": "Andere Person",
+          "description": "Der Name der anderen Person der Ausleihe."
+        },
+        "started": {
+          "name": "Begonnen",
+          "description": "Das Startdatum."
+        },
+        "due": {
+          "name": "Fällig",
+          "description": "Das Fälligkeitsdatum."
+        },
+        "note": {
+          "name": "Notiz",
+          "description": "Eine kurze Notiz."
+        },
+        "format": {
+          "name": "Format",
+          "description": "Das Format des Exemplars."
+        }
+      }
+    },
+    "borrow_item": {
+      "name": "Geliehenes Medium hinzufügen",
+      "description": "Ein Medium erfassen, das sich eine Person geliehen hat.",
+      "fields": {
+        "item_id": {
+          "name": "Medium",
+          "description": "Die ID des Mediums."
+        },
+        "person_id": {
+          "name": "Person",
+          "description": "Die ID oder die Entität der Person. Standard ist die Person des Benutzers."
+        },
+        "party": {
+          "name": "Andere Person",
+          "description": "Der Name der anderen Person der Ausleihe."
+        },
+        "started": {
+          "name": "Begonnen",
+          "description": "Das Startdatum."
+        },
+        "due": {
+          "name": "Fällig",
+          "description": "Das Fälligkeitsdatum."
+        },
+        "note": {
+          "name": "Notiz",
+          "description": "Eine kurze Notiz."
+        },
+        "format": {
+          "name": "Format",
+          "description": "Das Format des Exemplars."
+        }
+      }
+    },
+    "return_loan": {
+      "name": "Ausleihe zurückgeben",
+      "description": "Die Rückgabe einer Ausleihe erfassen.",
+      "fields": {
+        "loan_id": {
+          "name": "Ausleihe",
+          "description": "Die ID der Ausleihe."
+        },
+        "returned": {
+          "name": "Zurückgegeben",
+          "description": "Das Rückgabedatum. Standard ist heute."
+        }
+      }
+    },
+    "update_loan": {
+      "name": "Ausleihe ändern",
+      "description": "Eine Ausleihe ändern.",
+      "fields": {
+        "loan_id": {
+          "name": "Ausleihe",
+          "description": "Die ID der Ausleihe."
+        },
+        "party": {
+          "name": "Andere Person",
+          "description": "Der Name der anderen Person der Ausleihe."
+        },
+        "started": {
+          "name": "Begonnen",
+          "description": "Das Startdatum."
+        },
+        "due": {
+          "name": "Fällig",
+          "description": "Das Fälligkeitsdatum."
+        },
+        "returned": {
+          "name": "Zurückgegeben",
+          "description": "Das Rückgabedatum. Ein leerer Wert öffnet die Ausleihe wieder."
+        },
+        "note": {
+          "name": "Notiz",
+          "description": "Eine kurze Notiz."
+        },
+        "format": {
+          "name": "Format",
+          "description": "Das Format des Exemplars."
+        }
+      }
+    },
+    "delete_loan": {
+      "name": "Ausleihe löschen",
+      "description": "Eine Ausleihe und ihre Home-Keeper-Aufgabe löschen.",
+      "fields": {
+        "loan_id": {
+          "name": "Ausleihe",
+          "description": "Die ID der Ausleihe."
+        }
+      }
+    },
+    "add_to_wishlist": {
+      "name": "Zur Wunschliste hinzufügen",
+      "description": "Ein Medium auf die Wunschliste einer Person setzen oder den Eintrag ändern.",
+      "fields": {
+        "item_id": {
+          "name": "Medium",
+          "description": "Die ID des Mediums."
+        },
+        "person_id": {
+          "name": "Person",
+          "description": "Die ID oder die Entität der Person. Standard ist die Person des Benutzers."
+        },
+        "buy": {
+          "name": "Kaufen",
+          "description": "Das Medium auf die To-do-Liste für die Wunschliste der Person setzen."
+        }
+      }
+    },
+    "remove_from_wishlist": {
+      "name": "Von der Wunschliste entfernen",
+      "description": "Ein Medium von der Wunschliste nehmen.",
+      "fields": {
+        "item_id": {
+          "name": "Medium",
+          "description": "Die ID des Mediums."
+        }
+      }
+    },
+    "set_status": {
+      "name": "Status festlegen",
+      "description": "Den Status eines Mediums für eine Person festlegen. Ein Benutzer ohne Admin-Rechte kann nur den eigenen Status festlegen.",
+      "fields": {
+        "item_id": {
+          "name": "Medium",
+          "description": "Die ID des Mediums."
+        },
+        "person_id": {
+          "name": "Person",
+          "description": "Die ID oder die Entität der Person. Standard ist die Person des Benutzers."
+        },
+        "status": {
+          "name": "Status",
+          "description": "Der Status des Mediums für die Person."
+        },
+        "rating": {
+          "name": "Bewertung",
+          "description": "Eine Bewertung von 1 bis 5."
+        },
+        "started": {
+          "name": "Begonnen",
+          "description": "Das Startdatum."
+        },
+        "finished": {
+          "name": "Fertig",
+          "description": "Das Datum, an dem die Person mit dem Medium fertig war."
+        },
+        "times": {
+          "name": "Anzahl",
+          "description": "Wie oft die Person mit dem Medium fertig war."
+        },
+        "private_notes": {
+          "name": "Private Notizen",
+          "description": "Notizen, die nur die Person lesen kann."
+        }
+      }
+    },
+    "clear_status": {
+      "name": "Status löschen",
+      "description": "Den Status, die Bewertung und die Notizen einer Person für ein Medium löschen. Ein Benutzer ohne Admin-Rechte kann nur den eigenen Status löschen.",
+      "fields": {
+        "item_id": {
+          "name": "Medium",
+          "description": "Die ID des Mediums."
+        },
+        "person_id": {
+          "name": "Person",
+          "description": "Die ID oder die Entität der Person. Standard ist die Person des Benutzers."
+        }
+      }
+    },
+    "set_person_settings": {
+      "name": "Personeneinstellungen festlegen",
+      "description": "Die Medien-Einstellungen einer Person festlegen. Ein Benutzer ohne Admin-Rechte kann nur die eigene Freigabe und das eigene Ziel festlegen.",
+      "fields": {
+        "person_id": {
+          "name": "Person",
+          "description": "Die ID oder die Entität der Person. Standard ist die Person des Benutzers."
+        },
+        "share_status": {
+          "name": "Status teilen",
+          "description": "Andere Benutzer sehen den Status. Wenn aus, sind die Sensoren und die To-do-Liste der Person nicht verfügbar."
+        },
+        "yearly_goal": {
+          "name": "Jahresziel",
+          "description": "Die Anzahl der Medien, die dieses Jahr fertig werden sollen."
+        },
+        "wishlist_todo": {
+          "name": "Wunschliste",
+          "description": "Die To-do-Liste für die Medien, die zu kaufen sind. Nur ein Admin-Benutzer kann sie festlegen."
+        }
+      }
+    },
+    "export_data": {
+      "name": "Daten exportieren",
+      "description": "Alle Daten zurückgeben. Die privaten Notizen anderer Personen fehlen darin."
+    },
+    "import_data": {
+      "name": "Daten importieren",
+      "description": "Die Daten eines Exports importieren. Passende Datensätze werden aktualisiert, alle anderen bleiben.",
+      "fields": {
+        "document": {
+          "name": "Dokument",
+          "description": "Die Antwort des Export-Dienstes oder deren Daten."
+        },
+        "dry_run": {
+          "name": "Probelauf",
+          "description": "Nur die Änderungen des Imports melden."
+        }
+      }
+    },
+    "list_items": {
+      "name": "Medien auflisten",
+      "description": "Die Medien zurückgeben, die zu den Filtern passen.",
+      "fields": {
+        "query": {
+          "name": "Suche",
+          "description": "Text im Titel, in den Urhebern, den Genres oder den Schlagwörtern."
+        },
+        "kind": {
+          "name": "Art",
+          "description": "Die Art des Mediums. Verwende „other“ für Musik, Spiele und alles andere."
+        },
+        "barcode": {
+          "name": "Barcode",
+          "description": "Der EAN- oder UPC-Code."
+        },
+        "room_id": {
+          "name": "Raum",
+          "description": "Die ID des Raums."
+        },
+        "shelf_id": {
+          "name": "Regalboden",
+          "description": "Die ID des Regalbodens."
+        },
+        "format": {
+          "name": "Format",
+          "description": "Das Format des Exemplars."
+        },
+        "owned": {
+          "name": "Im Besitz",
+          "description": "Nur Medien mit einem Exemplar oder nur Medien ohne Exemplar."
+        },
+        "wishlist": {
+          "name": "Wunschliste",
+          "description": "Nur Medien auf einer Wunschliste oder nur Medien auf keiner Wunschliste."
+        },
+        "status": {
+          "name": "Status",
+          "description": "Der Status des Mediums für die Person."
+        },
+        "person_id": {
+          "name": "Person",
+          "description": "Die ID oder die Entität der Person. Standard ist die Person des Benutzers."
+        },
+        "limit": {
+          "name": "Höchstzahl",
+          "description": "Die Höchstzahl der Medien."
+        }
+      }
+    },
+    "get_item": {
+      "name": "Medium abrufen",
+      "description": "Ein Medium mit seinen Exemplaren und Ausleihen zurückgeben.",
+      "fields": {
+        "item_id": {
+          "name": "Medium",
+          "description": "Die ID des Mediums."
+        }
+      }
+    },
+    "list_places": {
+      "name": "Orte auflisten",
+      "description": "Die Räume, Bücherregale und Regalböden zurückgeben."
+    },
+    "list_loans": {
+      "name": "Ausleihen auflisten",
+      "description": "Die Ausleihen zurückgeben.",
+      "fields": {
+        "open": {
+          "name": "Offen",
+          "description": "Nur offene Ausleihen oder nur zurückgegebene Ausleihen."
+        },
+        "direction": {
+          "name": "Richtung",
+          "description": "„out“ für ein verliehenes Medium, „in“ für ein geliehenes Medium."
+        }
+      }
+    },
+    "list_people": {
+      "name": "Personen auflisten",
+      "description": "Die Personen und ihre Medien-Einstellungen zurückgeben."
     }
   }
 }

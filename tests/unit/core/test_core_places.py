@@ -118,6 +118,17 @@ def test_an_id_wins_over_a_name():
     assert [row["name"] for row in plan.missing["rooms"]] == ["Den (2)"]
 
 
+def test_a_library_that_lost_its_places():
+    state, rooms = small(context()), {"a": room("a", "Den")}
+    state = state | {"shelf_owner": "e"}
+    assert places.is_lost(state, library(), "e", False) is True
+    assert places.is_lost(state, library(), "e", True) is False
+    assert places.is_lost(state, library(), "other", False) is False
+    assert places.is_lost(state, library(rooms=rooms), "e", False) is False
+    empty = models.empty_state() | {"shelf_owner": "e"}
+    assert places.is_lost(empty, library(), "e", False) is False
+
+
 def test_mirror_and_release():
     state = small(context()) | {"shelf_owner": "lib"}
     lib = {name: dict(state[name]) for name in models.PLACE_SECTIONS}
@@ -130,6 +141,7 @@ def test_mirror_and_release():
         "copy_moved",
         "shelf_removed",
     ]
+    assert change.events[0].data == {"id": "n1", "changed": ["name"]}
     assert change.state["shelf_owner"] == "lib"
     assert change.state["copies"]["n6"]["shelf_id"] is None
     own = places.release(change.state).state

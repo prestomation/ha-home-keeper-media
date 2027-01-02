@@ -19,6 +19,918 @@
     "home_keeper_not_set_up": {
       "title": "未设置 Home Keeper",
       "description": "Home Keeper Media 需要已加载的 Home Keeper 集成。请添加或启用 Home Keeper 集成。"
+    },
+    "todo_list_missing": {
+      "title": "缺少待办事项列表",
+      "description": "Home Keeper Media 会把要买的东西放入此待办事项列表：{lists}。Home Assistant 中现在没有它。请重新添加该列表，或使用操作 `home_keeper_media.set_person_settings` 选择另一个列表。"
+    }
+  },
+  "entity": {
+    "sensor": {
+      "items": {
+        "name": "条目"
+      },
+      "loans_out": {
+        "name": "已借出"
+      },
+      "loans_overdue": {
+        "name": "逾期借阅"
+      },
+      "finished_this_year": {
+        "name": "{person}：今年已完成"
+      },
+      "in_progress": {
+        "name": "{person}：进行中"
+      }
+    },
+    "todo": {
+      "up_next": {
+        "name": "{person}：接下来"
+      }
+    }
+  },
+  "selector": {
+    "loan_task": {
+      "options": {
+        "out": "从{party}处取回《{title}》",
+        "in": "将《{title}》归还给{party}",
+        "prompt": "完成任务即归还借阅。"
+      }
+    }
+  },
+  "exceptions": {
+    "not_loaded": {
+      "message": "Home Keeper Media 未加载。"
+    },
+    "save_failed": {
+      "message": "更改未保存。请查看 Home Assistant 的日志。"
+    },
+    "no_person": {
+      "message": "此用户没有关联人员。请指定一个人员，或将一个人员关联到该用户。"
+    },
+    "person_not_found": {
+      "message": "没有 ID 为 {id} 的人员。"
+    },
+    "todo_entity_not_found": {
+      "message": "{entity_id} 不是其他集成的待办事项列表。"
+    },
+    "todo_not_allowed": {
+      "message": "只有 {person} 或管理员用户才能更改此待办事项列表。"
+    },
+    "invalid_field": {
+      "message": "{field} 的值无效。"
+    },
+    "field_required": {
+      "message": "{field} 是必填项。"
+    },
+    "field_too_long": {
+      "message": "{field} 过长。最大值为 {max}。"
+    },
+    "out_of_range": {
+      "message": "{field} 必须在 {low} 到 {high} 之间。"
+    },
+    "invalid_date": {
+      "message": "{field} 必须是 YYYY-MM-DD 格式的日期。"
+    },
+    "invalid_choice": {
+      "message": "{field} 必须是以下之一：{options}。"
+    },
+    "invalid_barcode": {
+      "message": "条形码无效。请检查每一位数字。"
+    },
+    "unknown_field": {
+      "message": "没有字段 {field}。"
+    },
+    "unknown_kind": {
+      "message": "类型“{kind}”未知。请使用以下之一：{kinds}。"
+    },
+    "room_not_found": {
+      "message": "没有 ID 为 {id} 的房间。"
+    },
+    "bookcase_not_found": {
+      "message": "没有 ID 为 {id} 的书柜。"
+    },
+    "shelf_not_found": {
+      "message": "没有 ID 为 {id} 的书架层。"
+    },
+    "item_not_found": {
+      "message": "没有 ID 为 {id} 的条目。"
+    },
+    "copy_not_found": {
+      "message": "没有 ID 为 {id} 的藏本。"
+    },
+    "loan_not_found": {
+      "message": "没有 ID 为 {id} 的借阅。"
+    },
+    "photo_not_found": {
+      "message": "没有 ID 为 {id} 的照片。"
+    },
+    "status_not_found": {
+      "message": "该人员没有此条目的状态。"
+    },
+    "library_slow": {
+      "message": "Home Keeper Library 未及时响应。更改仍可能生效。请先查看房间和书架层，然后再重试。"
+    },
+    "places_shared": {
+      "message": "房间和书架层由 Home Keeper Library 管理。请在它启动后重试。"
+    },
+    "room_not_empty": {
+      "message": "该房间有 {count} 个书柜。使用 force 可一并删除。"
+    },
+    "bookcase_not_empty": {
+      "message": "该书柜有 {count} 个书架层。使用 force 可一并删除。"
+    },
+    "shelf_not_empty": {
+      "message": "该书架层有 {count} 个藏本。使用 force 可将它们移出书架层。"
+    },
+    "digital_no_shelf": {
+      "message": "只有实体藏本才能放在书架层上。请更改形式或移除书架层。"
+    },
+    "digital_no_loan": {
+      "message": "只有实体藏本才能借出。"
+    },
+    "copy_already_lent": {
+      "message": "该藏本已借出。请先归还借阅。"
+    },
+    "due_before_start": {
+      "message": "到期日早于开始日期。"
+    },
+    "returned_before_start": {
+      "message": "归还日期早于开始日期。"
+    },
+    "loan_already_returned": {
+      "message": "该借阅已归还。"
+    },
+    "not_on_wishlist": {
+      "message": "该条目不在任何心愿单中。"
+    },
+    "document_damaged": {
+      "message": "存储的数据在 {section} 处损坏。文件保持原样。请从备份中恢复它，然后重新加载 Home Keeper Media。"
+    },
+    "document_missing": {
+      "message": "存储数据的文件不见了：{file}。请从备份中恢复它，然后重新加载 Home Keeper Media。如果要从空白开始，请移除 Home Keeper Media，然后重新添加。"
+    },
+    "document_unknown_kind": {
+      "message": "存储的数据中有类型为“{kind}”的条目。此版本支持：{kinds}。请更新 Home Keeper Media。"
+    },
+    "document_newer": {
+      "message": "存储的数据的格式为 {format}。此版本读取格式 {known} 或更低。请更新 Home Keeper Media。"
+    },
+    "import_damaged": {
+      "message": "文档在 {section} 处损坏。"
+    },
+    "import_newer": {
+      "message": "文档的格式为 {format}。此版本读取格式 {known} 或更低。"
+    },
+    "import_double": {
+      "message": "文档中的记录 {id} 出现了不止 1 次。"
+    },
+    "import_no_record": {
+      "message": "{field} {id} 不在文档中。"
+    },
+    "import_share_kept": {
+      "message": "{id} 不共享自己的状态。导入会保留该设置。"
+    },
+    "import_other_item": {
+      "message": "记录 {id} 属于另一个条目。"
+    }
+  },
+  "services": {
+    "add_room": {
+      "name": "添加房间",
+      "description": "添加一个房间。",
+      "fields": {
+        "name": {
+          "name": "名称",
+          "description": "显示名称。"
+        },
+        "area_id": {
+          "name": "区域",
+          "description": "房间所在的 Home Assistant 区域。"
+        },
+        "order": {
+          "name": "顺序",
+          "description": "排序位置。数值小的排在前面。"
+        }
+      }
+    },
+    "update_room": {
+      "name": "修改房间",
+      "description": "修改一个房间。",
+      "fields": {
+        "room_id": {
+          "name": "房间",
+          "description": "房间的 ID。"
+        },
+        "name": {
+          "name": "名称",
+          "description": "显示名称。"
+        },
+        "area_id": {
+          "name": "区域",
+          "description": "房间所在的 Home Assistant 区域。"
+        },
+        "order": {
+          "name": "顺序",
+          "description": "排序位置。数值小的排在前面。"
+        }
+      }
+    },
+    "delete_room": {
+      "name": "删除房间",
+      "description": "删除一个房间。有书柜的房间需要 force。",
+      "fields": {
+        "room_id": {
+          "name": "房间",
+          "description": "房间的 ID。"
+        },
+        "force": {
+          "name": "强制",
+          "description": "同时删除其中的内容。藏本将不在任何书架层上。"
+        }
+      }
+    },
+    "add_bookcase": {
+      "name": "添加书柜",
+      "description": "向房间添加一个书柜。",
+      "fields": {
+        "room_id": {
+          "name": "房间",
+          "description": "房间的 ID。"
+        },
+        "name": {
+          "name": "名称",
+          "description": "显示名称。"
+        },
+        "note": {
+          "name": "备注",
+          "description": "一条简短备注。"
+        },
+        "order": {
+          "name": "顺序",
+          "description": "排序位置。数值小的排在前面。"
+        }
+      }
+    },
+    "update_bookcase": {
+      "name": "修改书柜",
+      "description": "修改书柜，或将其移到另一个房间。",
+      "fields": {
+        "bookcase_id": {
+          "name": "书柜",
+          "description": "书柜的 ID。"
+        },
+        "room_id": {
+          "name": "房间",
+          "description": "房间的 ID。"
+        },
+        "name": {
+          "name": "名称",
+          "description": "显示名称。"
+        },
+        "note": {
+          "name": "备注",
+          "description": "一条简短备注。"
+        },
+        "order": {
+          "name": "顺序",
+          "description": "排序位置。数值小的排在前面。"
+        }
+      }
+    },
+    "delete_bookcase": {
+      "name": "删除书柜",
+      "description": "删除一个书柜。有书架层的书柜需要 force。",
+      "fields": {
+        "bookcase_id": {
+          "name": "书柜",
+          "description": "书柜的 ID。"
+        },
+        "force": {
+          "name": "强制",
+          "description": "同时删除其中的内容。藏本将不在任何书架层上。"
+        }
+      }
+    },
+    "add_shelf": {
+      "name": "添加书架层",
+      "description": "向书柜添加一个书架层。",
+      "fields": {
+        "bookcase_id": {
+          "name": "书柜",
+          "description": "书柜的 ID。"
+        },
+        "name": {
+          "name": "名称",
+          "description": "显示名称。"
+        },
+        "order": {
+          "name": "顺序",
+          "description": "排序位置。数值小的排在前面。"
+        }
+      }
+    },
+    "update_shelf": {
+      "name": "修改书架层",
+      "description": "修改书架层，或将其移到另一个书柜。",
+      "fields": {
+        "shelf_id": {
+          "name": "书架层",
+          "description": "书架层的 ID。"
+        },
+        "bookcase_id": {
+          "name": "书柜",
+          "description": "书柜的 ID。"
+        },
+        "name": {
+          "name": "名称",
+          "description": "显示名称。"
+        },
+        "order": {
+          "name": "顺序",
+          "description": "排序位置。数值小的排在前面。"
+        }
+      }
+    },
+    "delete_shelf": {
+      "name": "删除书架层",
+      "description": "删除一个书架层。有藏本的书架层需要 force。",
+      "fields": {
+        "shelf_id": {
+          "name": "书架层",
+          "description": "书架层的 ID。"
+        },
+        "force": {
+          "name": "强制",
+          "description": "同时删除其中的内容。藏本将不在任何书架层上。"
+        }
+      }
+    },
+    "add_item": {
+      "name": "添加条目",
+      "description": "添加一个条目。同一次调用可以在书架层上添加一个藏本。",
+      "fields": {
+        "title": {
+          "name": "标题",
+          "description": "条目的标题。"
+        },
+        "kind": {
+          "name": "类型",
+          "description": "条目的类型。音乐、游戏和其他所有内容请使用“other”。"
+        },
+        "creators": {
+          "name": "创作者",
+          "description": "条目的创作者，例如艺术家。"
+        },
+        "year": {
+          "name": "年份",
+          "description": "首次发行的年份。"
+        },
+        "barcode": {
+          "name": "条形码",
+          "description": "EAN 或 UPC 码。"
+        },
+        "description": {
+          "name": "简介",
+          "description": "条目的简介。"
+        },
+        "genres": {
+          "name": "流派",
+          "description": "条目的流派。"
+        },
+        "tags": {
+          "name": "标签",
+          "description": "条目的标签。"
+        },
+        "notes": {
+          "name": "笔记",
+          "description": "每位用户都能阅读的笔记。"
+        },
+        "refs": {
+          "name": "目录 ID",
+          "description": "条目在每个目录中的 ID。"
+        },
+        "movie": {
+          "name": "电影详情",
+          "description": "字段 original_title、runtime、directors 和 cast。"
+        },
+        "other": {
+          "name": "其他详情",
+          "description": "字段 label，例如“黑胶唱片”或“桌游”。"
+        },
+        "copy": {
+          "name": "新藏本",
+          "description": "随条目一起添加的藏本的字段，例如 shelf_id 和 format。"
+        }
+      }
+    },
+    "update_item": {
+      "name": "更新条目",
+      "description": "更改条目的详情。",
+      "fields": {
+        "item_id": {
+          "name": "条目",
+          "description": "条目的 ID。"
+        },
+        "title": {
+          "name": "标题",
+          "description": "条目的标题。"
+        },
+        "kind": {
+          "name": "类型",
+          "description": "条目的类型。音乐、游戏和其他所有内容请使用“other”。"
+        },
+        "creators": {
+          "name": "创作者",
+          "description": "条目的创作者，例如艺术家。"
+        },
+        "year": {
+          "name": "年份",
+          "description": "首次发行的年份。"
+        },
+        "barcode": {
+          "name": "条形码",
+          "description": "EAN 或 UPC 码。"
+        },
+        "description": {
+          "name": "简介",
+          "description": "条目的简介。"
+        },
+        "genres": {
+          "name": "流派",
+          "description": "条目的流派。"
+        },
+        "tags": {
+          "name": "标签",
+          "description": "条目的标签。"
+        },
+        "notes": {
+          "name": "笔记",
+          "description": "每位用户都能阅读的笔记。"
+        },
+        "refs": {
+          "name": "目录 ID",
+          "description": "条目在每个目录中的 ID。"
+        },
+        "movie": {
+          "name": "电影详情",
+          "description": "字段 original_title、runtime、directors 和 cast。"
+        },
+        "other": {
+          "name": "其他详情",
+          "description": "字段 label，例如“黑胶唱片”或“桌游”。"
+        }
+      }
+    },
+    "delete_item": {
+      "name": "删除条目",
+      "description": "删除条目及其藏本、借阅和状态。",
+      "fields": {
+        "item_id": {
+          "name": "条目",
+          "description": "条目的 ID。"
+        }
+      }
+    },
+    "add_copy": {
+      "name": "添加藏本",
+      "description": "添加条目的一个藏本。第一个藏本会将条目移出心愿单。",
+      "fields": {
+        "item_id": {
+          "name": "条目",
+          "description": "条目的 ID。"
+        },
+        "shelf_id": {
+          "name": "书架层",
+          "description": "书架层的 ID。留空表示没有书架层。"
+        },
+        "format": {
+          "name": "形式",
+          "description": "藏本的形式。"
+        },
+        "edition": {
+          "name": "版本",
+          "description": "藏本的版本。"
+        },
+        "condition": {
+          "name": "品相",
+          "description": "藏本的品相。"
+        },
+        "acquired": {
+          "name": "购得日期",
+          "description": "获得该藏本的日期。"
+        },
+        "acquired_from": {
+          "name": "购得来源",
+          "description": "商店或个人。"
+        },
+        "price": {
+          "name": "价格",
+          "description": "支付的价格。"
+        },
+        "value": {
+          "name": "价值",
+          "description": "藏本当前的价值。"
+        },
+        "note": {
+          "name": "备注",
+          "description": "一条简短备注。"
+        }
+      }
+    },
+    "update_copy": {
+      "name": "修改藏本",
+      "description": "修改一个藏本。",
+      "fields": {
+        "copy_id": {
+          "name": "藏本",
+          "description": "藏本的 ID。"
+        },
+        "shelf_id": {
+          "name": "书架层",
+          "description": "书架层的 ID。留空表示没有书架层。"
+        },
+        "format": {
+          "name": "形式",
+          "description": "藏本的形式。"
+        },
+        "edition": {
+          "name": "版本",
+          "description": "藏本的版本。"
+        },
+        "condition": {
+          "name": "品相",
+          "description": "藏本的品相。"
+        },
+        "acquired": {
+          "name": "购得日期",
+          "description": "获得该藏本的日期。"
+        },
+        "acquired_from": {
+          "name": "购得来源",
+          "description": "商店或个人。"
+        },
+        "price": {
+          "name": "价格",
+          "description": "支付的价格。"
+        },
+        "value": {
+          "name": "价值",
+          "description": "藏本当前的价值。"
+        },
+        "note": {
+          "name": "备注",
+          "description": "一条简短备注。"
+        }
+      }
+    },
+    "move_copy": {
+      "name": "移动藏本",
+      "description": "将藏本移到一个书架层。",
+      "fields": {
+        "copy_id": {
+          "name": "藏本",
+          "description": "藏本的 ID。"
+        },
+        "shelf_id": {
+          "name": "书架层",
+          "description": "书架层的 ID。留空表示没有书架层。"
+        }
+      }
+    },
+    "delete_copy": {
+      "name": "删除藏本",
+      "description": "删除一个藏本及其借阅。",
+      "fields": {
+        "copy_id": {
+          "name": "藏本",
+          "description": "藏本的 ID。"
+        }
+      }
+    },
+    "lend_copy": {
+      "name": "借出藏本",
+      "description": "将藏本借给另一个人。",
+      "fields": {
+        "copy_id": {
+          "name": "藏本",
+          "description": "藏本的 ID。"
+        },
+        "party": {
+          "name": "对方",
+          "description": "借阅中另一方的名字。"
+        },
+        "started": {
+          "name": "开始日期",
+          "description": "开始的日期。"
+        },
+        "due": {
+          "name": "到期日",
+          "description": "到期日期。"
+        },
+        "note": {
+          "name": "备注",
+          "description": "一条简短备注。"
+        },
+        "format": {
+          "name": "形式",
+          "description": "藏本的形式。"
+        }
+      }
+    },
+    "borrow_item": {
+      "name": "添加借入的条目",
+      "description": "记录某人借入的条目。",
+      "fields": {
+        "item_id": {
+          "name": "条目",
+          "description": "条目的 ID。"
+        },
+        "person_id": {
+          "name": "人员",
+          "description": "人员的 ID 或实体。默认为该用户的人员。"
+        },
+        "party": {
+          "name": "对方",
+          "description": "借阅中另一方的名字。"
+        },
+        "started": {
+          "name": "开始日期",
+          "description": "开始的日期。"
+        },
+        "due": {
+          "name": "到期日",
+          "description": "到期日期。"
+        },
+        "note": {
+          "name": "备注",
+          "description": "一条简短备注。"
+        },
+        "format": {
+          "name": "形式",
+          "description": "藏本的形式。"
+        }
+      }
+    },
+    "return_loan": {
+      "name": "归还借阅",
+      "description": "记录借阅的归还。",
+      "fields": {
+        "loan_id": {
+          "name": "借阅",
+          "description": "借阅的 ID。"
+        },
+        "returned": {
+          "name": "归还日期",
+          "description": "归还日期。默认是今天。"
+        }
+      }
+    },
+    "update_loan": {
+      "name": "修改借阅",
+      "description": "修改一条借阅。",
+      "fields": {
+        "loan_id": {
+          "name": "借阅",
+          "description": "借阅的 ID。"
+        },
+        "party": {
+          "name": "对方",
+          "description": "借阅中另一方的名字。"
+        },
+        "started": {
+          "name": "开始日期",
+          "description": "开始的日期。"
+        },
+        "due": {
+          "name": "到期日",
+          "description": "到期日期。"
+        },
+        "returned": {
+          "name": "归还日期",
+          "description": "归还日期。空值会重新打开借阅。"
+        },
+        "note": {
+          "name": "备注",
+          "description": "一条简短备注。"
+        },
+        "format": {
+          "name": "形式",
+          "description": "藏本的形式。"
+        }
+      }
+    },
+    "delete_loan": {
+      "name": "删除借阅",
+      "description": "删除借阅及其 Home Keeper 任务。",
+      "fields": {
+        "loan_id": {
+          "name": "借阅",
+          "description": "借阅的 ID。"
+        }
+      }
+    },
+    "add_to_wishlist": {
+      "name": "加入心愿单",
+      "description": "将条目放入某人的心愿单，或更改其记录。",
+      "fields": {
+        "item_id": {
+          "name": "条目",
+          "description": "条目的 ID。"
+        },
+        "person_id": {
+          "name": "人员",
+          "description": "人员的 ID 或实体。默认为该用户的人员。"
+        },
+        "buy": {
+          "name": "购买",
+          "description": "将条目放入该人员的心愿待办事项列表。"
+        }
+      }
+    },
+    "remove_from_wishlist": {
+      "name": "移出心愿单",
+      "description": "将条目移出心愿单。",
+      "fields": {
+        "item_id": {
+          "name": "条目",
+          "description": "条目的 ID。"
+        }
+      }
+    },
+    "set_status": {
+      "name": "设置状态",
+      "description": "设置某人对条目的状态。非管理员用户只能设置自己的状态。",
+      "fields": {
+        "item_id": {
+          "name": "条目",
+          "description": "条目的 ID。"
+        },
+        "person_id": {
+          "name": "人员",
+          "description": "人员的 ID 或实体。默认为该用户的人员。"
+        },
+        "status": {
+          "name": "状态",
+          "description": "该人员对条目的状态。"
+        },
+        "rating": {
+          "name": "评分",
+          "description": "1 到 5 的评分。"
+        },
+        "started": {
+          "name": "开始日期",
+          "description": "开始的日期。"
+        },
+        "finished": {
+          "name": "已完成",
+          "description": "该人员完成条目的日期。"
+        },
+        "times": {
+          "name": "次数",
+          "description": "该人员完成条目的次数。"
+        },
+        "private_notes": {
+          "name": "私人笔记",
+          "description": "只有本人能阅读的笔记。"
+        }
+      }
+    },
+    "clear_status": {
+      "name": "清除状态",
+      "description": "删除某人对条目的状态、评分和笔记。非管理员用户只能清除自己的状态。",
+      "fields": {
+        "item_id": {
+          "name": "条目",
+          "description": "条目的 ID。"
+        },
+        "person_id": {
+          "name": "人员",
+          "description": "人员的 ID 或实体。默认为该用户的人员。"
+        }
+      }
+    },
+    "set_person_settings": {
+      "name": "设置人员设置",
+      "description": "设置某人的媒体设置。非管理员用户只能设置自己的共享和目标。",
+      "fields": {
+        "person_id": {
+          "name": "人员",
+          "description": "人员的 ID 或实体。默认为该用户的人员。"
+        },
+        "share_status": {
+          "name": "共享状态",
+          "description": "其他用户可以看到状态。关闭时，此人的传感器和待办事项列表不可用。"
+        },
+        "yearly_goal": {
+          "name": "年度目标",
+          "description": "今年要完成的条目数量。"
+        },
+        "wishlist_todo": {
+          "name": "心愿清单",
+          "description": "用于待购条目的待办事项列表。只有管理员用户才能设置。"
+        }
+      }
+    },
+    "export_data": {
+      "name": "导出数据",
+      "description": "返回所有数据。其他人员的私人笔记会被略去。"
+    },
+    "import_data": {
+      "name": "导入数据",
+      "description": "导入一次导出的数据。匹配的记录会更新，所有其他记录保留。",
+      "fields": {
+        "document": {
+          "name": "文档",
+          "description": "导出服务的回复，或其中的数据。"
+        },
+        "dry_run": {
+          "name": "试运行",
+          "description": "只报告导入会做的更改。"
+        }
+      }
+    },
+    "list_items": {
+      "name": "列出条目",
+      "description": "返回符合筛选条件的条目。",
+      "fields": {
+        "query": {
+          "name": "搜索",
+          "description": "标题、创作者、流派或标签中的文本。"
+        },
+        "kind": {
+          "name": "类型",
+          "description": "条目的类型。音乐、游戏和其他所有内容请使用“other”。"
+        },
+        "barcode": {
+          "name": "条形码",
+          "description": "EAN 或 UPC 码。"
+        },
+        "room_id": {
+          "name": "房间",
+          "description": "房间的 ID。"
+        },
+        "shelf_id": {
+          "name": "书架层",
+          "description": "书架层的 ID。"
+        },
+        "format": {
+          "name": "形式",
+          "description": "藏本的形式。"
+        },
+        "owned": {
+          "name": "已拥有",
+          "description": "仅有藏本的条目，或仅没有藏本的条目。"
+        },
+        "wishlist": {
+          "name": "心愿单",
+          "description": "仅在心愿单中的条目，或仅不在任何心愿单中的条目。"
+        },
+        "status": {
+          "name": "状态",
+          "description": "该人员对条目的状态。"
+        },
+        "person_id": {
+          "name": "人员",
+          "description": "人员的 ID 或实体。默认为该用户的人员。"
+        },
+        "limit": {
+          "name": "上限",
+          "description": "条目的最大数量。"
+        }
+      }
+    },
+    "get_item": {
+      "name": "获取条目",
+      "description": "返回条目及其藏本和借阅。",
+      "fields": {
+        "item_id": {
+          "name": "条目",
+          "description": "条目的 ID。"
+        }
+      }
+    },
+    "list_places": {
+      "name": "列出位置",
+      "description": "返回房间、书柜和书架层。"
+    },
+    "list_loans": {
+      "name": "列出借阅",
+      "description": "返回借阅。",
+      "fields": {
+        "open": {
+          "name": "未归还",
+          "description": "仅未归还的借阅，或仅已归还的借阅。"
+        },
+        "direction": {
+          "name": "方向",
+          "description": "“out”表示借出的条目，“in”表示借入的条目。"
+        }
+      }
+    },
+    "list_people": {
+      "name": "列出人员",
+      "description": "返回人员及其媒体设置。"
     }
   }
 }

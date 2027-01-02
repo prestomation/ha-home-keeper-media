@@ -39,6 +39,7 @@ also_copy = [
     ".github/workflows",
     "CHANGELOG.md",
     "README.md",
+    "docs",
     "hacs.json",
     "pyproject.toml",
     "tests/unit",
@@ -50,12 +51,17 @@ also_copy = [
 only_mutate = [
     "custom_components/home_keeper_media/core/document.py",
     "custom_components/home_keeper_media/core/fields.py",
+    "custom_components/home_keeper_media/core/loan_tasks.py",
     "custom_components/home_keeper_media/core/lookup.py",
     "custom_components/home_keeper_media/core/models.py",
     "custom_components/home_keeper_media/core/places.py",
+    "custom_components/home_keeper_media/core/projections.py",
     "custom_components/home_keeper_media/core/rules.py",
+    "custom_components/home_keeper_media/core/schedule.py",
     "custom_components/home_keeper_media/core/transfer.py",
     "custom_components/home_keeper_media/core/transitions.py",
+    "custom_components/home_keeper_media/core/up_next.py",
+    "custom_components/home_keeper_media/core/wishlist.py",
 ]
 pytest_add_cli_args = ["-p", "no:pytest_homeassistant"]
 pytest_add_cli_args_test_selection = ["tests/unit"]

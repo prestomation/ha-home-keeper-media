@@ -19,6 +19,918 @@
     "home_keeper_not_set_up": {
       "title": "Home Keeper is niet ingesteld",
       "description": "Home Keeper Media heeft een geladen Home Keeper-integratie nodig. Voeg de Home Keeper-integratie toe of schakel deze in."
+    },
+    "todo_list_missing": {
+      "title": "Er ontbreekt een takenlijst",
+      "description": "Home Keeper Media zet dingen om te kopen op deze takenlijst: {lists}. Home Assistant heeft die nu niet. Voeg de lijst opnieuw toe, of kies een andere met de actie `home_keeper_media.set_person_settings`."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "items": {
+        "name": "Media-items"
+      },
+      "loans_out": {
+        "name": "Uitgeleend"
+      },
+      "loans_overdue": {
+        "name": "Te late uitleningen"
+      },
+      "finished_this_year": {
+        "name": "{person}: dit jaar afgerond"
+      },
+      "in_progress": {
+        "name": "{person}: mee bezig"
+      }
+    },
+    "todo": {
+      "up_next": {
+        "name": "{person}: hierna"
+      }
+    }
+  },
+  "selector": {
+    "loan_task": {
+      "options": {
+        "out": "{title} terugkrijgen van {party}",
+        "in": "{title} teruggeven aan {party}",
+        "prompt": "Het voltooien van de taak sluit de uitlening af."
+      }
+    }
+  },
+  "exceptions": {
+    "not_loaded": {
+      "message": "Home Keeper Media is niet geladen."
+    },
+    "save_failed": {
+      "message": "De wijziging is niet opgeslagen. Kijk in het logboek van Home Assistant."
+    },
+    "no_person": {
+      "message": "Er is geen persoon gekoppeld aan deze gebruiker. Geef een persoon op, of koppel een persoon aan de gebruiker."
+    },
+    "person_not_found": {
+      "message": "Geen persoon heeft de ID {id}."
+    },
+    "todo_entity_not_found": {
+      "message": "{entity_id} is geen takenlijst van een andere integratie."
+    },
+    "todo_not_allowed": {
+      "message": "Alleen {person} of een beheerder kan deze takenlijst wijzigen."
+    },
+    "invalid_field": {
+      "message": "De waarde van {field} is ongeldig."
+    },
+    "field_required": {
+      "message": "{field} is verplicht."
+    },
+    "field_too_long": {
+      "message": "{field} is te lang. Het maximum is {max}."
+    },
+    "out_of_range": {
+      "message": "{field} moet tussen {low} en {high} liggen."
+    },
+    "invalid_date": {
+      "message": "{field} moet een datum in de vorm YYYY-MM-DD zijn."
+    },
+    "invalid_choice": {
+      "message": "{field} moet een van deze waarden zijn: {options}."
+    },
+    "invalid_barcode": {
+      "message": "De barcode is niet geldig. Controleer elk cijfer."
+    },
+    "unknown_field": {
+      "message": "Er is geen veld {field}."
+    },
+    "unknown_kind": {
+      "message": "De soort \"{kind}\" is onbekend. Gebruik een van deze: {kinds}."
+    },
+    "room_not_found": {
+      "message": "Geen kamer heeft de ID {id}."
+    },
+    "bookcase_not_found": {
+      "message": "Geen boekenkast heeft de ID {id}."
+    },
+    "shelf_not_found": {
+      "message": "Geen plank heeft de ID {id}."
+    },
+    "item_not_found": {
+      "message": "Geen item heeft de ID {id}."
+    },
+    "copy_not_found": {
+      "message": "Geen exemplaar heeft de ID {id}."
+    },
+    "loan_not_found": {
+      "message": "Geen uitlening heeft de ID {id}."
+    },
+    "photo_not_found": {
+      "message": "Geen foto heeft de ID {id}."
+    },
+    "status_not_found": {
+      "message": "De persoon heeft geen status voor dit item."
+    },
+    "library_slow": {
+      "message": "Home Keeper Library heeft niet op tijd geantwoord. De wijziging kan nog komen. Bekijk de kamers en planken voordat je het opnieuw probeert."
+    },
+    "places_shared": {
+      "message": "Home Keeper Library beheert de kamers en planken. Probeer het opnieuw nadat het is gestart."
+    },
+    "room_not_empty": {
+      "message": "De kamer heeft {count} boekenkasten. Gebruik force om ze ook te verwijderen."
+    },
+    "bookcase_not_empty": {
+      "message": "De boekenkast heeft {count} planken. Gebruik force om ze ook te verwijderen."
+    },
+    "shelf_not_empty": {
+      "message": "De plank heeft {count} exemplaren. Gebruik force om ze op geen plank te zetten."
+    },
+    "digital_no_shelf": {
+      "message": "Alleen een fysiek exemplaar kan op een plank staan. Wijzig het formaat of verwijder de plank."
+    },
+    "digital_no_loan": {
+      "message": "Alleen een fysiek exemplaar kan worden uitgeleend."
+    },
+    "copy_already_lent": {
+      "message": "Het exemplaar is uitgeleend. Breng eerst de uitlening terug."
+    },
+    "due_before_start": {
+      "message": "De vervaldatum ligt voor de startdatum."
+    },
+    "returned_before_start": {
+      "message": "De retourdatum ligt voor de startdatum."
+    },
+    "loan_already_returned": {
+      "message": "De uitlening is al teruggebracht."
+    },
+    "not_on_wishlist": {
+      "message": "Het item staat op geen verlanglijst."
+    },
+    "document_damaged": {
+      "message": "De opgeslagen gegevens zijn beschadigd in {section}. Het bestand blijft zoals het is. Zet het terug vanuit een back-up en herlaad daarna Home Keeper Media."
+    },
+    "document_missing": {
+      "message": "Het bestand met de opgeslagen gegevens is weg: {file}. Zet het terug vanuit een back-up en herlaad daarna Home Keeper Media. Verwijder Home Keeper Media en voeg het opnieuw toe om leeg te beginnen."
+    },
+    "document_unknown_kind": {
+      "message": "De opgeslagen gegevens hebben een item van de soort \"{kind}\". Deze versie kent: {kinds}. Werk Home Keeper Media bij."
+    },
+    "document_newer": {
+      "message": "De opgeslagen gegevens hebben formaat {format}. Deze versie leest formaat {known} of lager. Werk Home Keeper Media bij."
+    },
+    "import_damaged": {
+      "message": "Het document is beschadigd in {section}."
+    },
+    "import_newer": {
+      "message": "Het document heeft formaat {format}. Deze versie leest formaat {known} of lager."
+    },
+    "import_double": {
+      "message": "Het document bevat record {id} meer dan 1 keer."
+    },
+    "import_no_record": {
+      "message": "{field} {id} staat niet in het document."
+    },
+    "import_share_kept": {
+      "message": "{id} deelt de eigen status niet. De import behoudt die instelling."
+    },
+    "import_other_item": {
+      "message": "Het record {id} hoort bij een ander item."
+    }
+  },
+  "services": {
+    "add_room": {
+      "name": "Kamer toevoegen",
+      "description": "Een kamer toevoegen.",
+      "fields": {
+        "name": {
+          "name": "Naam",
+          "description": "De weergavenaam."
+        },
+        "area_id": {
+          "name": "Ruimte",
+          "description": "De Home Assistant-ruimte van de kamer."
+        },
+        "order": {
+          "name": "Volgorde",
+          "description": "De sorteerpositie. Lager komt eerst."
+        }
+      }
+    },
+    "update_room": {
+      "name": "Kamer wijzigen",
+      "description": "Een kamer wijzigen.",
+      "fields": {
+        "room_id": {
+          "name": "Kamer",
+          "description": "De ID van de kamer."
+        },
+        "name": {
+          "name": "Naam",
+          "description": "De weergavenaam."
+        },
+        "area_id": {
+          "name": "Ruimte",
+          "description": "De Home Assistant-ruimte van de kamer."
+        },
+        "order": {
+          "name": "Volgorde",
+          "description": "De sorteerpositie. Lager komt eerst."
+        }
+      }
+    },
+    "delete_room": {
+      "name": "Kamer verwijderen",
+      "description": "Een kamer verwijderen. Een kamer met boekenkasten heeft force nodig.",
+      "fields": {
+        "room_id": {
+          "name": "Kamer",
+          "description": "De ID van de kamer."
+        },
+        "force": {
+          "name": "Forceren",
+          "description": "Ook de inhoud verwijderen. De exemplaren gaan naar geen plank."
+        }
+      }
+    },
+    "add_bookcase": {
+      "name": "Boekenkast toevoegen",
+      "description": "Een boekenkast aan een kamer toevoegen.",
+      "fields": {
+        "room_id": {
+          "name": "Kamer",
+          "description": "De ID van de kamer."
+        },
+        "name": {
+          "name": "Naam",
+          "description": "De weergavenaam."
+        },
+        "note": {
+          "name": "Notitie",
+          "description": "Een korte notitie."
+        },
+        "order": {
+          "name": "Volgorde",
+          "description": "De sorteerpositie. Lager komt eerst."
+        }
+      }
+    },
+    "update_bookcase": {
+      "name": "Boekenkast wijzigen",
+      "description": "Een boekenkast wijzigen of naar een andere kamer verplaatsen.",
+      "fields": {
+        "bookcase_id": {
+          "name": "Boekenkast",
+          "description": "De ID van de boekenkast."
+        },
+        "room_id": {
+          "name": "Kamer",
+          "description": "De ID van de kamer."
+        },
+        "name": {
+          "name": "Naam",
+          "description": "De weergavenaam."
+        },
+        "note": {
+          "name": "Notitie",
+          "description": "Een korte notitie."
+        },
+        "order": {
+          "name": "Volgorde",
+          "description": "De sorteerpositie. Lager komt eerst."
+        }
+      }
+    },
+    "delete_bookcase": {
+      "name": "Boekenkast verwijderen",
+      "description": "Een boekenkast verwijderen. Een boekenkast met planken heeft force nodig.",
+      "fields": {
+        "bookcase_id": {
+          "name": "Boekenkast",
+          "description": "De ID van de boekenkast."
+        },
+        "force": {
+          "name": "Forceren",
+          "description": "Ook de inhoud verwijderen. De exemplaren gaan naar geen plank."
+        }
+      }
+    },
+    "add_shelf": {
+      "name": "Plank toevoegen",
+      "description": "Een plank aan een boekenkast toevoegen.",
+      "fields": {
+        "bookcase_id": {
+          "name": "Boekenkast",
+          "description": "De ID van de boekenkast."
+        },
+        "name": {
+          "name": "Naam",
+          "description": "De weergavenaam."
+        },
+        "order": {
+          "name": "Volgorde",
+          "description": "De sorteerpositie. Lager komt eerst."
+        }
+      }
+    },
+    "update_shelf": {
+      "name": "Plank wijzigen",
+      "description": "Een plank wijzigen of naar een andere boekenkast verplaatsen.",
+      "fields": {
+        "shelf_id": {
+          "name": "Plank",
+          "description": "De ID van de plank."
+        },
+        "bookcase_id": {
+          "name": "Boekenkast",
+          "description": "De ID van de boekenkast."
+        },
+        "name": {
+          "name": "Naam",
+          "description": "De weergavenaam."
+        },
+        "order": {
+          "name": "Volgorde",
+          "description": "De sorteerpositie. Lager komt eerst."
+        }
+      }
+    },
+    "delete_shelf": {
+      "name": "Plank verwijderen",
+      "description": "Een plank verwijderen. Een plank met exemplaren heeft force nodig.",
+      "fields": {
+        "shelf_id": {
+          "name": "Plank",
+          "description": "De ID van de plank."
+        },
+        "force": {
+          "name": "Forceren",
+          "description": "Ook de inhoud verwijderen. De exemplaren gaan naar geen plank."
+        }
+      }
+    },
+    "add_item": {
+      "name": "Item toevoegen",
+      "description": "Een item toevoegen. Dezelfde aanroep kan een exemplaar op een plank toevoegen.",
+      "fields": {
+        "title": {
+          "name": "Titel",
+          "description": "De titel van het item."
+        },
+        "kind": {
+          "name": "Soort",
+          "description": "De soort van het item. Gebruik \"other\" voor muziek, spellen en al het andere."
+        },
+        "creators": {
+          "name": "Makers",
+          "description": "Wie het item heeft gemaakt, zoals de artiesten."
+        },
+        "year": {
+          "name": "Jaar",
+          "description": "Het jaar van de eerste uitgave."
+        },
+        "barcode": {
+          "name": "Streepjescode",
+          "description": "De EAN- of UPC-code."
+        },
+        "description": {
+          "name": "Beschrijving",
+          "description": "De beschrijving van het item."
+        },
+        "genres": {
+          "name": "Genres",
+          "description": "De genres van het item."
+        },
+        "tags": {
+          "name": "Labels",
+          "description": "De labels van het item."
+        },
+        "notes": {
+          "name": "Notities",
+          "description": "Notities die elke gebruiker kan lezen."
+        },
+        "refs": {
+          "name": "Catalogus-ID's",
+          "description": "De ID van het item in elke catalogus."
+        },
+        "movie": {
+          "name": "Filmdetails",
+          "description": "De velden original_title, runtime, directors en cast."
+        },
+        "other": {
+          "name": "Andere details",
+          "description": "Het veld label, zoals \"Vinyl\" of \"Bordspel\"."
+        },
+        "copy": {
+          "name": "Nieuw exemplaar",
+          "description": "De velden van een exemplaar om met het item toe te voegen, zoals shelf_id en format."
+        }
+      }
+    },
+    "update_item": {
+      "name": "Item wijzigen",
+      "description": "De details van een item wijzigen.",
+      "fields": {
+        "item_id": {
+          "name": "Media-item",
+          "description": "De ID van het item."
+        },
+        "title": {
+          "name": "Titel",
+          "description": "De titel van het item."
+        },
+        "kind": {
+          "name": "Soort",
+          "description": "De soort van het item. Gebruik \"other\" voor muziek, spellen en al het andere."
+        },
+        "creators": {
+          "name": "Makers",
+          "description": "Wie het item heeft gemaakt, zoals de artiesten."
+        },
+        "year": {
+          "name": "Jaar",
+          "description": "Het jaar van de eerste uitgave."
+        },
+        "barcode": {
+          "name": "Streepjescode",
+          "description": "De EAN- of UPC-code."
+        },
+        "description": {
+          "name": "Beschrijving",
+          "description": "De beschrijving van het item."
+        },
+        "genres": {
+          "name": "Genres",
+          "description": "De genres van het item."
+        },
+        "tags": {
+          "name": "Labels",
+          "description": "De labels van het item."
+        },
+        "notes": {
+          "name": "Notities",
+          "description": "Notities die elke gebruiker kan lezen."
+        },
+        "refs": {
+          "name": "Catalogus-ID's",
+          "description": "De ID van het item in elke catalogus."
+        },
+        "movie": {
+          "name": "Filmdetails",
+          "description": "De velden original_title, runtime, directors en cast."
+        },
+        "other": {
+          "name": "Andere details",
+          "description": "Het veld label, zoals \"Vinyl\" of \"Bordspel\"."
+        }
+      }
+    },
+    "delete_item": {
+      "name": "Item verwijderen",
+      "description": "Een item met zijn exemplaren, uitleningen en statussen verwijderen.",
+      "fields": {
+        "item_id": {
+          "name": "Media-item",
+          "description": "De ID van het item."
+        }
+      }
+    },
+    "add_copy": {
+      "name": "Exemplaar toevoegen",
+      "description": "Een exemplaar van een item toevoegen. Het eerste exemplaar haalt het item van de verlanglijst.",
+      "fields": {
+        "item_id": {
+          "name": "Media-item",
+          "description": "De ID van het item."
+        },
+        "shelf_id": {
+          "name": "Plank",
+          "description": "De ID van de plank. Leeg voor geen plank."
+        },
+        "format": {
+          "name": "Formaat",
+          "description": "Het formaat van het exemplaar."
+        },
+        "edition": {
+          "name": "Editie",
+          "description": "De editie van het exemplaar."
+        },
+        "condition": {
+          "name": "Staat",
+          "description": "De staat van het exemplaar."
+        },
+        "acquired": {
+          "name": "Verkregen",
+          "description": "De datum waarop het exemplaar is verkregen."
+        },
+        "acquired_from": {
+          "name": "Verkregen bij",
+          "description": "De winkel of de persoon."
+        },
+        "price": {
+          "name": "Prijs",
+          "description": "De betaalde prijs."
+        },
+        "value": {
+          "name": "Waarde",
+          "description": "De huidige waarde van het exemplaar."
+        },
+        "note": {
+          "name": "Notitie",
+          "description": "Een korte notitie."
+        }
+      }
+    },
+    "update_copy": {
+      "name": "Exemplaar wijzigen",
+      "description": "Een exemplaar wijzigen.",
+      "fields": {
+        "copy_id": {
+          "name": "Exemplaar",
+          "description": "De ID van het exemplaar."
+        },
+        "shelf_id": {
+          "name": "Plank",
+          "description": "De ID van de plank. Leeg voor geen plank."
+        },
+        "format": {
+          "name": "Formaat",
+          "description": "Het formaat van het exemplaar."
+        },
+        "edition": {
+          "name": "Editie",
+          "description": "De editie van het exemplaar."
+        },
+        "condition": {
+          "name": "Staat",
+          "description": "De staat van het exemplaar."
+        },
+        "acquired": {
+          "name": "Verkregen",
+          "description": "De datum waarop het exemplaar is verkregen."
+        },
+        "acquired_from": {
+          "name": "Verkregen bij",
+          "description": "De winkel of de persoon."
+        },
+        "price": {
+          "name": "Prijs",
+          "description": "De betaalde prijs."
+        },
+        "value": {
+          "name": "Waarde",
+          "description": "De huidige waarde van het exemplaar."
+        },
+        "note": {
+          "name": "Notitie",
+          "description": "Een korte notitie."
+        }
+      }
+    },
+    "move_copy": {
+      "name": "Exemplaar verplaatsen",
+      "description": "Een exemplaar naar een plank verplaatsen.",
+      "fields": {
+        "copy_id": {
+          "name": "Exemplaar",
+          "description": "De ID van het exemplaar."
+        },
+        "shelf_id": {
+          "name": "Plank",
+          "description": "De ID van de plank. Leeg voor geen plank."
+        }
+      }
+    },
+    "delete_copy": {
+      "name": "Exemplaar verwijderen",
+      "description": "Een exemplaar en zijn uitleningen verwijderen.",
+      "fields": {
+        "copy_id": {
+          "name": "Exemplaar",
+          "description": "De ID van het exemplaar."
+        }
+      }
+    },
+    "lend_copy": {
+      "name": "Exemplaar uitlenen",
+      "description": "Een exemplaar aan een andere persoon uitlenen.",
+      "fields": {
+        "copy_id": {
+          "name": "Exemplaar",
+          "description": "De ID van het exemplaar."
+        },
+        "party": {
+          "name": "Andere persoon",
+          "description": "De naam van de andere persoon van de uitlening."
+        },
+        "started": {
+          "name": "Begonnen",
+          "description": "De startdatum."
+        },
+        "due": {
+          "name": "Vervaldatum",
+          "description": "De vervaldatum."
+        },
+        "note": {
+          "name": "Notitie",
+          "description": "Een korte notitie."
+        },
+        "format": {
+          "name": "Formaat",
+          "description": "Het formaat van het exemplaar."
+        }
+      }
+    },
+    "borrow_item": {
+      "name": "Geleend item toevoegen",
+      "description": "Een item vastleggen dat een persoon heeft geleend.",
+      "fields": {
+        "item_id": {
+          "name": "Media-item",
+          "description": "De ID van het item."
+        },
+        "person_id": {
+          "name": "Persoon",
+          "description": "De ID of de entiteit van de persoon. De standaard is de persoon van de gebruiker."
+        },
+        "party": {
+          "name": "Andere persoon",
+          "description": "De naam van de andere persoon van de uitlening."
+        },
+        "started": {
+          "name": "Begonnen",
+          "description": "De startdatum."
+        },
+        "due": {
+          "name": "Vervaldatum",
+          "description": "De vervaldatum."
+        },
+        "note": {
+          "name": "Notitie",
+          "description": "Een korte notitie."
+        },
+        "format": {
+          "name": "Formaat",
+          "description": "Het formaat van het exemplaar."
+        }
+      }
+    },
+    "return_loan": {
+      "name": "Uitlening terugbrengen",
+      "description": "Het terugbrengen van een uitlening vastleggen.",
+      "fields": {
+        "loan_id": {
+          "name": "Uitlening",
+          "description": "De ID van de uitlening."
+        },
+        "returned": {
+          "name": "Teruggebracht",
+          "description": "De datum van terugbrengen. Standaard vandaag."
+        }
+      }
+    },
+    "update_loan": {
+      "name": "Uitlening wijzigen",
+      "description": "Een uitlening wijzigen.",
+      "fields": {
+        "loan_id": {
+          "name": "Uitlening",
+          "description": "De ID van de uitlening."
+        },
+        "party": {
+          "name": "Andere persoon",
+          "description": "De naam van de andere persoon van de uitlening."
+        },
+        "started": {
+          "name": "Begonnen",
+          "description": "De startdatum."
+        },
+        "due": {
+          "name": "Vervaldatum",
+          "description": "De vervaldatum."
+        },
+        "returned": {
+          "name": "Teruggebracht",
+          "description": "De datum van terugbrengen. Een lege waarde opent de uitlening opnieuw."
+        },
+        "note": {
+          "name": "Notitie",
+          "description": "Een korte notitie."
+        },
+        "format": {
+          "name": "Formaat",
+          "description": "Het formaat van het exemplaar."
+        }
+      }
+    },
+    "delete_loan": {
+      "name": "Uitlening verwijderen",
+      "description": "Een uitlening en de Home Keeper-taak ervan verwijderen.",
+      "fields": {
+        "loan_id": {
+          "name": "Uitlening",
+          "description": "De ID van de uitlening."
+        }
+      }
+    },
+    "add_to_wishlist": {
+      "name": "Aan verlanglijst toevoegen",
+      "description": "Een item op de verlanglijst van een persoon zetten, of de vermelding wijzigen.",
+      "fields": {
+        "item_id": {
+          "name": "Media-item",
+          "description": "De ID van het item."
+        },
+        "person_id": {
+          "name": "Persoon",
+          "description": "De ID of de entiteit van de persoon. De standaard is de persoon van de gebruiker."
+        },
+        "buy": {
+          "name": "Kopen",
+          "description": "Het item op de takenlijst voor de verlanglijst van de persoon zetten."
+        }
+      }
+    },
+    "remove_from_wishlist": {
+      "name": "Van verlanglijst halen",
+      "description": "Een item van de verlanglijst halen.",
+      "fields": {
+        "item_id": {
+          "name": "Media-item",
+          "description": "De ID van het item."
+        }
+      }
+    },
+    "set_status": {
+      "name": "Status instellen",
+      "description": "De status van een item voor een persoon instellen. Een gebruiker die geen beheerder is, kan alleen de eigen status instellen.",
+      "fields": {
+        "item_id": {
+          "name": "Media-item",
+          "description": "De ID van het item."
+        },
+        "person_id": {
+          "name": "Persoon",
+          "description": "De ID of de entiteit van de persoon. De standaard is de persoon van de gebruiker."
+        },
+        "status": {
+          "name": "Status",
+          "description": "De status van het item voor de persoon."
+        },
+        "rating": {
+          "name": "Beoordeling",
+          "description": "Een beoordeling van 1 tot 5."
+        },
+        "started": {
+          "name": "Begonnen",
+          "description": "De startdatum."
+        },
+        "finished": {
+          "name": "Afgerond",
+          "description": "De datum waarop de persoon het item heeft afgerond."
+        },
+        "times": {
+          "name": "Aantal keren",
+          "description": "Hoe vaak de persoon het item heeft afgerond."
+        },
+        "private_notes": {
+          "name": "Privénotities",
+          "description": "Notities die alleen de persoon kan lezen."
+        }
+      }
+    },
+    "clear_status": {
+      "name": "Status wissen",
+      "description": "De status, de beoordeling en de notities van een persoon voor een item verwijderen. Een gebruiker die geen beheerder is, kan alleen de eigen status wissen.",
+      "fields": {
+        "item_id": {
+          "name": "Media-item",
+          "description": "De ID van het item."
+        },
+        "person_id": {
+          "name": "Persoon",
+          "description": "De ID of de entiteit van de persoon. De standaard is de persoon van de gebruiker."
+        }
+      }
+    },
+    "set_person_settings": {
+      "name": "Persoonsinstellingen instellen",
+      "description": "De media-instellingen van een persoon instellen. Een gebruiker die geen beheerder is, kan alleen het eigen delen en het eigen doel instellen.",
+      "fields": {
+        "person_id": {
+          "name": "Persoon",
+          "description": "De ID of de entiteit van de persoon. De standaard is de persoon van de gebruiker."
+        },
+        "share_status": {
+          "name": "Status delen",
+          "description": "Andere gebruikers zien de status. Als dit uit staat, zijn de sensoren en de takenlijst van de persoon niet beschikbaar."
+        },
+        "yearly_goal": {
+          "name": "Jaardoel",
+          "description": "Het aantal items om dit jaar af te ronden."
+        },
+        "wishlist_todo": {
+          "name": "Verlanglijst",
+          "description": "De takenlijst voor de items om te kopen. Alleen een beheerder kan deze instellen."
+        }
+      }
+    },
+    "export_data": {
+      "name": "Gegevens exporteren",
+      "description": "Alle gegevens teruggeven. De privénotities van andere personen ontbreken."
+    },
+    "import_data": {
+      "name": "Gegevens importeren",
+      "description": "De gegevens van een export importeren. Overeenkomende records worden bijgewerkt en alle andere records blijven.",
+      "fields": {
+        "document": {
+          "name": "Documentinhoud",
+          "description": "Het antwoord van de exportservice, of de gegevens daarvan."
+        },
+        "dry_run": {
+          "name": "Proefrun",
+          "description": "Alleen de wijzigingen van de import melden."
+        }
+      }
+    },
+    "list_items": {
+      "name": "Items weergeven",
+      "description": "De items teruggeven die aan de filters voldoen.",
+      "fields": {
+        "query": {
+          "name": "Zoeken",
+          "description": "Tekst in de titel, de makers, de genres of de labels."
+        },
+        "kind": {
+          "name": "Soort",
+          "description": "De soort van het item. Gebruik \"other\" voor muziek, spellen en al het andere."
+        },
+        "barcode": {
+          "name": "Streepjescode",
+          "description": "De EAN- of UPC-code."
+        },
+        "room_id": {
+          "name": "Kamer",
+          "description": "De ID van de kamer."
+        },
+        "shelf_id": {
+          "name": "Plank",
+          "description": "De ID van de plank."
+        },
+        "format": {
+          "name": "Formaat",
+          "description": "Het formaat van het exemplaar."
+        },
+        "owned": {
+          "name": "In bezit",
+          "description": "Alleen items met een exemplaar, of alleen items zonder exemplaar."
+        },
+        "wishlist": {
+          "name": "Verlanglijst",
+          "description": "Alleen items op een verlanglijst, of alleen items op geen verlanglijst."
+        },
+        "status": {
+          "name": "Status",
+          "description": "De status van het item voor de persoon."
+        },
+        "person_id": {
+          "name": "Persoon",
+          "description": "De ID of de entiteit van de persoon. De standaard is de persoon van de gebruiker."
+        },
+        "limit": {
+          "name": "Limiet",
+          "description": "Het maximale aantal items."
+        }
+      }
+    },
+    "get_item": {
+      "name": "Item ophalen",
+      "description": "Een item met zijn exemplaren en uitleningen teruggeven.",
+      "fields": {
+        "item_id": {
+          "name": "Media-item",
+          "description": "De ID van het item."
+        }
+      }
+    },
+    "list_places": {
+      "name": "Plaatsen weergeven",
+      "description": "De kamers, boekenkasten en planken teruggeven."
+    },
+    "list_loans": {
+      "name": "Uitleningen weergeven",
+      "description": "De uitleningen teruggeven.",
+      "fields": {
+        "open": {
+          "name": "Lopend",
+          "description": "Alleen lopende uitleningen, of alleen teruggebrachte uitleningen."
+        },
+        "direction": {
+          "name": "Richting",
+          "description": "\"out\" voor een uitgeleend item, \"in\" voor een geleend item."
+        }
+      }
+    },
+    "list_people": {
+      "name": "Personen weergeven",
+      "description": "De personen en hun media-instellingen teruggeven."
     }
   }
 }

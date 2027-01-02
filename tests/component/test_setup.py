@@ -12,6 +12,7 @@ from homeassistant.helpers import issue_registry as ir
 from homeassistant.loader import IntegrationNotFound
 
 from custom_components.home_keeper_media.const import DOMAIN, HOME_KEEPER_INSTALL_URL
+from custom_components.home_keeper_media.core.models import MAP_SECTIONS
 from custom_components.home_keeper_media.diagnostics import (
     async_get_config_entry_diagnostics,
 )
@@ -29,7 +30,7 @@ async def test_setup_with_home_keeper_shows_no_issue(
     hass, hk_entry, media_entry
 ) -> None:
     assert media_entry.state is ConfigEntryState.LOADED
-    assert media_entry.runtime_data.reason is None
+    assert media_entry.runtime_data.home_keeper.reason is None
     assert issues(hass) == set()
 
 
@@ -65,7 +66,7 @@ async def test_the_issue_goes_when_home_keeper_loads(hass, media_entry) -> None:
     assert await hass.config_entries.async_setup(hk.entry_id)
     await recheck(hass)
     assert issues(hass) == set()
-    assert media_entry.runtime_data.reason is None
+    assert media_entry.runtime_data.home_keeper.reason is None
 
 
 async def test_the_issue_comes_when_home_keeper_is_disabled(
@@ -88,7 +89,7 @@ async def test_a_reload_of_home_keeper_shows_no_issue(
     assert await hass.config_entries.async_reload(hk_entry.entry_id)
     await recheck(hass)
     assert seen == []
-    assert media_entry.runtime_data.reason is None
+    assert media_entry.runtime_data.home_keeper.reason is None
 
 
 async def test_a_change_of_another_entry_starts_no_check(hass, media_entry) -> None:
@@ -119,7 +120,7 @@ async def test_a_check_that_ends_after_the_unload_shows_no_issue(
         await go.wait()
         return "home_keeper_missing"
 
-    link = media_entry.runtime_data
+    link = media_entry.runtime_data.home_keeper
     with patch("custom_components.home_keeper_media.home_keeper.async_check", slow):
         check = hass.async_create_task(link.async_refresh())
         await asyncio.sleep(0)
@@ -140,6 +141,9 @@ async def test_diagnostics_say_what_home_keeper_is(hass, media_entry) -> None:
     assert data == {
         "entry": {"version": 1, "minor_version": 1},
         "home_keeper": "home_keeper_not_set_up",
+        "library": "own",
+        "format": 1,
+        "counts": dict.fromkeys(MAP_SECTIONS, 0),
     }
     MockConfigEntry(domain="home_keeper").add_to_hass(hass)
     hk = hass.config_entries.async_entries("home_keeper")[0]

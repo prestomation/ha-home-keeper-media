@@ -24,6 +24,25 @@ LOOP_STEP_OPT_OUTS = {
 }
 #: Every test that allows a warning log, as ``file::test``.
 ALLOWED_LOGS = {
+    "test_library_link.py::test_a_library_that_fails_gets_a_new_try",
+    "test_library_link.py::test_a_reply_with_another_shape_changes_nothing",
+    "test_library_link.py::test_a_slow_library_stops_nothing",
+    "test_library_link.py::test_an_import_that_adds_nothing_ends",
+    "test_library_link.py::test_the_last_room_that_the_library_deletes",
+    "test_loan_sync.py::test_an_error_of_home_keeper_stops_no_loan",
+    "test_loan_sync.py::test_remove_works_when_home_keeper_fails",
+    "test_loan_sync.py::test_1_step_that_fails_stops_no_other_step",
+    "test_loan_sync.py::test_a_step_that_fails_gets_a_new_try",
+    "test_loan_sync.py::test_a_home_keeper_that_hangs",
+    "test_loan_sync.py::test_a_refusal_that_waits_for_the_disk",
+    "test_loan_sync.py::test_the_own_deletion_of_a_task_is_no_refusal",
+    "test_loan_sync.py::test_the_user_deletes_a_task_that_has_no_link",
+    "test_store.py::test_a_failed_save_changes_nothing",
+    "test_store.py::test_a_file_that_is_gone_is_no_new_start",
+    "test_store_file.py::test_a_file_that_is_no_storage_file",
+    "test_store_file.py::test_a_file_that_is_not_json_is_no_new_start",
+    "test_store.py::test_a_first_save_that_fails_gets_a_new_try",
+    "test_store_file.py::test_a_removal_keeps_a_file_that_cannot_be_read",
     "test_opt_outs.py::test_the_log_check_sees_an_allowed_warning",
 }
 

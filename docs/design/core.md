@@ -10,8 +10,8 @@ implements:
   - custom_components/home_keeper_media/core/document.py
   - custom_components/home_keeper_media/core/transfer.py
   - custom_components/home_keeper_media/core/lookup.py
-related: [architecture, shared-places]
-source_hash: 3fad143202d9
+related: [architecture, shared-places, store-and-services]
+source_hash: 2122a34775ee
 ---
 
 # Pure core
@@ -48,9 +48,10 @@ each unknown section and field. A missing field gets its default value, so a lat
 a field with no new `format`. An id is 32 hexadecimal digits, which
 [shared places](shared-places.md) needs.
 
-`local` has what only this installation knows, in 1 map for each purpose: `tasks`, `todo` and
-`lookup`. When a change removes such a row, it is in `transitions.Change.dropped`. The caller then
-removes the task or the to-do item itself.
+`local` has what only this installation knows, in 1 map for each purpose: `tasks`, `todo`,
+`todo_remove` and `lookup`. A change that deletes a record also deletes its rows. A change that
+takes an item off the wishlist writes its to-do item to `todo_remove`, so the work is saved with the
+change. `transitions.remember` writes a row, with no event.
 
 **Item.** The general fields are the title, the creators, the year, the barcode, the description,
 the genres, the tags, the notes and `refs`. `refs` has the id of the item at each source of titles.
@@ -61,12 +62,19 @@ in a list, with the label in a loose form, so "vinyl" and "Vinyl" are 1 group.
 
 **Copy and loan.** A copy on loan keeps its `shelf_id`. `rules.where_is` looks for an open loan
 first, then for the shelf. A return thus gives the place from before the loan. A digital copy has
-no shelf and stays at home.
+no shelf and stays at home. `update_loan` can end a loan and open it again, and a copy has at most 1
+open loan.
+
+**Status.** The status of a person can be null. The row then has only a rating, a date or notes.
 
 **Transition.** Each function in `transitions.py` takes the document and returns a
 `transitions.Change`: a new document, the record and the events. The new document shares each
 untouched section with the old one. An error comes before any change, so a refused call leaves the
-document as it was. `transitions.Context` gives the time, the date and the ids.
+document as it was. `transitions.Context` gives the time, the date and the ids. `Change.then` joins
+2 transitions to 1 change, such as a new item with its copy.
+
+**Lists.** `rules.copies_by_item` and `rules.open_loans` read a section 1 time. A caller that shows
+many items gives this index to `rules.where_is`.
 
 **Export and import.** `transfer.build_export` gives lists of records with the fields that this
 version knows. It leaves out `local` and `shelf_owner`, which are for 1 installation, and the
@@ -81,6 +89,13 @@ A row with a new id can also match an item by its title, its kind, its year and 
 place by its name. The import uses this match only if 1 row and 1 free record fit. A record that
 another row finds by its id is not free. In each other case the row is a new record. After such a
 match, the import only fills the empty fields of the record, its `refs` and its statuses.
+
+The checks of a copy and of a loan are the ones of the services. The first copy of an item takes it
+off the wishlist, unless the file has the wishlist of that item.
+
+An import leaves 2 settings of a person as they are, and `transfer.ImportPlan.kept` names them. It
+does not turn `share_status` on for a person who is here, and it does not set a to-do list that the
+caller does not know.
 
 A copy can need its loan first, and a loan its copy. The import thus reads the rows of both
 sections again, until no more rows fit.

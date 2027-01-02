@@ -45,6 +45,14 @@ NOUNS = {
     "loans": "loan",
 }
 
+#: The purpose in ``local`` of the to-do items that must go from their lists.
+TODO_REMOVE = "todo_remove"
+
+
+def todo_key(entity_id: str, uid: str) -> str:
+    """The key of a to-do item. 2 lists can use the same uid."""
+    return f"{entity_id} {uid}"
+
 
 @dataclass(frozen=True)
 class Context:
@@ -64,25 +72,23 @@ class Event:
 
 
 @dataclass(frozen=True)
-class Dropped:
-    """A row of ``local`` that is gone, such as the id of a task.
-
-    The caller uses it to remove the task or the to-do item itself.
-    """
-
-    purpose: str
-    id: str
-    row: Any
-
-
-@dataclass(frozen=True)
 class Change:
-    """The result of a transition. Each change of the document has an event."""
+    """The result of a transition.
+
+    Each change of the document has an event, except a change of ``local``.
+    """
 
     state: State
     record: Record
     events: tuple[Event, ...]
-    dropped: tuple[Dropped, ...] = ()
+
+    def then(self, step: Callable[[State, Record], Change]) -> Change:
+        """Do *step* on the new document and its record, as 1 change.
+
+        The result has the record of *step*. If *step* raises, nothing changed.
+        """
+        after = step(self.state, self.record)
+        return Change(after.state, after.record, self.events + after.events)
 
 
 class Draft:
@@ -92,7 +98,6 @@ class Draft:
         self.state = dict(state)
         self._base = state
         self.events: list[Event] = []
-        self.dropped: list[Dropped] = []
 
     def section(self, name: str) -> dict[str, Any]:
         """A section that the transition can write."""
@@ -113,13 +118,40 @@ class Draft:
         """Forget what only this installation knows about a record."""
         rows = self.state["local"].get(purpose, {})
         if record_id in rows:
-            self.dropped.append(Dropped(purpose, record_id, rows[record_id]))
             kept = {key: row for key, row in rows.items() if key != record_id}
             self.section("local")[purpose] = kept
 
+    def follow_task(self, old: Record, loan: Record) -> None:
+        """Change the link to the task after a change of a loan, see ``loan_tasks.py``.
+
+        A loan that opens again can have an open task, and its link then has no date.
+        The user can have refused a task only for the time before. A loan that wants no
+        task now can have one without a link.
+        """
+        rows = self.state["local"].get("tasks", {})
+        link = new = rows.get(loan["id"])
+        if rules.is_open(loan) and not rules.is_open(old):
+            new = link | {"due": None} if link and not rules.is_refused(link) else None
+        elif rules.wants_task(old) and not rules.wants_task(loan) and link is None:
+            new = {"due": old["due"]}
+        if new != link:
+            self.drop_local("tasks", loan["id"])
+            if new:
+                rows = self.state["local"].get("tasks", {})
+                self.section("local")["tasks"] = rows | {loan["id"]: new}
+
+    def leave_list(self, item_id: str) -> None:
+        """Forget the to-do item of an item, and remember to remove it from its list."""
+        link = self.state["local"].get("todo", {}).get(item_id)
+        self.drop_local("todo", item_id)
+        if link and link["uid"] and not link["bought"]:
+            row = {name: link[name] for name in ("entity_id", "uid")}
+            rows = self.state["local"].get(TODO_REMOVE, {})
+            self.section("local")[TODO_REMOVE] = rows | {todo_key(**row): row}
+
     def done(self, record: Record) -> Change:
         """The result with a copy of *record*."""
-        return Change(self.state, dict(record), tuple(self.events), tuple(self.dropped))
+        return Change(self.state, dict(record), tuple(self.events))
 
 
 def get(state: State, section: str, record_id: Any) -> Record:
@@ -133,6 +165,33 @@ def get(state: State, section: str, record_id: Any) -> Record:
 def _merge(record: Record, values: Record) -> tuple[Record, list[str]]:
     changed = [name for name, value in values.items() if record.get(name) != value]
     return record | values, changed
+
+
+def remember(state: State, purpose: str, record_id: str, row: Any) -> Change:
+    """Store what only this installation knows about a record. None forgets it.
+
+    This fires no event, because no data of the home changes.
+    """
+    rows = dict(state["local"].get(purpose, {}))
+    old = rows.pop(record_id, None)
+    if row is not None:
+        rows[record_id] = row
+    draft = Draft(state)
+    if row != old:
+        draft.section("local")[purpose] = rows
+    return draft.done({})
+
+
+def leave_list(state: State, item_id: str, uid: str | None) -> Change:
+    """Forget the to-do item *uid* of an item, and remember to remove it from its list.
+
+    The caller can know the uid before the link has it. This fires no event.
+    """
+    draft = Draft(state)
+    link = state["local"]["todo"][item_id] | {"uid": uid}
+    draft.section("local")["todo"] = state["local"]["todo"] | {item_id: link}
+    draft.leave_list(item_id)
+    return draft.done({})
 
 
 # ── Places ───────────────────────────────────────────────────────────────────
@@ -260,7 +319,7 @@ def delete_item(state: State, item_id: str) -> Change:
         if item_id in rows:
             _put_rows(draft, person, {k: v for k, v in rows.items() if k != item_id})
     del draft.section("items")[item_id]
-    draft.drop_local("todo", item_id)
+    draft.leave_list(item_id)
     draft.drop_local("lookup", item_id)
     draft.fire("item_removed", id=item_id, kind=item["kind"])
     return draft.done(item)
@@ -299,11 +358,18 @@ def _set_photos(
 # ── Copies ───────────────────────────────────────────────────────────────────
 
 
-def _check_copy(state: State, copy: Record) -> None:
+def check_copy(state: State, copy: Record) -> None:
+    """Refuse a copy that does not fit its shelf or its loan. A new one has no id."""
     if copy["shelf_id"] is not None:
         get(state, "shelves", copy["shelf_id"])
         if copy["format"] == FORMAT_DIGITAL:
             raise MediaError("digital_no_shelf")
+    if (
+        copy["format"] == FORMAT_DIGITAL
+        and "id" in copy
+        and rules.open_loan(state, copy["id"])
+    ):
+        raise MediaError("digital_no_loan")
 
 
 def add_copy(state: State, item_id: str, data: Record, ctx: Context) -> Change:
@@ -312,11 +378,11 @@ def add_copy(state: State, item_id: str, data: Record, ctx: Context) -> Change:
     copy = blank_copy(ctx.now) | {"item_id": item_id}
     copy["format"] = KINDS[item["kind"]].formats[0]
     copy |= check_fields(COPY_FIELDS, data)
-    _check_copy(state, copy)
+    check_copy(state, copy)
     copy["id"] = ctx.new_id()
     draft = Draft(state)
     if item["wishlist"] and not rules.copies_of(state, item_id):
-        _clear_wishlist(draft, item)
+        clear_wishlist(draft, item)
     draft.put("copies", copy)
     draft.fire("copy_added", id=copy["id"], item_id=item_id)
     return draft.done(copy)
@@ -328,10 +394,8 @@ def update_copy(state: State, copy_id: str, data: Record) -> Change:
     values = check_fields(COPY_FIELDS, data)
     if values.get("format") == FORMAT_DIGITAL:
         values.setdefault("shelf_id", None)
-        if rules.open_loan(state, copy_id):
-            raise MediaError("digital_no_loan")
     copy, changed = _merge(old, values)
-    _check_copy(state, copy)
+    check_copy(state, copy)
     draft = Draft(state)
     if changed:
         draft.put("copies", copy)
@@ -386,13 +450,18 @@ def _loan_ids(loan: Record) -> Record:
     return {name: loan[name] for name in ("id", "item_id", "copy_id", "direction")}
 
 
+def check_free(state: State, copy: Record) -> None:
+    """Refuse a loan of a copy that cannot go out."""
+    if copy["format"] == FORMAT_DIGITAL:
+        raise MediaError("digital_no_loan")
+    if rules.open_loan(state, copy["id"]):
+        raise MediaError("copy_already_lent")
+
+
 def lend(state: State, copy_id: str, data: Record, ctx: Context) -> Change:
     """Lend a copy to *party*. The copy keeps its shelf for the return."""
     copy = get(state, "copies", copy_id)
-    if copy["format"] == FORMAT_DIGITAL:
-        raise MediaError("digital_no_loan")
-    if rules.open_loan(state, copy_id):
-        raise MediaError("copy_already_lent")
+    check_free(state, copy)
     base = {"direction": "out", "copy_id": copy_id, "item_id": copy["item_id"]}
     return _start_loan(state, base, data, ctx)
 
@@ -408,16 +477,27 @@ def borrow(
 
 
 def update_loan(state: State, loan_id: str, data: Record) -> Change:
-    """Change the party, the dates or the note of a loan."""
+    """Change the party, the dates or the note of a loan.
+
+    A date for ``returned`` ends the loan, and None opens it again.
+    """
     old = get(state, "loans", loan_id)
-    values = check_fields(LOAN_FIELDS, data)
+    values = check_fields(LOAN_FIELDS | {"returned": iso_date}, data)
     if "started" in values and values["started"] is None:
         raise MediaError("field_required", field="started")
     loan, changed = _merge(old, values)
     check_loan(loan)
     draft = Draft(state)
+    opens = rules.is_open(loan) and not rules.is_open(old)
+    if opens and loan["copy_id"] is not None:
+        check_free(state, get(state, "copies", loan["copy_id"]))
     if changed:
         draft.put("loans", loan)
+        draft.follow_task(old, loan)
+        if rules.is_open(old) and not rules.is_open(loan):
+            changed.remove("returned")
+            draft.fire("loan_returned", **_loan_ids(loan))
+    if changed:
         draft.fire("loan_updated", **_loan_ids(loan), changed=changed)
     return draft.done(loan)
 
@@ -434,6 +514,7 @@ def return_loan(
     check_loan(loan)
     draft = Draft(state)
     draft.put("loans", loan)
+    draft.follow_task(old, loan)
     draft.fire("loan_returned", **_loan_ids(loan))
     return draft.done(loan)
 
@@ -509,6 +590,32 @@ def clear_status(state: State, item_id: str, person_id: str) -> Change:
     return draft.done(rows[item_id])
 
 
+def unwant(state: State, item_ids: list[str], person_id: str, ctx: Context) -> Change:
+    """Take the status ``want`` from each of these items.
+
+    An item that the person finished before is ``done`` again. The rating, the dates and
+    the notes stay. A row that has none of them goes away.
+    """
+    rows = dict(state["statuses"].get(person_id, {}))
+    draft = Draft(state)
+    for item_id in item_ids:
+        row = rows.get(item_id)
+        if row is None or row["status"] != "want":
+            continue
+        blank = blank_status("")
+        if any(row[name] != blank[name] for name in STATUS_FIELDS):
+            status = "done" if row["times"] else None
+            rows[item_id] = row | {"status": status, "updated_at": ctx.now}
+        else:
+            del rows[item_id]
+        draft.fire(
+            "status_changed", item_id=item_id, person_id=person_id, changed=["status"]
+        )
+    if draft.events:
+        _put_rows(draft, person_id, rows)
+    return draft.done({})
+
+
 # ── People and wishlist ──────────────────────────────────────────────────────
 
 
@@ -534,19 +641,24 @@ def wish(
         "buy": boolean(buy, "buy"),
         "added_at": (item["wishlist"] or {}).get("added_at", ctx.now),
     }
+    old = item["wishlist"] or {}
     draft = Draft(state)
-    if entry != item["wishlist"]:
-        if item["wishlist"] and item["wishlist"]["person_id"] != entry["person_id"]:
-            draft.drop_local("todo", item_id)
+    if entry != old:
         item = item | {"wishlist": entry}
         draft.put("items", item)
-        draft.fire("wishlist_added", item_id=item_id, person_id=entry["person_id"])
+        ids = {"item_id": item_id, "person_id": entry["person_id"]}
+        if old.get("person_id") == entry["person_id"]:
+            draft.fire("wishlist_updated", **ids, changed=["buy"])
+        else:
+            draft.leave_list(item_id)
+            draft.fire("wishlist_added", **ids)
     return draft.done(item)
 
 
-def _clear_wishlist(draft: Draft, item: Record) -> None:
+def clear_wishlist(draft: Draft, item: Record) -> None:
+    """Take *item* off the wishlist and off the to-do list."""
     draft.put("items", item | {"wishlist": None})
-    draft.drop_local("todo", item["id"])
+    draft.leave_list(item["id"])
     person = item["wishlist"]["person_id"]
     draft.fire("wishlist_removed", item_id=item["id"], person_id=person)
 
@@ -557,5 +669,29 @@ def unwish(state: State, item_id: str) -> Change:
     if not item["wishlist"]:
         raise MediaError("not_on_wishlist")
     draft = Draft(state)
-    _clear_wishlist(draft, item)
+    clear_wishlist(draft, item)
     return draft.done(draft.state["items"][item_id])
+
+
+def rename_list(state: State, old: str, new: str) -> Change:
+    """Follow a to-do list that has another entity id now."""
+    draft = Draft(state)
+    for person, settings in state["people"].items():
+        if settings["wishlist_todo"] == old:
+            draft.section("people")[person] = settings | {"wishlist_todo": new}
+            draft.fire(
+                "person_settings_updated", person_id=person, changed=["wishlist_todo"]
+            )
+    for purpose in ("todo", TODO_REMOVE):
+        rows = state["local"].get(purpose, {})
+        moved = {
+            key: row | {"entity_id": new}
+            for key, row in rows.items()
+            if row["entity_id"] == old
+        }
+        if moved:
+            kept = {key: row for key, row in rows.items() if key not in moved}
+            if purpose == TODO_REMOVE:
+                moved = {todo_key(**row): row for row in moved.values()}
+            draft.section("local")[purpose] = kept | moved
+    return draft.done({})

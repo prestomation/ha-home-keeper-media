@@ -87,7 +87,9 @@ def _item(record: Any) -> Record:
 def _rows(rows: Any) -> Record:
     """The status rows of 1 person."""
     checked = _fill("statuses", rows, {})
-    return {k: _fill("statuses", v, blank_status("")) for k, v in checked.items()}
+    # The status can be None.
+    blank = blank_status("") | {"status": None}
+    return {k: _fill("statuses", v, blank) for k, v in checked.items()}
 
 
 _READERS: dict[str, Callable[[Any], Record]] = {

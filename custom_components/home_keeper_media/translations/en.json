@@ -19,6 +19,918 @@
     "home_keeper_not_set_up": {
       "title": "Home Keeper is not set up",
       "description": "Home Keeper Media needs a loaded Home Keeper integration. Add or enable the Home Keeper integration."
+    },
+    "todo_list_missing": {
+      "title": "A to-do list is gone",
+      "description": "Home Keeper Media puts things to buy on a to-do list that is not in Home Assistant now: {lists}. Add the list again, or select another one with the action `home_keeper_media.set_person_settings`."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "items": {
+        "name": "Items"
+      },
+      "loans_out": {
+        "name": "Loans out"
+      },
+      "loans_overdue": {
+        "name": "Loans overdue"
+      },
+      "finished_this_year": {
+        "name": "{person} finished this year"
+      },
+      "in_progress": {
+        "name": "{person} in progress"
+      }
+    },
+    "todo": {
+      "up_next": {
+        "name": "{person} up next"
+      }
+    }
+  },
+  "selector": {
+    "loan_task": {
+      "options": {
+        "out": "Get {title} back from {party}",
+        "in": "Return {title} to {party}",
+        "prompt": "Completing returns the loan."
+      }
+    }
+  },
+  "exceptions": {
+    "not_loaded": {
+      "message": "Home Keeper Media is not loaded."
+    },
+    "save_failed": {
+      "message": "The change was not saved. Look at the log of Home Assistant."
+    },
+    "no_person": {
+      "message": "No person is linked to this user. Give a person, or link a person to the user."
+    },
+    "person_not_found": {
+      "message": "No person has the ID {id}."
+    },
+    "todo_entity_not_found": {
+      "message": "{entity_id} is not a to-do list of another integration."
+    },
+    "todo_not_allowed": {
+      "message": "Only {person} or an admin user can change this to-do list."
+    },
+    "invalid_field": {
+      "message": "The value of {field} is not valid."
+    },
+    "field_required": {
+      "message": "{field} is required."
+    },
+    "field_too_long": {
+      "message": "{field} is too long. The maximum is {max}."
+    },
+    "out_of_range": {
+      "message": "{field} must be from {low} to {high}."
+    },
+    "invalid_date": {
+      "message": "{field} must be a date in the form YYYY-MM-DD."
+    },
+    "invalid_choice": {
+      "message": "{field} must be one of: {options}."
+    },
+    "invalid_barcode": {
+      "message": "The barcode is not valid. Check each digit."
+    },
+    "unknown_field": {
+      "message": "There is no field {field}."
+    },
+    "unknown_kind": {
+      "message": "The kind \"{kind}\" is unknown. Use one of: {kinds}."
+    },
+    "room_not_found": {
+      "message": "No room has the ID {id}."
+    },
+    "bookcase_not_found": {
+      "message": "No bookcase has the ID {id}."
+    },
+    "shelf_not_found": {
+      "message": "No shelf has the ID {id}."
+    },
+    "item_not_found": {
+      "message": "No item has the ID {id}."
+    },
+    "copy_not_found": {
+      "message": "No copy has the ID {id}."
+    },
+    "loan_not_found": {
+      "message": "No loan has the ID {id}."
+    },
+    "photo_not_found": {
+      "message": "No photo has the ID {id}."
+    },
+    "status_not_found": {
+      "message": "The person has no status for this item."
+    },
+    "library_slow": {
+      "message": "Home Keeper Library did not answer in time. The change can still come. Look at the rooms and shelves before you try again."
+    },
+    "places_shared": {
+      "message": "Home Keeper Library keeps the rooms and shelves. Try again after it starts."
+    },
+    "room_not_empty": {
+      "message": "The room has {count} bookcases. Use force to delete them too."
+    },
+    "bookcase_not_empty": {
+      "message": "The bookcase has {count} shelves. Use force to delete them too."
+    },
+    "shelf_not_empty": {
+      "message": "The shelf has {count} copies. Use force to move them to no shelf."
+    },
+    "digital_no_shelf": {
+      "message": "Only a physical copy can be on a shelf. Change the format or remove the shelf."
+    },
+    "digital_no_loan": {
+      "message": "Only a physical copy can be lent out."
+    },
+    "copy_already_lent": {
+      "message": "The copy is lent out. Return the loan first."
+    },
+    "due_before_start": {
+      "message": "The due date is before the start date."
+    },
+    "returned_before_start": {
+      "message": "The return date is before the start date."
+    },
+    "loan_already_returned": {
+      "message": "The loan is already returned."
+    },
+    "not_on_wishlist": {
+      "message": "The item is not on a wishlist."
+    },
+    "document_damaged": {
+      "message": "The stored data has damage in {section}. The file stays as it is. Restore it from a backup, then reload Home Keeper Media."
+    },
+    "document_missing": {
+      "message": "The file with the stored data is gone: {file}. Restore it from a backup, then reload Home Keeper Media. To start empty, remove Home Keeper Media and add it again."
+    },
+    "document_unknown_kind": {
+      "message": "The stored data has an item of the kind \"{kind}\". This version knows: {kinds}. Update Home Keeper Media."
+    },
+    "document_newer": {
+      "message": "The stored data has format {format}. This version reads format {known} or lower. Update Home Keeper Media."
+    },
+    "import_damaged": {
+      "message": "The document has damage in {section}."
+    },
+    "import_newer": {
+      "message": "The document has format {format}. This version reads format {known} or lower."
+    },
+    "import_double": {
+      "message": "The document has the record {id} more than 1 time."
+    },
+    "import_no_record": {
+      "message": "{field} {id} is not in the document."
+    },
+    "import_share_kept": {
+      "message": "{id} does not share their status. The import keeps that setting."
+    },
+    "import_other_item": {
+      "message": "The record {id} belongs to another item."
+    }
+  },
+  "services": {
+    "add_room": {
+      "name": "Add room",
+      "description": "Add a room.",
+      "fields": {
+        "name": {
+          "name": "Name",
+          "description": "The display name."
+        },
+        "area_id": {
+          "name": "Area",
+          "description": "The Home Assistant area of the room."
+        },
+        "order": {
+          "name": "Order",
+          "description": "The sort position. Lower comes first."
+        }
+      }
+    },
+    "update_room": {
+      "name": "Update room",
+      "description": "Change a room.",
+      "fields": {
+        "room_id": {
+          "name": "Room",
+          "description": "The ID of the room."
+        },
+        "name": {
+          "name": "Name",
+          "description": "The display name."
+        },
+        "area_id": {
+          "name": "Area",
+          "description": "The Home Assistant area of the room."
+        },
+        "order": {
+          "name": "Order",
+          "description": "The sort position. Lower comes first."
+        }
+      }
+    },
+    "delete_room": {
+      "name": "Delete room",
+      "description": "Delete a room. A room with bookcases needs force.",
+      "fields": {
+        "room_id": {
+          "name": "Room",
+          "description": "The ID of the room."
+        },
+        "force": {
+          "name": "Force",
+          "description": "Also delete the contents. The copies move to no shelf."
+        }
+      }
+    },
+    "add_bookcase": {
+      "name": "Add bookcase",
+      "description": "Add a bookcase to a room.",
+      "fields": {
+        "room_id": {
+          "name": "Room",
+          "description": "The ID of the room."
+        },
+        "name": {
+          "name": "Name",
+          "description": "The display name."
+        },
+        "note": {
+          "name": "Note",
+          "description": "A short note."
+        },
+        "order": {
+          "name": "Order",
+          "description": "The sort position. Lower comes first."
+        }
+      }
+    },
+    "update_bookcase": {
+      "name": "Update bookcase",
+      "description": "Change a bookcase or move it to another room.",
+      "fields": {
+        "bookcase_id": {
+          "name": "Bookcase",
+          "description": "The ID of the bookcase."
+        },
+        "room_id": {
+          "name": "Room",
+          "description": "The ID of the room."
+        },
+        "name": {
+          "name": "Name",
+          "description": "The display name."
+        },
+        "note": {
+          "name": "Note",
+          "description": "A short note."
+        },
+        "order": {
+          "name": "Order",
+          "description": "The sort position. Lower comes first."
+        }
+      }
+    },
+    "delete_bookcase": {
+      "name": "Delete bookcase",
+      "description": "Delete a bookcase. A bookcase with shelves needs force.",
+      "fields": {
+        "bookcase_id": {
+          "name": "Bookcase",
+          "description": "The ID of the bookcase."
+        },
+        "force": {
+          "name": "Force",
+          "description": "Also delete the contents. The copies move to no shelf."
+        }
+      }
+    },
+    "add_shelf": {
+      "name": "Add shelf",
+      "description": "Add a shelf to a bookcase.",
+      "fields": {
+        "bookcase_id": {
+          "name": "Bookcase",
+          "description": "The ID of the bookcase."
+        },
+        "name": {
+          "name": "Name",
+          "description": "The display name."
+        },
+        "order": {
+          "name": "Order",
+          "description": "The sort position. Lower comes first."
+        }
+      }
+    },
+    "update_shelf": {
+      "name": "Update shelf",
+      "description": "Change a shelf or move it to another bookcase.",
+      "fields": {
+        "shelf_id": {
+          "name": "Shelf",
+          "description": "The ID of the shelf."
+        },
+        "bookcase_id": {
+          "name": "Bookcase",
+          "description": "The ID of the bookcase."
+        },
+        "name": {
+          "name": "Name",
+          "description": "The display name."
+        },
+        "order": {
+          "name": "Order",
+          "description": "The sort position. Lower comes first."
+        }
+      }
+    },
+    "delete_shelf": {
+      "name": "Delete shelf",
+      "description": "Delete a shelf. A shelf with copies needs force.",
+      "fields": {
+        "shelf_id": {
+          "name": "Shelf",
+          "description": "The ID of the shelf."
+        },
+        "force": {
+          "name": "Force",
+          "description": "Also delete the contents. The copies move to no shelf."
+        }
+      }
+    },
+    "add_item": {
+      "name": "Add item",
+      "description": "Add an item. It can add a copy on a shelf in the same call.",
+      "fields": {
+        "title": {
+          "name": "Title",
+          "description": "The title of the item."
+        },
+        "kind": {
+          "name": "Kind",
+          "description": "The kind of the item. Use \"other\" for music, games and all else."
+        },
+        "creators": {
+          "name": "Creators",
+          "description": "Who made the item, such as the artists."
+        },
+        "year": {
+          "name": "Year",
+          "description": "The year of the first release."
+        },
+        "barcode": {
+          "name": "Barcode",
+          "description": "The EAN or UPC code."
+        },
+        "description": {
+          "name": "Description",
+          "description": "The description of the item."
+        },
+        "genres": {
+          "name": "Genres",
+          "description": "The genres of the item."
+        },
+        "tags": {
+          "name": "Tags",
+          "description": "The tags of the item."
+        },
+        "notes": {
+          "name": "Notes",
+          "description": "Notes that each user can read."
+        },
+        "refs": {
+          "name": "Catalog IDs",
+          "description": "The ID of the item in each catalog."
+        },
+        "movie": {
+          "name": "Movie details",
+          "description": "The fields original_title, runtime, directors and cast."
+        },
+        "other": {
+          "name": "Other details",
+          "description": "The field label, such as \"Vinyl\" or \"Board game\"."
+        },
+        "copy": {
+          "name": "New copy",
+          "description": "The fields of a copy to add with the item, such as shelf_id and format."
+        }
+      }
+    },
+    "update_item": {
+      "name": "Update item",
+      "description": "Change the details of an item.",
+      "fields": {
+        "item_id": {
+          "name": "Item",
+          "description": "The ID of the item."
+        },
+        "title": {
+          "name": "Title",
+          "description": "The title of the item."
+        },
+        "kind": {
+          "name": "Kind",
+          "description": "The kind of the item. Use \"other\" for music, games and all else."
+        },
+        "creators": {
+          "name": "Creators",
+          "description": "Who made the item, such as the artists."
+        },
+        "year": {
+          "name": "Year",
+          "description": "The year of the first release."
+        },
+        "barcode": {
+          "name": "Barcode",
+          "description": "The EAN or UPC code."
+        },
+        "description": {
+          "name": "Description",
+          "description": "The description of the item."
+        },
+        "genres": {
+          "name": "Genres",
+          "description": "The genres of the item."
+        },
+        "tags": {
+          "name": "Tags",
+          "description": "The tags of the item."
+        },
+        "notes": {
+          "name": "Notes",
+          "description": "Notes that each user can read."
+        },
+        "refs": {
+          "name": "Catalog IDs",
+          "description": "The ID of the item in each catalog."
+        },
+        "movie": {
+          "name": "Movie details",
+          "description": "The fields original_title, runtime, directors and cast."
+        },
+        "other": {
+          "name": "Other details",
+          "description": "The field label, such as \"Vinyl\" or \"Board game\"."
+        }
+      }
+    },
+    "delete_item": {
+      "name": "Delete item",
+      "description": "Delete an item with its copies, loans and statuses.",
+      "fields": {
+        "item_id": {
+          "name": "Item",
+          "description": "The ID of the item."
+        }
+      }
+    },
+    "add_copy": {
+      "name": "Add copy",
+      "description": "Add a copy of an item. The first copy takes the item off the wishlist.",
+      "fields": {
+        "item_id": {
+          "name": "Item",
+          "description": "The ID of the item."
+        },
+        "shelf_id": {
+          "name": "Shelf",
+          "description": "The ID of the shelf. Empty for no shelf."
+        },
+        "format": {
+          "name": "Format",
+          "description": "The format of the copy."
+        },
+        "edition": {
+          "name": "Edition",
+          "description": "The edition of the copy."
+        },
+        "condition": {
+          "name": "Condition",
+          "description": "The condition of the copy."
+        },
+        "acquired": {
+          "name": "Acquired",
+          "description": "The date when the copy was acquired."
+        },
+        "acquired_from": {
+          "name": "Acquired from",
+          "description": "The shop or the person."
+        },
+        "price": {
+          "name": "Price",
+          "description": "The price that was paid."
+        },
+        "value": {
+          "name": "Value",
+          "description": "The value of the copy now."
+        },
+        "note": {
+          "name": "Note",
+          "description": "A short note."
+        }
+      }
+    },
+    "update_copy": {
+      "name": "Update copy",
+      "description": "Change a copy.",
+      "fields": {
+        "copy_id": {
+          "name": "Copy",
+          "description": "The ID of the copy."
+        },
+        "shelf_id": {
+          "name": "Shelf",
+          "description": "The ID of the shelf. Empty for no shelf."
+        },
+        "format": {
+          "name": "Format",
+          "description": "The format of the copy."
+        },
+        "edition": {
+          "name": "Edition",
+          "description": "The edition of the copy."
+        },
+        "condition": {
+          "name": "Condition",
+          "description": "The condition of the copy."
+        },
+        "acquired": {
+          "name": "Acquired",
+          "description": "The date when the copy was acquired."
+        },
+        "acquired_from": {
+          "name": "Acquired from",
+          "description": "The shop or the person."
+        },
+        "price": {
+          "name": "Price",
+          "description": "The price that was paid."
+        },
+        "value": {
+          "name": "Value",
+          "description": "The value of the copy now."
+        },
+        "note": {
+          "name": "Note",
+          "description": "A short note."
+        }
+      }
+    },
+    "move_copy": {
+      "name": "Move copy",
+      "description": "Move a copy to a shelf.",
+      "fields": {
+        "copy_id": {
+          "name": "Copy",
+          "description": "The ID of the copy."
+        },
+        "shelf_id": {
+          "name": "Shelf",
+          "description": "The ID of the shelf. Empty for no shelf."
+        }
+      }
+    },
+    "delete_copy": {
+      "name": "Delete copy",
+      "description": "Delete a copy and its loans.",
+      "fields": {
+        "copy_id": {
+          "name": "Copy",
+          "description": "The ID of the copy."
+        }
+      }
+    },
+    "lend_copy": {
+      "name": "Lend copy",
+      "description": "Lend a copy to another person.",
+      "fields": {
+        "copy_id": {
+          "name": "Copy",
+          "description": "The ID of the copy."
+        },
+        "party": {
+          "name": "Other person",
+          "description": "The name of the other person of the loan."
+        },
+        "started": {
+          "name": "Started",
+          "description": "The start date."
+        },
+        "due": {
+          "name": "Due",
+          "description": "The due date."
+        },
+        "note": {
+          "name": "Note",
+          "description": "A short note."
+        },
+        "format": {
+          "name": "Format",
+          "description": "The format of the copy."
+        }
+      }
+    },
+    "borrow_item": {
+      "name": "Add borrowed item",
+      "description": "Record an item that a person borrowed.",
+      "fields": {
+        "item_id": {
+          "name": "Item",
+          "description": "The ID of the item."
+        },
+        "person_id": {
+          "name": "Person",
+          "description": "The ID or the entity of the person. The default is the person of the user."
+        },
+        "party": {
+          "name": "Other person",
+          "description": "The name of the other person of the loan."
+        },
+        "started": {
+          "name": "Started",
+          "description": "The start date."
+        },
+        "due": {
+          "name": "Due",
+          "description": "The due date."
+        },
+        "note": {
+          "name": "Note",
+          "description": "A short note."
+        },
+        "format": {
+          "name": "Format",
+          "description": "The format of the copy."
+        }
+      }
+    },
+    "return_loan": {
+      "name": "Return loan",
+      "description": "Record the return of a loan.",
+      "fields": {
+        "loan_id": {
+          "name": "Loan",
+          "description": "The ID of the loan."
+        },
+        "returned": {
+          "name": "Returned",
+          "description": "The return date. The default is today."
+        }
+      }
+    },
+    "update_loan": {
+      "name": "Update loan",
+      "description": "Change a loan.",
+      "fields": {
+        "loan_id": {
+          "name": "Loan",
+          "description": "The ID of the loan."
+        },
+        "party": {
+          "name": "Other person",
+          "description": "The name of the other person of the loan."
+        },
+        "started": {
+          "name": "Started",
+          "description": "The start date."
+        },
+        "due": {
+          "name": "Due",
+          "description": "The due date."
+        },
+        "returned": {
+          "name": "Returned",
+          "description": "The return date. An empty value opens the loan again."
+        },
+        "note": {
+          "name": "Note",
+          "description": "A short note."
+        },
+        "format": {
+          "name": "Format",
+          "description": "The format of the copy."
+        }
+      }
+    },
+    "delete_loan": {
+      "name": "Delete loan",
+      "description": "Delete a loan and its Home Keeper task.",
+      "fields": {
+        "loan_id": {
+          "name": "Loan",
+          "description": "The ID of the loan."
+        }
+      }
+    },
+    "add_to_wishlist": {
+      "name": "Add to wishlist",
+      "description": "Put an item on the wishlist of a person, or change its entry.",
+      "fields": {
+        "item_id": {
+          "name": "Item",
+          "description": "The ID of the item."
+        },
+        "person_id": {
+          "name": "Person",
+          "description": "The ID or the entity of the person. The default is the person of the user."
+        },
+        "buy": {
+          "name": "Buy",
+          "description": "Put the item on the wishlist to-do list of the person."
+        }
+      }
+    },
+    "remove_from_wishlist": {
+      "name": "Remove from wishlist",
+      "description": "Take an item off the wishlist.",
+      "fields": {
+        "item_id": {
+          "name": "Item",
+          "description": "The ID of the item."
+        }
+      }
+    },
+    "set_status": {
+      "name": "Set status",
+      "description": "Set the status of an item for a person. A non-admin user can set only their own status.",
+      "fields": {
+        "item_id": {
+          "name": "Item",
+          "description": "The ID of the item."
+        },
+        "person_id": {
+          "name": "Person",
+          "description": "The ID or the entity of the person. The default is the person of the user."
+        },
+        "status": {
+          "name": "Status",
+          "description": "The status of the item for the person."
+        },
+        "rating": {
+          "name": "Rating",
+          "description": "A rating from 1 to 5."
+        },
+        "started": {
+          "name": "Started",
+          "description": "The start date."
+        },
+        "finished": {
+          "name": "Finished",
+          "description": "The date when the person finished the item."
+        },
+        "times": {
+          "name": "Times",
+          "description": "How many times the person finished the item."
+        },
+        "private_notes": {
+          "name": "Private notes",
+          "description": "Notes that only the person can read."
+        }
+      }
+    },
+    "clear_status": {
+      "name": "Clear status",
+      "description": "Delete the status, the rating and the notes of a person for an item. A non-admin user can clear only their own status.",
+      "fields": {
+        "item_id": {
+          "name": "Item",
+          "description": "The ID of the item."
+        },
+        "person_id": {
+          "name": "Person",
+          "description": "The ID or the entity of the person. The default is the person of the user."
+        }
+      }
+    },
+    "set_person_settings": {
+      "name": "Set person settings",
+      "description": "Set the media settings of a person. A non-admin user can set only their own sharing and goal.",
+      "fields": {
+        "person_id": {
+          "name": "Person",
+          "description": "The ID or the entity of the person. The default is the person of the user."
+        },
+        "share_status": {
+          "name": "Share status",
+          "description": "Other users can see the status. When off, the sensors and the to-do list of the person are unavailable."
+        },
+        "yearly_goal": {
+          "name": "Yearly goal",
+          "description": "The number of items to finish this year."
+        },
+        "wishlist_todo": {
+          "name": "Wishlist list",
+          "description": "The to-do list for the items to buy. Only an admin user can set it."
+        }
+      }
+    },
+    "export_data": {
+      "name": "Export data",
+      "description": "Return all data. The private notes of other people are left out."
+    },
+    "import_data": {
+      "name": "Import data",
+      "description": "Import the data of an export. Records that match are updated, and all other records stay.",
+      "fields": {
+        "document": {
+          "name": "Document",
+          "description": "The reply of the export service, or its data."
+        },
+        "dry_run": {
+          "name": "Dry run",
+          "description": "Only report the changes of the import."
+        }
+      }
+    },
+    "list_items": {
+      "name": "List items",
+      "description": "Return the items that match the filters.",
+      "fields": {
+        "query": {
+          "name": "Search",
+          "description": "Text in the title, the creators, the genres or the tags."
+        },
+        "kind": {
+          "name": "Kind",
+          "description": "The kind of the item. Use \"other\" for music, games and all else."
+        },
+        "barcode": {
+          "name": "Barcode",
+          "description": "The EAN or UPC code."
+        },
+        "room_id": {
+          "name": "Room",
+          "description": "The ID of the room."
+        },
+        "shelf_id": {
+          "name": "Shelf",
+          "description": "The ID of the shelf."
+        },
+        "format": {
+          "name": "Format",
+          "description": "The format of the copy."
+        },
+        "owned": {
+          "name": "Owned",
+          "description": "Only items with a copy, or only items with no copy."
+        },
+        "wishlist": {
+          "name": "Wishlist",
+          "description": "Only items on a wishlist, or only items that are on no wishlist."
+        },
+        "status": {
+          "name": "Status",
+          "description": "The status of the item for the person."
+        },
+        "person_id": {
+          "name": "Person",
+          "description": "The ID or the entity of the person. The default is the person of the user."
+        },
+        "limit": {
+          "name": "Limit",
+          "description": "The maximum number of items."
+        }
+      }
+    },
+    "get_item": {
+      "name": "Get item",
+      "description": "Return an item with its copies and loans.",
+      "fields": {
+        "item_id": {
+          "name": "Item",
+          "description": "The ID of the item."
+        }
+      }
+    },
+    "list_places": {
+      "name": "List places",
+      "description": "Return the rooms, bookcases and shelves."
+    },
+    "list_loans": {
+      "name": "List loans",
+      "description": "Return the loans.",
+      "fields": {
+        "open": {
+          "name": "Open",
+          "description": "Only open loans, or only returned loans."
+        },
+        "direction": {
+          "name": "Direction",
+          "description": "\"out\" for a lent item, \"in\" for a borrowed item."
+        }
+      }
+    },
+    "list_people": {
+      "name": "List people",
+      "description": "Return the people and their media settings."
     }
   }
 }

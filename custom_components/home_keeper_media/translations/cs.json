@@ -19,6 +19,918 @@
     "home_keeper_not_set_up": {
       "title": "Home Keeper není nastaven",
       "description": "Home Keeper Media vyžaduje načtenou integraci Home Keeper. Přidejte nebo povolte integraci Home Keeper."
+    },
+    "todo_list_missing": {
+      "title": "Chybí seznam úkolů",
+      "description": "Home Keeper Media dává věci ke koupi na tento seznam úkolů: {lists}. Home Assistant ho teď nemá. Přidejte seznam znovu, nebo vyberte jiný pomocí akce `home_keeper_media.set_person_settings`."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "items": {
+        "name": "Položky"
+      },
+      "loans_out": {
+        "name": "Půjčeno"
+      },
+      "loans_overdue": {
+        "name": "Výpůjčky po termínu"
+      },
+      "finished_this_year": {
+        "name": "{person}: dokončeno letos"
+      },
+      "in_progress": {
+        "name": "{person}: rozpracováno"
+      }
+    },
+    "todo": {
+      "up_next": {
+        "name": "{person}: na řadě"
+      }
+    }
+  },
+  "selector": {
+    "loan_task": {
+      "options": {
+        "out": "Získat zpět {title} od {party}",
+        "in": "Vrátit {title} osobě {party}",
+        "prompt": "Dokončení úkolu vrátí výpůjčku."
+      }
+    }
+  },
+  "exceptions": {
+    "not_loaded": {
+      "message": "Home Keeper Media není načten."
+    },
+    "save_failed": {
+      "message": "Změna nebyla uložena. Podívejte se do protokolu Home Assistant."
+    },
+    "no_person": {
+      "message": "S tímto uživatelem není propojena žádná osoba. Zadejte osobu, nebo propojte osobu s uživatelem."
+    },
+    "person_not_found": {
+      "message": "Žádná osoba nemá ID {id}."
+    },
+    "todo_entity_not_found": {
+      "message": "{entity_id} není seznam úkolů jiné integrace."
+    },
+    "todo_not_allowed": {
+      "message": "Tento seznam úkolů může změnit jen {person} nebo správce."
+    },
+    "invalid_field": {
+      "message": "Hodnota {field} není platná."
+    },
+    "field_required": {
+      "message": "{field} je povinné."
+    },
+    "field_too_long": {
+      "message": "{field} je příliš dlouhé. Maximum je {max}."
+    },
+    "out_of_range": {
+      "message": "{field} musí být od {low} do {high}."
+    },
+    "invalid_date": {
+      "message": "{field} musí být datum ve tvaru YYYY-MM-DD."
+    },
+    "invalid_choice": {
+      "message": "{field} musí být jedna z hodnot: {options}."
+    },
+    "invalid_barcode": {
+      "message": "Čárový kód není platný. Zkontrolujte každou číslici."
+    },
+    "unknown_field": {
+      "message": "Pole {field} neexistuje."
+    },
+    "unknown_kind": {
+      "message": "Druh „{kind}“ je neznámý. Použijte jeden z těchto: {kinds}."
+    },
+    "room_not_found": {
+      "message": "Žádná místnost nemá ID {id}."
+    },
+    "bookcase_not_found": {
+      "message": "Žádná knihovnička nemá ID {id}."
+    },
+    "shelf_not_found": {
+      "message": "Žádná police nemá ID {id}."
+    },
+    "item_not_found": {
+      "message": "Žádná položka nemá ID {id}."
+    },
+    "copy_not_found": {
+      "message": "Žádný výtisk nemá ID {id}."
+    },
+    "loan_not_found": {
+      "message": "Žádná výpůjčka nemá ID {id}."
+    },
+    "photo_not_found": {
+      "message": "Žádná fotka nemá ID {id}."
+    },
+    "status_not_found": {
+      "message": "Osoba nemá pro tuto položku žádný stav."
+    },
+    "library_slow": {
+      "message": "Home Keeper Library neodpověděl včas. Změna ještě může přijít. Než to zkusíte znovu, podívejte se na místnosti a police."
+    },
+    "places_shared": {
+      "message": "Místnosti a police spravuje Home Keeper Library. Zkuste to znovu po jeho spuštění."
+    },
+    "room_not_empty": {
+      "message": "Místnost má knihovničky: {count}. Použijte force, chcete-li je také smazat."
+    },
+    "bookcase_not_empty": {
+      "message": "Knihovnička má police: {count}. Použijte force, chcete-li je také smazat."
+    },
+    "shelf_not_empty": {
+      "message": "Police má výtisky: {count}. Použijte force, chcete-li je nechat bez police."
+    },
+    "digital_no_shelf": {
+      "message": "Na polici může být jen fyzický výtisk. Změňte formát nebo odeberte polici."
+    },
+    "digital_no_loan": {
+      "message": "Půjčit lze jen fyzický výtisk."
+    },
+    "copy_already_lent": {
+      "message": "Výtisk je půjčený. Nejdříve vraťte výpůjčku."
+    },
+    "due_before_start": {
+      "message": "Termín vrácení je před datem začátku."
+    },
+    "returned_before_start": {
+      "message": "Datum vrácení je před datem začátku."
+    },
+    "loan_already_returned": {
+      "message": "Výpůjčka je už vrácená."
+    },
+    "not_on_wishlist": {
+      "message": "Položka není na žádném seznamu přání."
+    },
+    "document_damaged": {
+      "message": "Uložená data jsou poškozená v {section}. Soubor zůstává beze změny. Obnovte ho ze zálohy a pak znovu načtěte Home Keeper Media."
+    },
+    "document_missing": {
+      "message": "Soubor s uloženými daty chybí: {file}. Obnovte ho ze zálohy a pak znovu načtěte Home Keeper Media. Chcete-li začít s prázdnými daty, odeberte Home Keeper Media a znovu ho přidejte."
+    },
+    "document_unknown_kind": {
+      "message": "Uložená data mají položku druhu „{kind}“. Tato verze zná: {kinds}. Aktualizujte Home Keeper Media."
+    },
+    "document_newer": {
+      "message": "Uložená data mají formát {format}. Tato verze čte formát {known} nebo nižší. Aktualizujte Home Keeper Media."
+    },
+    "import_damaged": {
+      "message": "Dokument je poškozený v {section}."
+    },
+    "import_newer": {
+      "message": "Dokument má formát {format}. Tato verze čte formát {known} nebo nižší."
+    },
+    "import_double": {
+      "message": "Dokument obsahuje záznam {id} více než 1krát."
+    },
+    "import_no_record": {
+      "message": "{field} {id} není v dokumentu."
+    },
+    "import_share_kept": {
+      "message": "{id} nesdílí svůj stav. Import toto nastavení ponechá."
+    },
+    "import_other_item": {
+      "message": "Záznam {id} patří jiné položce."
+    }
+  },
+  "services": {
+    "add_room": {
+      "name": "Přidat místnost",
+      "description": "Přidat místnost.",
+      "fields": {
+        "name": {
+          "name": "Název",
+          "description": "Zobrazovaný název."
+        },
+        "area_id": {
+          "name": "Oblast",
+          "description": "Oblast Home Assistant pro místnost."
+        },
+        "order": {
+          "name": "Pořadí",
+          "description": "Pozice řazení. Nižší je první."
+        }
+      }
+    },
+    "update_room": {
+      "name": "Změnit místnost",
+      "description": "Změnit místnost.",
+      "fields": {
+        "room_id": {
+          "name": "Místnost",
+          "description": "ID místnosti."
+        },
+        "name": {
+          "name": "Název",
+          "description": "Zobrazovaný název."
+        },
+        "area_id": {
+          "name": "Oblast",
+          "description": "Oblast Home Assistant pro místnost."
+        },
+        "order": {
+          "name": "Pořadí",
+          "description": "Pozice řazení. Nižší je první."
+        }
+      }
+    },
+    "delete_room": {
+      "name": "Smazat místnost",
+      "description": "Smazat místnost. Místnost s knihovničkami potřebuje force.",
+      "fields": {
+        "room_id": {
+          "name": "Místnost",
+          "description": "ID místnosti."
+        },
+        "force": {
+          "name": "Vynutit",
+          "description": "Smazat také obsah. Výtisky zůstanou bez police."
+        }
+      }
+    },
+    "add_bookcase": {
+      "name": "Přidat knihovničku",
+      "description": "Přidat knihovničku do místnosti.",
+      "fields": {
+        "room_id": {
+          "name": "Místnost",
+          "description": "ID místnosti."
+        },
+        "name": {
+          "name": "Název",
+          "description": "Zobrazovaný název."
+        },
+        "note": {
+          "name": "Poznámka",
+          "description": "Krátká poznámka."
+        },
+        "order": {
+          "name": "Pořadí",
+          "description": "Pozice řazení. Nižší je první."
+        }
+      }
+    },
+    "update_bookcase": {
+      "name": "Změnit knihovničku",
+      "description": "Změnit knihovničku nebo ji přesunout do jiné místnosti.",
+      "fields": {
+        "bookcase_id": {
+          "name": "Knihovnička",
+          "description": "ID knihovničky."
+        },
+        "room_id": {
+          "name": "Místnost",
+          "description": "ID místnosti."
+        },
+        "name": {
+          "name": "Název",
+          "description": "Zobrazovaný název."
+        },
+        "note": {
+          "name": "Poznámka",
+          "description": "Krátká poznámka."
+        },
+        "order": {
+          "name": "Pořadí",
+          "description": "Pozice řazení. Nižší je první."
+        }
+      }
+    },
+    "delete_bookcase": {
+      "name": "Smazat knihovničku",
+      "description": "Smazat knihovničku. Knihovnička s policemi potřebuje force.",
+      "fields": {
+        "bookcase_id": {
+          "name": "Knihovnička",
+          "description": "ID knihovničky."
+        },
+        "force": {
+          "name": "Vynutit",
+          "description": "Smazat také obsah. Výtisky zůstanou bez police."
+        }
+      }
+    },
+    "add_shelf": {
+      "name": "Přidat polici",
+      "description": "Přidat polici do knihovničky.",
+      "fields": {
+        "bookcase_id": {
+          "name": "Knihovnička",
+          "description": "ID knihovničky."
+        },
+        "name": {
+          "name": "Název",
+          "description": "Zobrazovaný název."
+        },
+        "order": {
+          "name": "Pořadí",
+          "description": "Pozice řazení. Nižší je první."
+        }
+      }
+    },
+    "update_shelf": {
+      "name": "Změnit polici",
+      "description": "Změnit polici nebo ji přesunout do jiné knihovničky.",
+      "fields": {
+        "shelf_id": {
+          "name": "Police",
+          "description": "ID police."
+        },
+        "bookcase_id": {
+          "name": "Knihovnička",
+          "description": "ID knihovničky."
+        },
+        "name": {
+          "name": "Název",
+          "description": "Zobrazovaný název."
+        },
+        "order": {
+          "name": "Pořadí",
+          "description": "Pozice řazení. Nižší je první."
+        }
+      }
+    },
+    "delete_shelf": {
+      "name": "Smazat polici",
+      "description": "Smazat polici. Police s výtisky vyžaduje force.",
+      "fields": {
+        "shelf_id": {
+          "name": "Police",
+          "description": "ID police."
+        },
+        "force": {
+          "name": "Vynutit",
+          "description": "Smazat také obsah. Výtisky zůstanou bez police."
+        }
+      }
+    },
+    "add_item": {
+      "name": "Přidat položku",
+      "description": "Přidat položku. Stejné volání může přidat výtisk na polici.",
+      "fields": {
+        "title": {
+          "name": "Název",
+          "description": "Název položky."
+        },
+        "kind": {
+          "name": "Druh",
+          "description": "Druh položky. Pro hudbu, hry a vše ostatní použijte „other“."
+        },
+        "creators": {
+          "name": "Tvůrci",
+          "description": "Kdo položku vytvořil, například umělci."
+        },
+        "year": {
+          "name": "Rok",
+          "description": "Rok prvního vydání."
+        },
+        "barcode": {
+          "name": "Čárový kód",
+          "description": "Kód EAN nebo UPC."
+        },
+        "description": {
+          "name": "Popis",
+          "description": "Popis položky."
+        },
+        "genres": {
+          "name": "Žánry",
+          "description": "Žánry položky."
+        },
+        "tags": {
+          "name": "Štítky",
+          "description": "Štítky položky."
+        },
+        "notes": {
+          "name": "Poznámky",
+          "description": "Poznámky, které může číst každý uživatel."
+        },
+        "refs": {
+          "name": "ID v katalozích",
+          "description": "ID položky v každém katalogu."
+        },
+        "movie": {
+          "name": "Podrobnosti o filmu",
+          "description": "Pole original_title, runtime, directors a cast."
+        },
+        "other": {
+          "name": "Další podrobnosti",
+          "description": "Pole label, například „Vinyl“ nebo „Desková hra“."
+        },
+        "copy": {
+          "name": "Nový výtisk",
+          "description": "Pole výtisku, který se přidá s položkou, například shelf_id a format."
+        }
+      }
+    },
+    "update_item": {
+      "name": "Změnit položku",
+      "description": "Změnit podrobnosti položky.",
+      "fields": {
+        "item_id": {
+          "name": "Položka",
+          "description": "ID položky."
+        },
+        "title": {
+          "name": "Název",
+          "description": "Název položky."
+        },
+        "kind": {
+          "name": "Druh",
+          "description": "Druh položky. Pro hudbu, hry a vše ostatní použijte „other“."
+        },
+        "creators": {
+          "name": "Tvůrci",
+          "description": "Kdo položku vytvořil, například umělci."
+        },
+        "year": {
+          "name": "Rok",
+          "description": "Rok prvního vydání."
+        },
+        "barcode": {
+          "name": "Čárový kód",
+          "description": "Kód EAN nebo UPC."
+        },
+        "description": {
+          "name": "Popis",
+          "description": "Popis položky."
+        },
+        "genres": {
+          "name": "Žánry",
+          "description": "Žánry položky."
+        },
+        "tags": {
+          "name": "Štítky",
+          "description": "Štítky položky."
+        },
+        "notes": {
+          "name": "Poznámky",
+          "description": "Poznámky, které může číst každý uživatel."
+        },
+        "refs": {
+          "name": "ID v katalozích",
+          "description": "ID položky v každém katalogu."
+        },
+        "movie": {
+          "name": "Podrobnosti o filmu",
+          "description": "Pole original_title, runtime, directors a cast."
+        },
+        "other": {
+          "name": "Další podrobnosti",
+          "description": "Pole label, například „Vinyl“ nebo „Desková hra“."
+        }
+      }
+    },
+    "delete_item": {
+      "name": "Smazat položku",
+      "description": "Smazat položku s jejími výtisky, výpůjčkami a stavy.",
+      "fields": {
+        "item_id": {
+          "name": "Položka",
+          "description": "ID položky."
+        }
+      }
+    },
+    "add_copy": {
+      "name": "Přidat výtisk",
+      "description": "Přidat výtisk položky. První výtisk odebere položku ze seznamu přání.",
+      "fields": {
+        "item_id": {
+          "name": "Položka",
+          "description": "ID položky."
+        },
+        "shelf_id": {
+          "name": "Police",
+          "description": "ID police. Prázdné pro žádnou polici."
+        },
+        "format": {
+          "name": "Formát",
+          "description": "Formát výtisku."
+        },
+        "edition": {
+          "name": "Vydání",
+          "description": "Vydání výtisku."
+        },
+        "condition": {
+          "name": "Stav výtisku",
+          "description": "Stav výtisku."
+        },
+        "acquired": {
+          "name": "Získáno",
+          "description": "Datum, kdy byl výtisk získán."
+        },
+        "acquired_from": {
+          "name": "Získáno od",
+          "description": "Obchod nebo osoba."
+        },
+        "price": {
+          "name": "Cena",
+          "description": "Zaplacená cena."
+        },
+        "value": {
+          "name": "Hodnota",
+          "description": "Současná hodnota výtisku."
+        },
+        "note": {
+          "name": "Poznámka",
+          "description": "Krátká poznámka."
+        }
+      }
+    },
+    "update_copy": {
+      "name": "Změnit výtisk",
+      "description": "Změnit výtisk.",
+      "fields": {
+        "copy_id": {
+          "name": "Výtisk",
+          "description": "ID výtisku."
+        },
+        "shelf_id": {
+          "name": "Police",
+          "description": "ID police. Prázdné pro žádnou polici."
+        },
+        "format": {
+          "name": "Formát",
+          "description": "Formát výtisku."
+        },
+        "edition": {
+          "name": "Vydání",
+          "description": "Vydání výtisku."
+        },
+        "condition": {
+          "name": "Stav výtisku",
+          "description": "Stav výtisku."
+        },
+        "acquired": {
+          "name": "Získáno",
+          "description": "Datum, kdy byl výtisk získán."
+        },
+        "acquired_from": {
+          "name": "Získáno od",
+          "description": "Obchod nebo osoba."
+        },
+        "price": {
+          "name": "Cena",
+          "description": "Zaplacená cena."
+        },
+        "value": {
+          "name": "Hodnota",
+          "description": "Současná hodnota výtisku."
+        },
+        "note": {
+          "name": "Poznámka",
+          "description": "Krátká poznámka."
+        }
+      }
+    },
+    "move_copy": {
+      "name": "Přesunout výtisk",
+      "description": "Přesunout výtisk na polici.",
+      "fields": {
+        "copy_id": {
+          "name": "Výtisk",
+          "description": "ID výtisku."
+        },
+        "shelf_id": {
+          "name": "Police",
+          "description": "ID police. Prázdné pro žádnou polici."
+        }
+      }
+    },
+    "delete_copy": {
+      "name": "Smazat výtisk",
+      "description": "Smazat výtisk a jeho výpůjčky.",
+      "fields": {
+        "copy_id": {
+          "name": "Výtisk",
+          "description": "ID výtisku."
+        }
+      }
+    },
+    "lend_copy": {
+      "name": "Půjčit výtisk",
+      "description": "Půjčit výtisk jiné osobě.",
+      "fields": {
+        "copy_id": {
+          "name": "Výtisk",
+          "description": "ID výtisku."
+        },
+        "party": {
+          "name": "Druhá osoba",
+          "description": "Jméno druhé osoby výpůjčky."
+        },
+        "started": {
+          "name": "Začato",
+          "description": "Datum začátku."
+        },
+        "due": {
+          "name": "Termín",
+          "description": "Termín vrácení."
+        },
+        "note": {
+          "name": "Poznámka",
+          "description": "Krátká poznámka."
+        },
+        "format": {
+          "name": "Formát",
+          "description": "Formát výtisku."
+        }
+      }
+    },
+    "borrow_item": {
+      "name": "Přidat vypůjčenou položku",
+      "description": "Zaznamenat položku, kterou si osoba vypůjčila.",
+      "fields": {
+        "item_id": {
+          "name": "Položka",
+          "description": "ID položky."
+        },
+        "person_id": {
+          "name": "Osoba",
+          "description": "ID nebo entita osoby. Výchozí je osoba uživatele."
+        },
+        "party": {
+          "name": "Druhá osoba",
+          "description": "Jméno druhé osoby výpůjčky."
+        },
+        "started": {
+          "name": "Začato",
+          "description": "Datum začátku."
+        },
+        "due": {
+          "name": "Termín",
+          "description": "Termín vrácení."
+        },
+        "note": {
+          "name": "Poznámka",
+          "description": "Krátká poznámka."
+        },
+        "format": {
+          "name": "Formát",
+          "description": "Formát výtisku."
+        }
+      }
+    },
+    "return_loan": {
+      "name": "Vrátit výpůjčku",
+      "description": "Zaznamenat vrácení výpůjčky.",
+      "fields": {
+        "loan_id": {
+          "name": "Výpůjčka",
+          "description": "ID výpůjčky."
+        },
+        "returned": {
+          "name": "Vráceno",
+          "description": "Datum vrácení. Výchozí je dnes."
+        }
+      }
+    },
+    "update_loan": {
+      "name": "Změnit výpůjčku",
+      "description": "Změnit výpůjčku.",
+      "fields": {
+        "loan_id": {
+          "name": "Výpůjčka",
+          "description": "ID výpůjčky."
+        },
+        "party": {
+          "name": "Druhá osoba",
+          "description": "Jméno druhé osoby výpůjčky."
+        },
+        "started": {
+          "name": "Začato",
+          "description": "Datum začátku."
+        },
+        "due": {
+          "name": "Termín",
+          "description": "Termín vrácení."
+        },
+        "returned": {
+          "name": "Vráceno",
+          "description": "Datum vrácení. Prázdná hodnota výpůjčku znovu otevře."
+        },
+        "note": {
+          "name": "Poznámka",
+          "description": "Krátká poznámka."
+        },
+        "format": {
+          "name": "Formát",
+          "description": "Formát výtisku."
+        }
+      }
+    },
+    "delete_loan": {
+      "name": "Smazat výpůjčku",
+      "description": "Smazat výpůjčku a její úkol Home Keeper.",
+      "fields": {
+        "loan_id": {
+          "name": "Výpůjčka",
+          "description": "ID výpůjčky."
+        }
+      }
+    },
+    "add_to_wishlist": {
+      "name": "Přidat do přání",
+      "description": "Dát položku na seznam přání osoby, nebo změnit její záznam.",
+      "fields": {
+        "item_id": {
+          "name": "Položka",
+          "description": "ID položky."
+        },
+        "person_id": {
+          "name": "Osoba",
+          "description": "ID nebo entita osoby. Výchozí je osoba uživatele."
+        },
+        "buy": {
+          "name": "Koupit",
+          "description": "Dát položku na seznam úkolů s přáními osoby."
+        }
+      }
+    },
+    "remove_from_wishlist": {
+      "name": "Odebrat z přání",
+      "description": "Odebrat položku ze seznamu přání.",
+      "fields": {
+        "item_id": {
+          "name": "Položka",
+          "description": "ID položky."
+        }
+      }
+    },
+    "set_status": {
+      "name": "Nastavit stav",
+      "description": "Nastavit stav položky pro osobu. Uživatel, který není správce, může nastavit jen vlastní stav.",
+      "fields": {
+        "item_id": {
+          "name": "Položka",
+          "description": "ID položky."
+        },
+        "person_id": {
+          "name": "Osoba",
+          "description": "ID nebo entita osoby. Výchozí je osoba uživatele."
+        },
+        "status": {
+          "name": "Stav",
+          "description": "Stav položky pro osobu."
+        },
+        "rating": {
+          "name": "Hodnocení",
+          "description": "Hodnocení od 1 do 5."
+        },
+        "started": {
+          "name": "Začato",
+          "description": "Datum začátku."
+        },
+        "finished": {
+          "name": "Dokončeno",
+          "description": "Datum, kdy osoba položku dokončila."
+        },
+        "times": {
+          "name": "Počet",
+          "description": "Kolikrát osoba položku dokončila."
+        },
+        "private_notes": {
+          "name": "Soukromé poznámky",
+          "description": "Poznámky, které může číst jen tato osoba."
+        }
+      }
+    },
+    "clear_status": {
+      "name": "Vymazat stav",
+      "description": "Smazat stav, hodnocení a poznámky osoby pro položku. Uživatel, který není správce, může vymazat jen vlastní stav.",
+      "fields": {
+        "item_id": {
+          "name": "Položka",
+          "description": "ID položky."
+        },
+        "person_id": {
+          "name": "Osoba",
+          "description": "ID nebo entita osoby. Výchozí je osoba uživatele."
+        }
+      }
+    },
+    "set_person_settings": {
+      "name": "Upravit nastavení osoby",
+      "description": "Upravit nastavení médií osoby. Uživatel, který není správce, může nastavit jen vlastní sdílení a cíl.",
+      "fields": {
+        "person_id": {
+          "name": "Osoba",
+          "description": "ID nebo entita osoby. Výchozí je osoba uživatele."
+        },
+        "share_status": {
+          "name": "Sdílet stav",
+          "description": "Ostatní uživatelé vidí stav. Když je vypnuto, senzory a seznam úkolů osoby nejsou dostupné."
+        },
+        "yearly_goal": {
+          "name": "Roční cíl",
+          "description": "Počet položek k dokončení v tomto roce."
+        },
+        "wishlist_todo": {
+          "name": "Seznam přání",
+          "description": "Seznam úkolů pro položky ke koupi. Nastavit ho může jen správce."
+        }
+      }
+    },
+    "export_data": {
+      "name": "Exportovat data",
+      "description": "Vrátit všechna data. Soukromé poznámky ostatních osob jsou vynechány."
+    },
+    "import_data": {
+      "name": "Importovat data",
+      "description": "Importovat data z exportu. Odpovídající záznamy se aktualizují a všechny ostatní zůstanou.",
+      "fields": {
+        "document": {
+          "name": "Dokument",
+          "description": "Odpověď služby exportu, nebo její data."
+        },
+        "dry_run": {
+          "name": "Zkušební běh",
+          "description": "Jen ohlásit změny importu."
+        }
+      }
+    },
+    "list_items": {
+      "name": "Vypsat položky",
+      "description": "Vrátit položky, které odpovídají filtrům.",
+      "fields": {
+        "query": {
+          "name": "Hledat",
+          "description": "Text v názvu, tvůrcích, žánrech nebo štítcích."
+        },
+        "kind": {
+          "name": "Druh",
+          "description": "Druh položky. Pro hudbu, hry a vše ostatní použijte „other“."
+        },
+        "barcode": {
+          "name": "Čárový kód",
+          "description": "Kód EAN nebo UPC."
+        },
+        "room_id": {
+          "name": "Místnost",
+          "description": "ID místnosti."
+        },
+        "shelf_id": {
+          "name": "Police",
+          "description": "ID police."
+        },
+        "format": {
+          "name": "Formát",
+          "description": "Formát výtisku."
+        },
+        "owned": {
+          "name": "Vlastněno",
+          "description": "Jen položky s výtiskem, nebo jen položky bez výtisku."
+        },
+        "wishlist": {
+          "name": "Seznam přání",
+          "description": "Jen položky na seznamu přání, nebo jen položky na žádném seznamu přání."
+        },
+        "status": {
+          "name": "Stav",
+          "description": "Stav položky pro osobu."
+        },
+        "person_id": {
+          "name": "Osoba",
+          "description": "ID nebo entita osoby. Výchozí je osoba uživatele."
+        },
+        "limit": {
+          "name": "Limit",
+          "description": "Nejvyšší počet položek."
+        }
+      }
+    },
+    "get_item": {
+      "name": "Získat položku",
+      "description": "Vrátit položku s jejími výtisky a výpůjčkami.",
+      "fields": {
+        "item_id": {
+          "name": "Položka",
+          "description": "ID položky."
+        }
+      }
+    },
+    "list_places": {
+      "name": "Vypsat místa",
+      "description": "Vrátit místnosti, knihovničky a police."
+    },
+    "list_loans": {
+      "name": "Vypsat výpůjčky",
+      "description": "Vrátit výpůjčky.",
+      "fields": {
+        "open": {
+          "name": "Otevřené",
+          "description": "Jen otevřené výpůjčky, nebo jen vrácené výpůjčky."
+        },
+        "direction": {
+          "name": "Směr",
+          "description": "„out“ pro půjčenou položku, „in“ pro vypůjčenou položku."
+        }
+      }
+    },
+    "list_people": {
+      "name": "Vypsat osoby",
+      "description": "Vrátit osoby a jejich nastavení médií."
     }
   }
 }

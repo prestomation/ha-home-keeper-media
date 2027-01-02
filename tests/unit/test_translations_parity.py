@@ -24,6 +24,20 @@ _TRANSLATIONS = _COMPONENT / "translations"
 
 # A value that is the same in English on purpose: the name of the product.
 _INTENTIONALLY_IDENTICAL = {"config.step.user.title"}
+#: The words that the language also has.
+_SAME_WORD = {
+    "ca": {"Document", "Format", "Notes"},
+    "cs": {"Limit"},
+    "da": {"Format", "Note", "Person", "Status"},
+    "de": {"Barcode", "Format", "Genres", "Name", "Person", "Status"},
+    "fr": {"Document", "Format", "Genres", "Note", "Notes"},
+    "it": {"Area"},
+    "nb": {"Format", "Person", "Status"},
+    "nl": {"Genres", "Status"},
+    "pl": {"Format", "Limit", "Status"},
+    "pt-BR": {"Status"},
+    "sv": {"Format", "Person", "Status"},
+}
 
 #: The languages of Home Keeper, and English.
 LANGUAGES = {
@@ -89,6 +103,8 @@ def test_no_untranslated_leaks(path: Path):
     leaks = [
         key
         for key, src_value in _SOURCE.items()
-        if key not in _INTENTIONALLY_IDENTICAL and locale[key] == src_value
+        if locale[key] == src_value
+        and key not in _INTENTIONALLY_IDENTICAL
+        and src_value not in _SAME_WORD.get(path.stem, ())
     ]
     assert not leaks, f"{path.stem}: untranslated (identical to English): {leaks}"

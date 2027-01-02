@@ -10,10 +10,8 @@ from typing import Any
 
 from homeassistant.config_entries import ConfigFlow, ConfigFlowResult
 
-from .const import DOMAIN
+from .const import DOMAIN, NAME
 from .home_keeper import async_check, placeholders
-
-NAME = "Home Keeper Media"
 
 
 class MediaConfigFlow(ConfigFlow, domain=DOMAIN):
