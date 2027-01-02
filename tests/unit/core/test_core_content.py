@@ -766,7 +766,8 @@ def test_an_import_over_an_item_that_is_here():
     state = transfer.plan_import(added().state, data, context()).state
     kept = row(state)
     assert (kept["poster"], "poster" in kept["filled"]) == (FILE, False)
-    assert {kept["filled"][n] for n in ("year", "description", "genres")} == {""}
+    assert {kept["filled"][n] for n in ("description", "genres")} == {""}
+    assert not marks.is_ours(item(state), kept, "year")
     got = item(content.fill(state, "n1", reading(), context()).state)
     assert (got["description"], got["genres"], got["year"]) == ("", [], 1950)
     assert got["title"] == VALUES["title"]
