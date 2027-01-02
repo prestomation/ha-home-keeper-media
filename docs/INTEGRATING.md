@@ -142,9 +142,11 @@ A row can use the id of a record that is already in the library, such as `item_i
 of an item takes it off the wishlist, as with `add_copy`. To keep it there, put its `wishlist` in
 the document.
 
-An export has the links of the items, but not their details from TMDB. After an import, a home with
-a token reads them again. `skipped` has the number of items without these details, of own posters
-and of private notes that the document lacks. The backup of Home Assistant has all of them.
+An export has the links of the items, but not their details from TMDB. After an import, a home
+with a token reads them again. The field `lookup_marks` of an item says which details the user
+changed or emptied, so keep it as it is. `skipped` has the number of items without these
+details, of own posters and of private notes that the document lacks. The backup of Home
+Assistant has all of them.
 
 ### Errors
 

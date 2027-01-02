@@ -16,6 +16,8 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
+# The same inputs in each run, so the score does not change by chance.
+export HKM_FC_SEED="${HKM_FC_SEED-1}"
 MODE="${1:---changed}"
 BASE="${MUTATION_BASE_REF:-origin/main}"
 REPORT="reports/mutation/mutation.json"

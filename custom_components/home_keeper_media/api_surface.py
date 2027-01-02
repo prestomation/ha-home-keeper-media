@@ -13,8 +13,6 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from .core.projections import POSTERS_URL
-
 _DOMAIN = "home_keeper_media"
 
 
@@ -99,8 +97,9 @@ class HttpCall:
     admin_only: bool
 
 
-#: The address of ``poster_view.py``.
-POSTER_PATH = POSTERS_URL + "{name}"
+#: The address of ``poster_view.py``. This file has no import, so that a test without
+#: Home Assistant can load it. A test compares the address with the one in the replies.
+POSTER_PATH = f"/api/{_DOMAIN}/posters/{{name}}"
 HTTP_CALLS: tuple[HttpCall, ...] = (
     HttpCall("GET", POSTER_PATH, admin_only=False),
     HttpCall("POST", POSTER_PATH, admin_only=True),

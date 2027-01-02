@@ -184,3 +184,20 @@ jobs:
               });
               core.notice(`Closed issue #${issue.number}`);
             }
+
+  frontend-models:
+    name: Frontend models with new inputs
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      # The gate of a PR uses the same inputs each time. This job uses new ones, and more of
+      # them. A failure prints its seed and the sequence.
+      - name: Run the model tests and the property tests
+        env:
+          HKM_FC_SEED: ""
+          HKM_FC_RUNS: "20"
+        run: bash ci/test-frontend.sh model property
