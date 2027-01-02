@@ -244,10 +244,10 @@ def test_token_error():
         (429, False, "lookup_busy"),
         (401, True, "lookup_refused"),
         (403, True, "lookup_refused"),
-        (401, False, "lookup_offline"),
-        (403, False, "lookup_offline"),
-        (302, True, "lookup_offline"),
-        (500, True, "lookup_offline"),
+        (401, False, "lookup_bad_reply"),
+        (403, False, "lookup_bad_reply"),
+        (302, True, "lookup_bad_reply"),
+        (500, True, "lookup_bad_reply"),
     ],
 )
 def test_what_a_status_means(status, with_token, key):
@@ -285,3 +285,28 @@ def test_how_long_to_wait(header, seconds):
 @given(st.text() | st.integers().map(str))
 def test_each_header_gives_a_wait_within_the_limits(header):
     assert 1 <= tmdb.busy_seconds(header) <= tmdb.MAX_BUSY
+
+
+@pytest.mark.parametrize(
+    ("date", "year"),
+    [
+        ("2200-01-01", 2200),
+        ("2201-01-01", None),
+        ("2999-01-01", None),
+        ("1000-01-01", 1000),
+        ("0999-01-01", None),
+        ("1998", None),
+        ("", None),
+    ],
+)
+def test_a_year_has_the_range_of_an_item(date, year):
+    record = {"id": 1, "title": "A", "release_date": date}
+    assert tmdb.content(record).values["year"] == year
+    (found,) = tmdb.results({"results": [record]}, box_set=False)
+    assert found.year == year
+
+
+@given(st.dates().map(str), st.integers() | st.booleans() | st.floats())
+def test_each_date_and_runtime_gives_a_valid_item(date, runtime):
+    record = {"title": "A", "release_date": date, "runtime": runtime}
+    check_item(tmdb.content(record).values)

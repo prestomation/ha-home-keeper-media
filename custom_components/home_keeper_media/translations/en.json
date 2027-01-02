@@ -37,6 +37,7 @@
       "invalid_token": "This is not an API read access token. Copy it again.",
       "lookup_refused": "TMDB refuses this token.",
       "lookup_offline": "TMDB gives no answer now. Try again later.",
+      "lookup_bad_reply": "TMDB gives an answer that cannot be used. Try again later.",
       "lookup_busy": "TMDB gets too many requests now. Try again in some minutes."
     },
     "abort": {
@@ -246,6 +247,9 @@
     "lookup_offline": {
       "message": "TMDB gives no answer now. Try again later."
     },
+    "lookup_bad_reply": {
+      "message": "TMDB gives an answer that cannot be used. Try again later."
+    },
     "lookup_busy": {
       "message": "TMDB gets too many requests now. Try again in some minutes."
     },
@@ -260,6 +264,9 @@
     },
     "lookup_no_link": {
       "message": "The item has no link. Select a record first."
+    },
+    "lookup_changed": {
+      "message": "The link of the item changed during the search. Try again."
     },
     "poster_unreadable": {
       "message": "Home Keeper Media cannot read this picture. Use a JPEG, PNG or WebP file."

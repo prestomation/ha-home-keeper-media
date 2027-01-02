@@ -6,11 +6,12 @@ import asyncio
 import io
 import json
 import os
+import struct
 import threading
 import time
 from datetime import timedelta
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import pytest
 from conftest import settle
@@ -109,6 +110,35 @@ def test_an_own_picture_is_smaller_and_has_no_metadata() -> None:
     with Image.open(io.BytesIO(new)) as image:
         assert (image.format, image.size) == ("JPEG", (800, 1200))
         assert not image.getexif()
+
+
+def test_a_damaged_picture_is_unreadable() -> None:
+    """The picture library raises a TypeError for a resolution that is a text."""
+    entries = struct.pack(">HHI4s", 0x011A, 2, 1, b"x") + struct.pack(
+        ">HHIHH", 0x0112, 3, 1, 6, 0
+    )
+    exif = b"Exif\0\0MM\0*" + struct.pack(">IH", 8, 2) + entries + bytes(4)
+    data = picture(exif=exif)
+    with pytest.raises(MediaError) as caught:
+        posters.new_picture(data)
+    assert caught.value.key == "poster_unreadable"
+
+
+def test_an_error_of_the_picture_library_is_no_picture(monkeypatch) -> None:
+    data = picture()
+    monkeypatch.setattr(posters.Image, "open", Mock(side_effect=TypeError("x")))
+    assert posters.ending_of(data) is None
+
+
+def test_a_grey_picture_with_16_bits_stays_grey() -> None:
+    row = struct.pack("<H", 30000) * 1200 + struct.pack("<H", 60000) * 1200
+    image = Image.frombytes("I;16", (2400, 1200), row * 1200)
+    file = io.BytesIO()
+    image.save(file, "PNG")
+    with Image.open(io.BytesIO(posters.new_picture(file.getvalue()))) as new:
+        assert (new.mode, new.size) == ("RGB", (1200, 600))
+        for x, grey in ((100, 30000 // 257), (1100, 60000 // 257)):
+            assert all(abs(part - grey) <= 2 for part in new.getpixel((x, 300)))
 
 
 @pytest.mark.parametrize("mode", ["RGBA", "P", "L", "LA", "1"])
@@ -337,6 +367,14 @@ async def test_nothing_is_saved_after_the_close(hass, files, names) -> None:
             await job
         assert caught.value.key == "not_loaded"
     await files.async_delete(["tmdb-" + "a" * 32 + ".jpg"])
+    assert await names() == []
+
+
+async def test_an_unload_closes_the_folder(hass, media_entry, files, names) -> None:
+    assert await hass.config_entries.async_unload(media_entry.entry_id)
+    with pytest.raises(MediaError) as caught:
+        await files.async_save_own(picture())
+    assert caught.value.key == "not_loaded"
     assert await names() == []
 
 

@@ -37,6 +37,7 @@
       "invalid_token": "Ceci n'est pas un jeton d'accès en lecture à l'API. Copiez-le à nouveau.",
       "lookup_refused": "TMDB refuse ce jeton.",
       "lookup_offline": "TMDB ne répond pas pour le moment. Réessayez plus tard.",
+      "lookup_bad_reply": "TMDB donne une réponse inutilisable. Réessayez plus tard.",
       "lookup_busy": "TMDB reçoit trop de requêtes pour le moment. Réessayez dans quelques minutes."
     },
     "abort": {
@@ -246,6 +247,9 @@
     "lookup_offline": {
       "message": "TMDB ne répond pas pour le moment. Réessayez plus tard."
     },
+    "lookup_bad_reply": {
+      "message": "TMDB donne une réponse inutilisable. Réessayez plus tard."
+    },
     "lookup_busy": {
       "message": "TMDB reçoit trop de requêtes pour le moment. Réessayez dans quelques minutes."
     },
@@ -260,6 +264,9 @@
     },
     "lookup_no_link": {
       "message": "Le média n'a pas de lien. Sélectionnez d'abord une fiche."
+    },
+    "lookup_changed": {
+      "message": "Le lien du média a changé pendant la recherche. Réessayez."
     },
     "poster_unreadable": {
       "message": "Home Keeper Media ne peut pas lire cette image. Utilisez un fichier JPEG, PNG ou WebP."

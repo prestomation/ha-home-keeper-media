@@ -1,63 +1,45 @@
 """What a lookup filled in an item: to fill it, to renew it and to take it out again.
 
-The link of an item is in ``item["refs"]``, as ``{source: id}``. The content goes into
-the same fields that a user can type. ``local.lookup`` has 1 row for each item with a
-link, and ``row["filled"]`` has a mark for each field:
-
-* a short hash of the value that the lookup put there. While the field has that value,
-  the lookup can change it or take it out.
-* an empty text if the value belongs to the user. The lookup never changes it again.
-
-So a change of the user needs no extra step, whichever way it comes in. The hash keeps
-the row small, and no text of the source stays after the field changes.
-
-The title and the year name the item, so they stay when the content goes away. An item
-with no title cannot exist, and an import finds an item by both.
-
-``row["at"]`` is the time of the last read, and it is empty while there is no content.
-``row["poster"]`` is the file of the poster of the source. The own poster of the user is
+``marks.py`` knows which values belong to the lookup. ``row["at"]`` is the time of the
+last read, and it is empty while there is no content. ``row["tried"]`` is the time of
+the last read that failed, and ``row["fails"]`` is the number of them. ``row["poster"]``
+is the file of the poster of the source. The own poster of the user is
 ``item["poster"]`` and wins.
 """
 
 from __future__ import annotations
 
-import hashlib
-import json
 from collections.abc import Collection, Iterable, Mapping
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any
 
 from . import transitions
-from .fields import MAX_SHORT, text
+from .fields import MAX_SHORT, MediaError, text
 from .lookup import SOURCES, Content, Ref, check_ref_kind
-from .models import (
-    Record,
-    State,
-    blank_item,
-    blank_kind,
-    blank_lookup,
-    check_item,
+from .marks import (
+    EXPORTED,
+    LOCAL,
+    NAME_FIELDS,
+    POSTER,
+    blank,
+    is_ours,
+    mark,
+    read,
+    ref_of,
+    row_of,
+    to_export,
+    wants_poster,
+    with_value,
 )
+from .models import Record, State, blank_lookup, check_item
 from .transitions import Change, Context, Draft
 
-#: The purpose of the rows in ``local``.
-LOCAL = "lookup"
-#: The fields that stay when the content goes away.
-NAME_FIELDS = ("title", "year")
-#: The mark for the poster is beside the marks of the fields.
-POSTER = "poster"
-#: A record that the source does not have is asked for again after this time. So is a
-#: poster that did not come.
-TRY_AGAIN = timedelta(days=1)
 OWN = "own"
-#: The most items that are read in 1 batch, and the seconds to the next batch.
-BATCH = 20
-PACE = 300.0
-#: The seconds after a batch that had all items, so a new link gets its content soon.
-QUICK = 10.0
-#: The seconds to the next try if the source gives no answer.
-RETRY = 900.0
+#: How long a record waits after a read that failed, and the most. There must be some
+#: tries between ``renew_days`` and ``keep_days`` of a source.
+FIRST_PAUSE = timedelta(hours=1)
+MAX_PAUSE = timedelta(days=8)
 #: A file that nothing names stays for this time, because its change can still come.
 KEEP_SECONDS = 60 * 60
 
@@ -77,43 +59,30 @@ class Reading:
     poster_due: bool = False
 
 
+def reading(
+    ref: Ref, content: Content, language: str, row: Record, file: str | None
+) -> Reading:
+    """The content of a record with the saved *file* of its poster.
+
+    None is a poster that did not come. The one that is there then stays, if it is the
+    poster of the same record.
+    """
+    if file is not None:
+        return Reading(ref, content, language, file)
+    old = row[POSTER] if _is_of(row, ref) else ""
+    return Reading(ref, content, language, old, poster_due=True)
+
+
+def _is_of(row: Record, ref: Ref) -> bool:
+    """Whether the row is about this record."""
+    return Ref(row["source"], row["id"]) == ref
+
+
 # ── Fields ───────────────────────────────────────────────────────────────────
-
-
-def _read(item: Record, name: str) -> Any:
-    section, _, field = name.rpartition(".")
-    if section:
-        return (item["kinds"].get(section) or blank_kind(section))[field]
-    return item[name]
-
-
-def _with(item: Record, name: str, value: Any) -> Record:
-    """A new item with 1 other value."""
-    section, _, field = name.rpartition(".")
-    if not section:
-        return item | {name: value}
-    values = (item["kinds"].get(section) or blank_kind(section)) | {field: value}
-    return item | {"kinds": item["kinds"] | {section: values}}
-
-
-def _blank(name: str) -> Any:
-    section, _, field = name.rpartition(".")
-    return blank_kind(section)[field] if section else blank_item("")[name]
 
 
 def _is_empty(value: Any) -> bool:
     return value in (None, "", [])
-
-
-def mark(value: Any) -> str:
-    """A short hash of a value."""
-    return hashlib.sha256(json.dumps(value).encode()).hexdigest()[:16]
-
-
-def _is_ours(item: Record, row: Record, name: str) -> bool:
-    """Whether the field still has the value that the lookup put there."""
-    old = row["filled"].get(name)
-    return bool(old) and old == mark(_read(item, name))
 
 
 def _changed(old: Record, new: Record) -> list[str]:
@@ -121,21 +90,6 @@ def _changed(old: Record, new: Record) -> list[str]:
 
 
 # ── What is there ────────────────────────────────────────────────────────────
-
-
-def ref_of(item: Record) -> Ref | None:
-    """The link of an item to a source that this version knows."""
-    for source in SOURCES:
-        if source in item["refs"]:
-            return Ref(source, item["refs"][source])
-    return None
-
-
-def row_of(state: State, item_id: str) -> Record:
-    """The row of an item, or a blank one."""
-    rows = state["local"].get(LOCAL, {})
-    row: Record = rows.get(item_id, {})
-    return blank_lookup() | row
 
 
 def poster_of(state: State, item: Record) -> tuple[str, str] | None:
@@ -174,22 +128,19 @@ def sweep(
     return unused(state, old), poster_files(state) - set(files)
 
 
-def takes_poster(state: State, item_id: str) -> bool:
-    """Whether a renewal gets the poster too. The user can have removed it."""
-    return bool(row_of(state, item_id)["filled"].get(POSTER) != "")
-
-
 def leave_out(item: Record, row: Record, out: Record) -> bool:
     """Take the content out of *out*, which is an item in the form of an export.
 
     Return whether there was content. The fields are gone and not empty, so an import
-    into the same home leaves them as they are.
+    into the same home leaves them as they are. The marks of the user go with it.
     """
     names = [n for n in row["filled"] if n not in (*NAME_FIELDS, POSTER)]
-    found = [name for name in names if _is_ours(item, row, name)]
+    found = [name for name in names if is_ours(item, row, name)]
     for name in found:
         section, _, field = name.rpartition(".")
         (out[section] if section else out).pop(field)
+    if marks := to_export(item, row):
+        out[EXPORTED] = marks
     return bool(found)
 
 
@@ -242,17 +193,17 @@ def fill(
     item = old | {"refs": old["refs"] | {ref.source: ref.id}}
     filled: dict[str, str] = {}
     for name in source.fields:
-        now = _read(old, name)
+        now = read(old, name)
         free = _is_empty(now) and (link or name not in before["filled"])
-        if not free and not _is_ours(old, before, name):
+        if not free and not is_ours(old, before, name):
             filled[name] = ""
             continue
-        value = values.get(name, _blank(name))
-        item = _with(item, name, value)
+        value = values.get(name, blank(name))
+        item = with_value(item, name, value)
         if not _is_empty(value):
-            filled[name] = mark(_read(item, name))
+            filled[name] = mark(read(item, name))
     poster, due = reading.poster, reading.poster_due
-    if not link and not takes_poster(state, item_id):
+    if not wants_poster(before, link=link):
         filled[POSTER], poster, due = "", "", False
     row = before | {
         "source": ref.source,
@@ -260,6 +211,7 @@ def fill(
         "language": reading.language,
         "at": ctx.now,
         "tried": ctx.now if due else "",
+        "fails": (before["fails"] + 1 if _is_of(before, ref) else 1) if due else 0,
         "filled": filled,
         "poster": poster,
         "poster_due": due,
@@ -268,42 +220,38 @@ def fill(
     return _put(state, old, item, row, *([POSTER] if seen else []))
 
 
-def is_unchanged(state: State, start: State, item_id: str) -> bool:
-    """Whether the lookup has done nothing with an item since *start*.
+def input_for(data: Record, ref: Ref) -> Record:
+    """The input for a new item from a record. An empty field is as one not given.
 
-    A user can delete, link or refresh an item while a batch is read.
+    Raise ``MediaError`` if the source does not have the kind.
     """
-    return item_id in state["items"] and row_of(state, item_id) == row_of(
-        start, item_id
-    )
+    data = {name: value for name, value in data.items() if not _is_empty(value)}
+    check_ref_kind(ref, data.setdefault("kind", SOURCES[ref.source].kind))
+    return data
 
 
-def fill_batch(
+def refresh(
     state: State,
     start: State,
-    readings: Mapping[str, Reading],
-    missing: Mapping[str, Ref],
+    item_id: str,
+    reading: Reading,
     ctx: Context,
+    *,
+    link: bool,
 ) -> Change:
-    """Use all readings of a batch as 1 change, and note the records that are not there.
+    """Use the reading that a user asked for. *start* is the document before the read.
 
-    *start* is the document from before the reads. An item that is not the same as there
-    is left out.
+    If another user changed the link during the read, that later change wins.
     """
-    gone = {k: ref for k, ref in missing.items() if is_unchanged(state, start, k)}
-    change = not_found(state, gone, ctx)
-    for item_id, reading in readings.items():
-        if is_unchanged(state, start, item_id):
-            after = fill(change.state, item_id, reading, ctx)
-            change = Change(after.state, {}, change.events + after.events)
-    return change
+    old = transitions.get(state, "items", item_id)
+    if ref_of(old) != ref_of(transitions.get(start, "items", item_id)):
+        raise MediaError("lookup_changed")
+    return fill(state, item_id, reading, ctx, link=link)
 
 
 def add_item(state: State, data: Record, reading: Reading, ctx: Context) -> Change:
     """Add an item with the content of a record. A value in *data* wins."""
-    data = {name: value for name, value in data.items() if not _is_empty(value)}
-    kind = data.setdefault("kind", SOURCES[reading.ref.source].kind)
-    check_ref_kind(reading.ref, kind)
+    data = input_for(data, reading.ref)
     start = {"title": reading.content.values["title"]}
     added = transitions.add_item(state, start | data, ctx)
     item_id = added.record["id"]
@@ -320,12 +268,12 @@ def _emptied(item: Record, row: Record, keep: Collection[str]) -> tuple[Record, 
     """An item without the content, and its row. The fields in *keep* stay."""
     marks = {}
     for name in row["filled"]:
-        if name == POSTER or not _is_ours(item, row, name):
+        if name == POSTER or not is_ours(item, row, name):
             marks[name] = ""
         elif name in keep:
             marks[name] = row["filled"][name]
         else:
-            item = _with(item, name, _blank(name))
+            item = with_value(item, name, blank(name))
     empty = {"language": "", "at": "", POSTER: "", "poster_due": False}
     return item, row | empty | {"filled": marks}
 
@@ -338,7 +286,8 @@ def unlink_item(state: State, item_id: str) -> Change:
     old = transitions.get(state, "items", item_id)
     row = row_of(state, item_id)
     item, _ = _emptied(old, row, ("title",))
-    item["refs"] = {k: v for k, v in old["refs"].items() if k not in SOURCES}
+    refs = {k: v for k, v in old["refs"].items() if k not in SOURCES}
+    item = item | {"refs": refs}
     gone = row["poster"] and old["poster"] is None
     return _put(state, old, item, None, *([POSTER] if gone else []))
 
@@ -363,15 +312,17 @@ def remove_content(state: State, item_ids: Iterable[str]) -> Change:
     return draft.done({"items": count})
 
 
-def not_found(state: State, refs: Mapping[str, Ref], ctx: Context) -> Change:
-    """Note that the source does not have these records now. They wait for 1 day."""
+def missed(state: State, refs: Mapping[str, Ref], ctx: Context) -> Change:
+    """Note that the reads of these records failed. Each one waits for some time."""
     draft = Draft(state)
     rows = {}
     for item_id, ref in refs.items():
         item = state["items"].get(item_id)
         if item is not None and ref_of(item) == ref:
+            row = row_of(state, item_id)
             ids = {"source": ref.source, "id": ref.id}
-            rows[item_id] = row_of(state, item_id) | ids | {"tried": ctx.now}
+            fails = row["fails"] + 1 if _is_of(row, ref) else 1
+            rows[item_id] = row | ids | {"tried": ctx.now, "fails": fails}
     if rows:
         old = state["local"].get(LOCAL, {})
         draft.section("local")[LOCAL] = old | rows
@@ -383,7 +334,7 @@ def lost_posters(state: State, files: Collection[str]) -> Change:
     draft = Draft(state)
     rows = state["local"].get(LOCAL, {})
     lost = {
-        key: row | {POSTER: "", "poster_due": True, "tried": ""}
+        key: row | {POSTER: "", "poster_due": True, "tried": "", "fails": 0}
         for key, row in rows.items()
         if row[POSTER] in files
     }
@@ -429,6 +380,15 @@ class Plan:
     read: tuple[str, ...]
 
 
+def pause_after(fails: int) -> timedelta:
+    """How long a record waits after this many failed reads, one after the other.
+
+    It can be a record that the source does not have, one with a bad reply, or a poster
+    that did not come. Each pause is 4 times as long as the one before, up to 8 days.
+    """
+    return min(FIRST_PAUSE * 4 ** min(max(fails, 1) - 1, 5), MAX_PAUSE)
+
+
 def _age(stamp: str, now: datetime) -> timedelta:
     """The time since *stamp*. An empty text, and damage, are very old."""
     try:
@@ -455,7 +415,7 @@ def plan(state: State, now: str, languages: Mapping[str, str]) -> Plan:
             continue
         source = SOURCES[ref.source]
         row = rows.get(key) or blank_lookup()
-        is_same = Ref(row["source"], row["id"]) == ref
+        is_same = _is_of(row, ref)
         has_key = ref.source in languages
 
         age = _age(row["at"], time)
@@ -472,20 +432,9 @@ def plan(state: State, now: str, languages: Mapping[str, str]) -> Plan:
             not timedelta(days=-1) < age < timedelta(days=source.renew_days)
             or row["language"] != languages[ref.source]
             or row["poster_due"]
-        ) and not timedelta(0) <= _age(row["tried"], time) < TRY_AGAIN:
+        ) and not timedelta(0) <= _age(row["tried"], time) < pause_after(row["fails"]):
             due.append((row["at"], key))
     return Plan(tuple(unlink), tuple(remove), tuple(key for _, key in sorted(due)))
-
-
-def pause(due: int, *, stopped: bool) -> float:
-    """The seconds from a batch to the next one.
-
-    *due* is the number of items that were due before the batch. *stopped* is True if
-    the source gave no answer.
-    """
-    if stopped:
-        return RETRY
-    return PACE if due > BATCH else QUICK
 
 
 def tidy(state: State, now: str, languages: Mapping[str, str]) -> Change:

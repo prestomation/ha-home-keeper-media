@@ -40,18 +40,18 @@ from .store import MediaStore
 
 _LOGGER = logging.getLogger(__name__)
 
-NAME = re.compile(r"[a-z]+-[0-9a-f]{32}\.(jpg|png|webp)")
 #: ``{format of Pillow: (ending, content type)}`` of the pictures that are permitted.
 TYPES = {
     "JPEG": ("jpg", "image/jpeg"),
     "PNG": ("png", "image/png"),
     "WEBP": ("webp", "image/webp"),
 }
+NAME = re.compile(
+    rf"[a-z]+-[0-9a-f]{{32}}\.({'|'.join(ending for ending, _ in TYPES.values())})"
+)
 MAX_PIXELS = 50_000_000
 #: The longest side of an own poster.
 MAX_SIDE = 1200
-#: What Pillow raises for a file that is damaged or not a picture.
-_BAD = (Image.DecompressionBombError, OSError, SyntaxError, ValueError)
 
 
 def ending_of(data: bytes) -> str | None:
@@ -62,7 +62,7 @@ def ending_of(data: bytes) -> str | None:
                 return None
             ending = TYPES[str(image.format)][0]
             image.verify()
-    except _BAD:
+    except Exception:  # Pillow raises many kinds of errors for a damaged file.
         return None
     return ending
 
@@ -76,12 +76,17 @@ def new_picture(data: bytes) -> bytes:
             # A large JPEG is read in a smaller size, which needs less memory.
             image.draft("RGB", (MAX_SIDE, MAX_SIDE))
             image.thumbnail((MAX_SIDE, MAX_SIDE))
-            turned = ImageOps.exif_transpose(image).convert("RGBA")
+            turned = ImageOps.exif_transpose(image)
+            if turned.mode.startswith("I"):
+                # Grey with 16 bits. Pillow makes each value above 255 white.
+                turned = turned.convert("I").point(lambda value: value / 257)
+                turned = turned.convert("L")
+            turned = turned.convert("RGBA")
             out = Image.new("RGB", turned.size, "white")
             out.paste(turned, mask=turned.getchannel("A"))
             file = io.BytesIO()
             out.save(file, "JPEG", quality=85)
-    except _BAD as err:
+    except Exception as err:  # Pillow raises many kinds of errors for a damaged file.
         raise MediaError("poster_unreadable") from err
     return file.getvalue()
 

@@ -38,7 +38,7 @@ from .api_surface import SERVICES, Call
 from .const import DOMAIN, LIBRARY_DOMAIN, PANEL_VERSION
 from .core import content, models, transitions
 from .core.fields import MAX_TITLE, MediaError, barcode, text
-from .core.lookup import Found, check_ref, check_ref_kind, source_of
+from .core.lookup import Found, check_ref, source_of
 from .core.models import Record, State
 from .core.projections import View
 from .core.transitions import NOUNS, Change
@@ -219,7 +219,7 @@ async def _add_item(req: Request) -> Record:
     data, lookups, reading = req.without("copy", "ref"), req.media.lookups, None
     if req.data.get("ref"):
         ref = check_ref(req.data["ref"])
-        check_ref_kind(ref, data.get("kind") or models.KIND_MOVIE)
+        content.input_for(data, ref)
         reading = await lookups.async_read(ref)
 
     def step(state: State, ctx: transitions.Context) -> Change:

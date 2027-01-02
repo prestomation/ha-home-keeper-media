@@ -37,6 +37,7 @@
       "invalid_token": "Toto není token API pro čtení. Zkopírujte ho znovu.",
       "lookup_refused": "TMDB tento token odmítá.",
       "lookup_offline": "TMDB teď neodpovídá. Zkuste to později.",
+      "lookup_bad_reply": "TMDB poslalo odpověď, kterou nelze použít. Zkuste to později.",
       "lookup_busy": "TMDB má teď příliš mnoho požadavků. Zkuste to za několik minut."
     },
     "abort": {
@@ -246,6 +247,9 @@
     "lookup_offline": {
       "message": "TMDB teď neodpovídá. Zkuste to později."
     },
+    "lookup_bad_reply": {
+      "message": "TMDB poslalo odpověď, kterou nelze použít. Zkuste to později."
+    },
     "lookup_busy": {
       "message": "TMDB má teď příliš mnoho požadavků. Zkuste to za několik minut."
     },
@@ -260,6 +264,9 @@
     },
     "lookup_no_link": {
       "message": "Položka nemá odkaz. Nejdřív vyberte záznam."
+    },
+    "lookup_changed": {
+      "message": "Odkaz položky se během hledání změnil. Zkuste to znovu."
     },
     "poster_unreadable": {
       "message": "Home Keeper Media neumí tento obrázek přečíst. Použijte soubor JPEG, PNG nebo WebP."

@@ -14,6 +14,7 @@ from custom_components.home_keeper_media.core import (
     content,
     document,
     lookup,
+    marks,
     models,
     transfer,
 )
@@ -113,6 +114,7 @@ def test_add_an_item_with_all_its_content():
         "language": "en",
         "at": NOW,
         "tried": "",
+        "fails": 0,
         "poster": FILE,
         "poster_due": False,
     }
@@ -246,8 +248,16 @@ def test_a_poster_that_did_not_come_is_asked_for_later():
     ).state
     assert row(state)["tried"] == later(1)
     langs = {"tmdb": "en"}
-    assert content.plan(state, later(1.9), langs).read == ()
-    assert content.plan(state, later(2), langs).read == ("n1",)
+    hour = 1 / 24
+    assert content.plan(state, later(1 + 0.9 * hour), langs).read == ()
+    assert content.plan(state, later(1 + hour), langs).read == ("n1",)
+    # The poster does not come again, so the next pause is longer.
+    again = reading(poster="", due=True)
+    state = content.fill(state, "n1", again, context(now=later(2))).state
+    assert content.plan(state, later(2 + 3.9 * hour), langs).read == ()
+    assert content.plan(state, later(2 + 4 * hour), langs).read == ("n1",)
+    state = content.fill(state, "n1", reading(), context(now=later(3))).state
+    assert (row(state)["tried"], row(state)["fails"]) == ("", 0)
 
 
 def test_an_item_of_another_kind_keeps_its_link():
@@ -279,7 +289,7 @@ def test_the_own_poster_wins_and_the_other_one_comes_back():
     state = change.state
     assert content.poster_of(state, item(state)) is None
     assert content.poster_files(state) == set()
-    assert not content.takes_poster(state, "n1")
+    assert not marks.wants_poster(row(state), link=False)
     # It was the choice of the user, so a renewal does not bring it back.
     change = content.fill(state, "n1", reading(due=True), context())
     assert row(change.state)["poster"] == ""
@@ -309,7 +319,7 @@ def test_lost_posters_are_asked_for_again():
     assert row(change.state, "m1") == row(state, "m1")
     assert content.plan(change.state, NOW, {"tmdb": "en"}).read == ("n1",)
     # An earlier try does not delay it.
-    late = content.not_found(state, {"n1": REF}, context()).state
+    late = content.missed(state, {"n1": REF}, context()).state
     late = content.lost_posters(late, {FILE}).state
     assert content.plan(late, NOW, {"tmdb": "en"}).read == ("n1",)
     assert same(content.lost_posters(state, {OWN}).state, state)
@@ -378,7 +388,7 @@ def test_remove_the_content_of_many_items():
 def test_a_removed_poster_stays_removed_after_the_content_goes():
     state = content.remove_poster(added().state, "n1").state
     state = content.remove_content(state, ["n1"]).state
-    assert not content.takes_poster(state, "n1")
+    assert not marks.wants_poster(row(state), link=False)
 
 
 def test_a_deleted_item_leaves_nothing():
@@ -434,20 +444,32 @@ def test_plan_reads_the_items_with_no_content_first():
     assert content.plan(state, later(160), EN).read == ("z1", "m1", "n1")
 
 
-def test_a_record_that_is_not_there_waits_for_1_day():
+def test_a_record_that_fails_waits():
     state = typed({"title": "A", "refs": {"tmdb": "7"}})
     missing = {"n1": REF, "gone": REF}
-    change = checked(content.not_found(state, missing, context()))
+    change = checked(content.missed(state, missing, context()))
     assert change.events == ()
     assert row(change.state)["tried"] == NOW
-    assert content.plan(change.state, later(0.9), EN).read == ()
-    assert content.plan(change.state, later(1), EN).read == ("n1",)
+    assert content.plan(change.state, later(0.9 / 24), EN).read == ()
+    assert content.plan(change.state, later(1 / 24), EN).read == ("n1",)
     assert content.plan(change.state, later(-1), EN).read == ("n1",)
-    assert same(content.not_found(state, {"n1": OTHER}, context()).state, state)
+    twice = content.missed(change.state, missing, context()).state
+    assert content.plan(twice, later(3.9 / 24), EN).read == ()
+    assert content.plan(twice, later(4 / 24), EN).read == ("n1",)
+    assert same(content.missed(state, {"n1": OTHER}, context()).state, state)
     # Another link does not wait.
     data = {"refs": {"tmdb": "8"}}
     other = tr.update_item(change.state, "n1", data, context()).state
     assert content.plan(other, NOW, EN).read == ("n1",)
+    # It is another record, so the pause starts from the first one again.
+    other = content.missed(other, {"n1": OTHER}, context()).state
+    assert row(other)["fails"] == 1
+
+
+def test_the_pauses():
+    """There are some tries in the 25 days between the renewal and the removal."""
+    hours = [content.pause_after(n) / timedelta(hours=1) for n in range(8)]
+    assert hours == [1, 1, 4, 16, 64, 192, 192, 192]
 
 
 def test_2_records_that_are_not_there():
@@ -455,7 +477,7 @@ def test_2_records_that_are_not_there():
     data = {"title": "B", "refs": {"tmdb": "8"}}
     state = tr.add_item(state, data, context("m")).state
     for key, ref in (("n1", REF), ("m1", OTHER)):
-        state = content.not_found(state, {key: ref}, context()).state
+        state = content.missed(state, {key: ref}, context()).state
     assert content.plan(state, NOW, EN).read == ()
 
 
@@ -615,20 +637,6 @@ def test_a_value_of_the_user_never_changes(first, steps):
 # ── The pace and the files ───────────────────────────────────────────────────
 
 
-@pytest.mark.parametrize(
-    ("due", "stopped", "seconds"),
-    [
-        (1, False, 10),
-        (20, False, 10),
-        (21, False, 300),
-        (1, True, 900),
-        (21, True, 900),
-    ],
-)
-def test_the_time_to_the_next_batch(due, stopped, seconds):
-    assert content.pause(due, stopped=stopped) == seconds
-
-
 def test_sweep():
     state = content.set_poster(added().state, "n1", OWN).state
     hour = content.KEEP_SECONDS
@@ -669,3 +677,174 @@ def test_plan_keeps_the_terms_at_each_age(days, language, has_key):
     new = -1 < days < 150 and language == "en"
     assert bool(plan.read) == (has_key and not new)
     assert plan.unlink == ()
+
+
+# ── What the user emptied ────────────────────────────────────────────────────
+
+
+def test_a_value_that_the_user_typed_and_emptied_stays_empty():
+    """The source had no value for the field, and it has one now."""
+    state = added(values={"title": "A"}).state
+    for value in ("Mine", ""):
+        state = tr.update_item(state, "n1", {"description": value}, context()).state
+    state = tr.update_item(state, "n1", {"movie": {"cast": ["X"]}}, context()).state
+    state = tr.update_item(state, "n1", {"movie": {"cast": []}}, context()).state
+    state = checked(content.fill(state, "n1", reading(), context())).state
+    got = item(state)
+    assert (got["description"], got["kinds"]["movie"]["cast"]) == ("", [])
+    assert got["genres"] == ["Drama"]
+    # A new link fills each empty field.
+    state = content.fill(state, "n1", reading(), context(), link=True).state
+    assert item(state)["description"] == VALUES["description"]
+
+
+def test_a_change_of_the_user_before_the_first_read():
+    state = typed({"title": "A", "refs": {"tmdb": "7"}, "genres": ["Mine"]})
+    state = tr.update_item(state, "n1", {"genres": []}, context()).state
+    assert content.plan(state, NOW, EN).read == ("n1",)
+    state = content.fill(state, "n1", reading(), context()).state
+    assert item(state)["genres"] == []
+
+
+def test_an_item_with_no_link_gets_no_row():
+    state = tr.update_item(typed({"title": "A"}), "n1", {"year": 2000}, context()).state
+    assert marks.LOCAL not in state["local"]
+    linked = added().state
+    other = tr.update_item(linked, "n1", {"notes": "Mine"}, context()).state
+    assert other["local"] is linked["local"]
+
+
+def test_unlink_an_item_before_its_first_read():
+    """The document before the change is never changed in place."""
+    state = typed({"title": "A", "refs": {"tmdb": "7", "x": "1"}})
+    before = json.loads(json.dumps(state))
+    change = checked(content.unlink_item(state, "n1"))
+    assert state == before
+    assert item(change.state)["refs"] == {"x": "1"}
+    assert changed(change) == [["refs"]]
+
+
+def emptied():
+    """An item whose description, genres and poster the user removed."""
+    data = {"description": "", "genres": [], "movie": {"cast": ["Mine"]}}
+    state = tr.update_item(added().state, "n1", data, context()).state
+    return content.remove_poster(state, "n1").state
+
+
+def test_an_export_keeps_what_the_user_emptied():
+    old = emptied()
+    data = json.loads(json.dumps(transfer.build_export(old)))
+    (exported,) = data["items"]
+    assert exported["lookup_marks"] == {
+        "title": marks.mark("Night Ferry"),
+        "year": marks.mark(1998),
+        "description": "",
+        "genres": "",
+        "movie.cast": "",
+        "poster": "",
+    }
+    state = transfer.plan_import(models.empty_state(), data, context()).state
+    assert document.load(json.loads(json.dumps(state))) == state
+    assert content.plan(state, NOW, EN).read == ("n1",)
+    assert not marks.wants_poster(row(state), link=False)
+    got = item(content.fill(state, "n1", reading(NEWER), context()).state)
+    assert (got["description"], got["genres"]) == ("", [])
+    assert got["kinds"]["movie"]["cast"] == ["Mine"]
+    # The title and the year belong to the source, so they are renewed.
+    assert (got["title"], got["year"]) == (NEWER["title"], NEWER["year"])
+    assert got["kinds"]["movie"]["runtime"] == 105
+    # The same import into the home that it comes from changes nothing.
+    again = transfer.plan_import(old, data, context())
+    assert (again.state, again.updated, again.problems) == (old, {}, [])
+
+
+def test_an_import_over_an_item_that_is_here():
+    """A value of the file is the value of the user, also an empty one."""
+    data = json.loads(json.dumps(transfer.build_export(emptied())))
+    data["items"][0]["year"] = 1950
+    state = transfer.plan_import(added().state, data, context()).state
+    kept = row(state)
+    assert (kept["poster"], "poster" in kept["filled"]) == (FILE, False)
+    got = item(content.fill(state, "n1", reading(), context()).state)
+    assert (got["description"], got["genres"], got["year"]) == ("", [], 1950)
+    assert got["title"] == VALUES["title"]
+
+
+def test_an_import_finds_an_item_by_its_title():
+    """The title is the one that the user typed here, so it stays."""
+    data = json.loads(json.dumps(transfer.build_export(emptied())))
+    here = {"title": "Night Ferry", "year": 1998, "description": "Here"}
+    here = tr.add_item(models.empty_state(), here, context("h")).state
+    plan = transfer.plan_import(here, data, context())
+    assert list(plan.state["items"]) == ["h1"]
+    got = content.fill(plan.state, "h1", reading(NEWER), context()).state
+    got = item(got, "h1")
+    assert (got["title"], got["year"]) == ("Night Ferry", 1998)
+    assert (got["description"], got["genres"]) == ("Here", [])
+
+
+@pytest.mark.parametrize(
+    "bad", ["x", ["title"], {"title": 3}, {"title": "abc"}, {"title": "g" * 16}]
+)
+def test_damaged_marks_are_a_problem(bad):
+    data = transfer.build_export(added().state)
+    data["items"][0]["lookup_marks"] = bad
+    (problem,) = transfer.plan_import(models.empty_state(), data, context()).problems
+    assert (problem.error.key, problem.error.placeholders) == (
+        "invalid_field",
+        {"field": "lookup_marks"},
+    )
+
+
+def test_marks_that_this_version_does_not_know():
+    data = transfer.build_export(added().state)
+    data["items"][0]["lookup_marks"] |= {"game.studio": ""}
+    state = transfer.plan_import(models.empty_state(), data, context()).state
+    assert set(row(state)["filled"]) == {"title", "year"}
+    # An item with no link has no marks.
+    data["items"][0]["refs"] = {}
+    state = transfer.plan_import(models.empty_state(), data, context()).state
+    assert not state["local"].get("lookup")
+
+
+def test_an_export_of_an_item_with_no_link_has_no_marks():
+    state = tr.update_item(added().state, "n1", {"refs": {}}, context()).state
+    assert "lookup_marks" not in transfer.build_export(state)["items"][0]
+
+
+# ── A poster that does not come, and a refresh ───────────────────────────────
+
+
+def test_a_poster_that_does_not_come_leaves_the_one_of_the_same_record():
+    kept = row(added().state)
+    for ref, file in ((REF, FILE), (OTHER, "")):
+        got = content.reading(ref, Content(VALUES), "en", kept, None)
+        assert (got.poster, got.poster_due) == (file, True)
+        got = content.reading(ref, Content(VALUES), "en", kept, FILE_2)
+        assert (got.poster, got.poster_due) == (FILE_2, False)
+
+
+def test_who_gets_a_poster():
+    removed = content.remove_poster(added().state, "n1").state
+    assert marks.wants_poster(row(added().state), link=False)
+    assert not marks.wants_poster(row(removed), link=False)
+    assert marks.wants_poster(row(removed), link=True)
+    state = content.fill(removed, "n1", reading(), context(), link=True).state
+    assert row(state)["poster"] == FILE
+
+
+@pytest.mark.parametrize("link", [True, False])
+@pytest.mark.parametrize("refs", [{}, {"tmdb": "8"}])
+def test_a_link_that_changed_during_a_refresh_wins(link, refs):
+    start = added().state
+    state = tr.update_item(start, "n1", {"refs": refs}, context()).state
+    call = (state, start, "n1", reading(), context())
+    assert refused(content.refresh, *call, link=link)[0] == "lookup_changed"
+    gone = tr.delete_item(start, "n1").state
+    call = (gone, *call[1:])
+    assert refused(content.refresh, *call, link=link)[0] == "item_not_found"
+
+
+def test_the_kind_of_a_new_item_comes_from_the_source():
+    assert content.input_for({"title": "", "kind": None}, REF) == {"kind": "movie"}
+    assert refused(content.input_for, {"kind": "other"}, REF)[0] == "lookup_kind"

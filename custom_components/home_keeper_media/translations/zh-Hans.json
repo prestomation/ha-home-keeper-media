@@ -37,6 +37,7 @@
       "invalid_token": "这不是 API 读取访问令牌。请重新复制。",
       "lookup_refused": "TMDB 拒绝了此令牌。",
       "lookup_offline": "TMDB 现在没有响应。请稍后重试。",
+      "lookup_bad_reply": "TMDB 返回了无法使用的响应。请稍后重试。",
       "lookup_busy": "TMDB 现在收到的请求过多。请几分钟后重试。"
     },
     "abort": {
@@ -246,6 +247,9 @@
     "lookup_offline": {
       "message": "TMDB 现在没有响应。请稍后重试。"
     },
+    "lookup_bad_reply": {
+      "message": "TMDB 返回了无法使用的响应。请稍后重试。"
+    },
     "lookup_busy": {
       "message": "TMDB 现在收到的请求过多。请几分钟后重试。"
     },
@@ -260,6 +264,9 @@
     },
     "lookup_no_link": {
       "message": "该条目没有链接。请先选择一条记录。"
+    },
+    "lookup_changed": {
+      "message": "搜索期间该条目的链接已更改。请重试。"
     },
     "poster_unreadable": {
       "message": "Home Keeper Media 无法读取此图片。请使用 JPEG、PNG 或 WebP 文件。"

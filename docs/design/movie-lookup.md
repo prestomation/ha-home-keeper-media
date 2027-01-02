@@ -5,12 +5,14 @@ implements:
   - custom_components/home_keeper_media/core/lookup.py
   - custom_components/home_keeper_media/core/tmdb.py
   - custom_components/home_keeper_media/core/content.py
+  - custom_components/home_keeper_media/core/marks.py
+  - custom_components/home_keeper_media/core/batch.py
   - custom_components/home_keeper_media/tmdb_client.py
   - custom_components/home_keeper_media/lookups.py
   - custom_components/home_keeper_media/posters.py
   - custom_components/home_keeper_media/poster_view.py
 related: [core, store-and-services, architecture]
-source_hash: 5dd8d3532877
+source_hash: 5bd0f13d0584
 ---
 
 # Movie lookup

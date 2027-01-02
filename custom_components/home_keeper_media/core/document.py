@@ -11,6 +11,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import Any
 
+from . import marks
 from .fields import MediaError
 from .models import (
     FORMAT,
@@ -96,7 +97,7 @@ def _rows(rows: Any) -> Record:
 def _lookup(record: Any) -> Record:
     """What a lookup filled in 1 item."""
     row = _fill("local.lookup", record, blank_lookup())
-    if not all(isinstance(mark, str) for mark in row["filled"].values()):
+    if not all(isinstance(value, str) for value in row["filled"].values()):
         raise _damaged("local.lookup.filled")
     return row
 
@@ -137,9 +138,9 @@ def load(raw: Any) -> State:
         if not isinstance(state[name], dict):
             raise _damaged(name)
         state[name] = {key: _READERS[name](row) for key, row in state[name].items()}
-    if "lookup" in state["local"]:
-        rows = state["local"]["lookup"]
-        state["local"]["lookup"] = {
+    if marks.LOCAL in state["local"]:
+        rows = state["local"][marks.LOCAL]
+        state["local"][marks.LOCAL] = {
             key: _lookup(row) for key, row in rows.items() if key in state["items"]
         }
     if broken := problems(state):
