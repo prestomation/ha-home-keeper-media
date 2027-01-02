@@ -234,9 +234,11 @@ class Scans:
                 new["ai_entity_id"] = new["ai_entity_id"] or None
                 if to_phone:
                     await self._runner.put(q.phone_only(self._runner.queue, _now()))
+                # The default values are no row, so to set them again saves nothing.
+                row = None if new == _DEFAULTS else new
                 await self._store.async_apply(
                     lambda s, _: transitions.remember(
-                        s, scan.LOCAL, scan.SETTINGS, new
+                        s, scan.LOCAL, scan.SETTINGS, row
                     ),
                     quiet=True,
                 )

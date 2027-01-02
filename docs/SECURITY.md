@@ -57,8 +57,8 @@ The address is `/api/home_keeper_media/scan_photos/<name>.jpg`, and each request
 
 - The name is 32 random hexadecimal digits. No other name works.
 - The integration makes each picture new and small. This removes the place and the camera data.
-- A removal of the integration deletes the photos. If the stored data cannot be read, the folder
-  stays under another name, and the log has its path.
+- A removal of the integration deletes the photos. They stay under another name if the stored
+  data cannot be read. The log has their path.
 - A photo is not in the export, in an event or in the diagnostics file.
 
 ## What goes to an AI

@@ -20,7 +20,7 @@ implements:
   - custom_components/home_keeper_media/scan_kit/store.py
   - custom_components/home_keeper_media/scan_kit/view.py
 related: [store-and-services, core]
-source_hash: edc542bd1a49
+source_hash: b0fe8aa34df5
 ---
 
 # Scan of covers and spines

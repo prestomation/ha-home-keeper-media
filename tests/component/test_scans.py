@@ -483,6 +483,17 @@ async def test_a_new_photo_while_the_ai_has_the_old_one(
     assert photos(hass) == {"b"}
 
 
+async def test_the_same_settings_again_save_nothing(hass, media, fake, call) -> None:
+    for data in ({"scan_with": "automatic"}, {"scan_with": "ai"}, {"ai_entity_id": ""}):
+        reply = await call("set_scan_settings", **data)
+        state = media.store.state
+        assert await call("set_scan_settings", **data) == reply
+        assert media.store.state is state
+    await call("set_scan_settings", scan_with="automatic")
+    assert "settings" not in media.store.state["local"]["scan"]
+    assert (await call("list_scans"))["reader"]["ai"] is True
+
+
 async def test_2_changes_of_the_settings_keep_on_this_phone(
     hass, fake, call, scan, rows
 ) -> None:
